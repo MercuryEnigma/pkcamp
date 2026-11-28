@@ -42,6 +42,7 @@
     "movedSaveWhenYouAreFinished": "Moved. Save when you are finished.",
     "selectTheOppositeCornerOfTheGroup": "Select the opposite corner of the group.",
     "bothCornersMustBeInTheSamePanel": "Both corners must be in the same panel.",
+    "bothCornersMustBeInTheSameBox": "Both corners must be in the same box.",
     "selectTheGroupSTopLeftDestination": "Select the group’s top-left destination.",
     "cannotMoveAGroupOfEmptySlots": "Cannot move a group of empty slots.",
     "theDestinationGroupMustBeEmpty": "The destination group must be empty.",

@@ -5,7 +5,10 @@ the Lab destination and the Back target. `CampPage` shows the selected save (or
 a Camp Site when no game is selected) on the left and, by `mode=`, a second save
 grid (`move`), a Camp Site grid (`campsite`), or `TradePanel` (`trade`) on the
 right. `StorageGrid` draws one box, party, or Camp Site; `ToolSelector` picks
-View, Move, or Group move; `PokemonDetails` shows the selected Pokémon. Every
+View, Move, or Group move; `PokemonDetails` shows the selected Pokémon. On
+phones (narrow, or short in landscape) `CampPage` shows one grid that pages
+through the boxes, the party, then the Camp Sites; picks survive paging so
+moves cross boxes, and the summary slides in over the grid. Every
 move, group move, and Camp Site swap is a draft in `activeGame` until Save
 calls `commitDraft`; party slots are view-only, and leaving with a draft asks
 first, then discards it. Trades go through `useTradeSession` and the

@@ -2,6 +2,7 @@
   "PokemonDetails": {
     "shinyPokeMon": "Pokémon variocolor",
     "pokeMon": "Pokémon",
+    "closeSummary": "Cerrar resumen",
     "lv": "Nv. {{level}}",
     "genderlessOrUnknown": "Sin género o desconocido",
     "originalTrainer": "Entrenador original",

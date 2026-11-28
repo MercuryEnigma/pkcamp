@@ -38,14 +38,29 @@ function speciesName(nationalDex: number): string {
 
 export function PokemonDetailsHeader({
   pokemon,
+  onClose,
 }: {
   pokemon: PokemonNode | null
+  /** Shows an inward-pointing arrow in the top-left that closes the summary. */
+  onClose?: () => void
 }) {
   const { t } = useTranslation(['pokemon-details', 'common'] as const)
 
   return (
     <div className="camp-details-view-header">
-      <span className="camp-details-view-end" aria-hidden="true" />
+      {onClose ? (
+        <button
+          type="button"
+          className="camp-details-view-close"
+          aria-label={t('PokemonDetails.closeSummary')}
+          title={t('PokemonDetails.closeSummary')}
+          onClick={onClose}
+        >
+          <span aria-hidden="true">▶</span>
+        </button>
+      ) : (
+        <span className="camp-details-view-end" aria-hidden="true" />
+      )}
       <span
         className="camp-details-view-shiny"
         title={pokemon?.shiny ? t('common:pokemon.shiny') : undefined}

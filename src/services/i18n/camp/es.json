@@ -42,6 +42,7 @@
     "movedSaveWhenYouAreFinished": "Pokémon movido. Guarda cuando hayas terminado.",
     "selectTheOppositeCornerOfTheGroup": "Selecciona la esquina opuesta del grupo.",
     "bothCornersMustBeInTheSamePanel": "Las dos esquinas deben estar en el mismo panel.",
+    "bothCornersMustBeInTheSameBox": "Las dos esquinas deben estar en la misma caja.",
     "selectTheGroupSTopLeftDestination": "Selecciona la esquina superior izquierda del destino del grupo.",
     "cannotMoveAGroupOfEmptySlots": "No se puede mover un grupo de espacios vacíos.",
     "theDestinationGroupMustBeEmpty": "El grupo de destino debe estar vacío.",

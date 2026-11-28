@@ -653,8 +653,10 @@
     border-color 0.12s ease;
 }
 
-.camp-slot--interactive:hover {
-  border-color: var(--camp-accent);
+@media (hover: hover) {
+  .camp-slot--interactive:hover {
+    border-color: var(--camp-accent);
+  }
 }
 .camp-slot--interactive:active {
   animation: camp-bubble-pop 0.22s ease;
@@ -668,8 +670,10 @@
     transform 0.12s ease,
     border-color 0.12s ease;
 }
-.camp-slot--pokemon:hover {
-  border-color: var(--camp-accent);
+@media (hover: hover) {
+  .camp-slot--pokemon:hover {
+    border-color: var(--camp-accent);
+  }
 }
 .camp-slot--pokemon:active {
   animation: camp-bubble-pop 0.22s ease;

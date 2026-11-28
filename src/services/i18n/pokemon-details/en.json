@@ -2,6 +2,7 @@
   "PokemonDetails": {
     "shinyPokeMon": "Shiny Pokémon",
     "pokeMon": "Pokémon",
+    "closeSummary": "Close summary",
     "lv": "Lv. {{level}}",
     "genderlessOrUnknown": "Genderless or unknown",
     "originalTrainer": "Original trainer",

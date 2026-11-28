@@ -11,6 +11,7 @@ import { Panel } from '../../hub/Panel'
 import { SitePage } from '../../hub/SitePage'
 import { resolveRoute, routeHref } from '../../routing'
 import { getGameLabel } from '../gameDisplay'
+import { useMediaQuery } from '../arcade/useMediaQuery'
 import { useNavigationGuard } from '../navigationGuard'
 import { PokemonDetails, PokemonDetailsHeader } from '../PokemonDetails'
 import type { CampDestination } from '../PokeStorageMain'
@@ -30,7 +31,15 @@ import './campPage.css'
 type Place =
   | { kind: 'save'; page: number; slot: number }
   | { kind: 'camp'; site: number; slot: number }
+/** The box, party, or Camp Site a grid is showing. */
+type Page = { kind: 'save'; page: number } | { kind: 'camp'; site: number }
 type Side = 'left' | 'right'
+
+/**
+ * Phones (narrow, or short in landscape) show one grid, with the Pokémon
+ * summary sliding in over it. Keep in step with campPage.css.
+ */
+const PHONE_QUERY = '(max-width: 42rem), (max-height: 30rem)'
 
 const nodeCache = new WeakMap<CampPokemon, PokemonNode | null>()
 
@@ -39,6 +48,18 @@ const getMessage = (): Record<StorageTool, string> => ({
   moveOne: i18n.t('camp:CampPage.selectAPokeMonThenChooseItsDestination'),
   groupMove: i18n.t('camp:CampPage.selectTwoCornersOfAGroupThenItsTopLeft'),
 })
+
+function samePage(a: Page, b: Page): boolean {
+  return a.kind === 'save'
+    ? b.kind === 'save' && a.page === b.page
+    : b.kind === 'camp' && a.site === b.site
+}
+
+function placeIn(page: Page, slot: number): Place {
+  return page.kind === 'save'
+    ? { kind: 'save', page: page.page, slot }
+    : { kind: 'camp', site: page.site, slot }
+}
 
 function samePlace(a: Place, b: Place): boolean {
   return a.kind === 'save'
@@ -74,6 +95,7 @@ export function CampPage({
       : 'move'
   const { gameId, save, camp } = state
   const boxCount = save?.boxes.length ?? 0
+  const phone = useMediaQuery(PHONE_QUERY)
 
   const [tool, setTool] = useState<StorageTool>('view')
   const [detailsView, setDetailsView] = useState<DetailsView>('overview')
@@ -87,12 +109,18 @@ export function CampPage({
   const [rightSite, setRightSite] = useState(
     destination?.name === 'campSites' ? (destination.site ?? 0) : 0
   )
+  // Phones page one grid through the save, then the Camp Sites (`rightSite`).
+  const [phoneOnCamp, setPhoneOnCamp] = useState(
+    destination?.name === 'campSites'
+  )
   const [selected, setSelected] = useState<PokemonNode | null>(null)
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const [source, setSource] = useState<{ side: Side; place: Place } | null>(
     null
   )
   const [corners, setCorners] = useState<{
     side: Side
+    page: Page
     first: number
     second?: number
   } | null>(null)
@@ -137,19 +165,26 @@ export function CampPage({
   const siteCount = siteNodes.length
 
   const hasGame = gameId !== null && save !== null
-  const leftKind = hasGame ? 'save' : 'camp'
+  const leftKind: Page['kind'] = phone
+    ? hasGame && !phoneOnCamp
+      ? 'save'
+      : 'camp'
+    : hasGame
+      ? 'save'
+      : 'camp'
   const rightKind = hasGame && mode === 'move' ? 'save' : 'camp'
   const pageCount = boxCount + 1
-  const leftIndex = leftKind === 'save' ? leftPage : leftSite
+  const leftIndex =
+    leftKind === 'save' ? leftPage : phone ? rightSite : leftSite
   const rightIndex = rightKind === 'save' ? rightSavePage : rightSite
 
-  const placeOf = (side: Side, slot: number): Place => {
+  const pageOf = (side: Side): Page => {
     const kind = side === 'left' ? leftKind : rightKind
     const index = side === 'left' ? leftIndex : rightIndex
-    return kind === 'save'
-      ? { kind, page: index, slot }
-      : { kind, site: index, slot }
+    return kind === 'save' ? { kind, page: index } : { kind, site: index }
   }
+  const placeOf = (side: Side, slot: number): Place =>
+    placeIn(pageOf(side), slot)
   const slotsOf = (side: Side): SaveSlot[] => {
     const kind = side === 'left' ? leftKind : rightKind
     const index = side === 'left' ? leftIndex : rightIndex
@@ -174,6 +209,22 @@ export function CampPage({
     return index < boxCount ? save!.boxes[index].name : t('CampPage.party')
   }
   const step = (side: Side, delta: number) => {
+    if (phone) {
+      // One grid: Box 1…n, Party, then each Camp Site. A pending move or
+      // group stays picked, so it can be dropped in another box.
+      const savePages = hasGame ? pageCount : 0
+      const total = savePages + siteCount
+      const current = leftKind === 'save' ? leftPage : savePages + rightSite
+      const next = (current + delta + total) % total
+      if (next < savePages) {
+        setPhoneOnCamp(false)
+        setLeftPage(next)
+      } else {
+        setPhoneOnCamp(true)
+        setRightSite(next - savePages)
+      }
+      return
+    }
     const kind = side === 'left' ? leftKind : rightKind
     const count = kind === 'save' ? pageCount : siteCount
     const index = side === 'left' ? leftIndex : rightIndex
@@ -191,6 +242,7 @@ export function CampPage({
   }
   const chooseTool = (next: StorageTool) => {
     setTool(next)
+    setSummaryOpen(false)
     cancel(getMessage()[next])
   }
   const stepDetailsView = (delta: number) => {
@@ -252,23 +304,31 @@ export function CampPage({
   const clickGroup = (side: Side, slot: number) => {
     const place = placeOf(side, slot)
     if (isParty(place)) return setMessage(t('CampPage.partyPokeMonAreViewOnly'))
+    const page = pageOf(side)
     if (!corners) {
-      setCorners({ side, first: slot })
+      setCorners({ side, page, first: slot })
       return setMessage(t('CampPage.selectTheOppositeCornerOfTheGroup'))
     }
     if (corners.second === undefined) {
-      if (corners.side !== side)
-        return setMessage(t('CampPage.bothCornersMustBeInTheSamePanel'))
+      if (corners.side !== side || !samePage(corners.page, page))
+        return setMessage(
+          phone
+            ? t('CampPage.bothCornersMustBeInTheSameBox')
+            : t('CampPage.bothCornersMustBeInTheSamePanel')
+        )
       setCorners({ ...corners, second: slot })
       return setMessage(t('CampPage.selectTheGroupSTopLeftDestination'))
     }
+    // Dropping the group back on its first corner puts it down unmoved.
+    if (samePlace(placeIn(corners.page, corners.first), place))
+      return cancel(t('CampPage.moveCancelled'))
     const cells = groupCells(corners.first, corners.second)
     const plan = planGroupMove(cells, slot)
     if ('error' in plan) return setMessage(plan.error)
-    const from = (cell: number) => placeOf(corners.side, cell)
+    const from = (cell: number) => placeIn(corners.page, cell)
     const to = (cell: number) => placeOf(side, cell)
     const sourceCells = new Set(
-      corners.side === side ? plan.pairs.map((pair) => pair.from) : []
+      samePage(corners.page, page) ? plan.pairs.map((pair) => pair.from) : []
     )
     if (!plan.pairs.some((pair) => nodeAt(from(pair.from))))
       return setMessage(t('CampPage.cannotMoveAGroupOfEmptySlots'))
@@ -319,6 +379,7 @@ export function CampPage({
     if (tool === 'view') {
       const node = nodeAt(placeOf(side, slot))
       setSelected(node)
+      if (phone && node) setSummaryOpen(true)
       return setMessage(getMessage().view)
     }
     if (tool === 'moveOne') return clickMoveOne(side, slot)
@@ -326,13 +387,9 @@ export function CampPage({
   }
 
   const selectionOf = (side: Side) => (slot: number) => {
-    if (
-      source &&
-      source.side === side &&
-      samePlace(source.place, placeOf(side, slot))
-    )
+    if (source && samePlace(source.place, placeOf(side, slot)))
       return 'moveOne' as const
-    if (corners && corners.side === side) {
+    if (corners && samePage(corners.page, pageOf(side))) {
       const cells =
         corners.second === undefined
           ? [corners.first]
@@ -377,8 +434,107 @@ export function CampPage({
     if (provider && adapter) void activeGame.select(gameId, provider, adapter)
   }
 
+  const closeSummary = () => setSummaryOpen(false)
+  const showSummary = phone && summaryOpen && tool === 'view'
+  useEffect(() => {
+    if (!showSummary) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSummaryOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showSummary])
+
   const partyOpen = leftKind === 'save' && leftIndex >= boxCount
   const trading = mode === 'trade'
+
+  const leftGrid = (
+    <StorageGrid
+      label={
+        leftKind === 'save' ? t('common:actions.save') : t('CampPage.campSite')
+      }
+      title={titleOf('left')}
+      source={leftKind}
+      gameId={gameId}
+      slots={slotsOf('left')}
+      resolver={resolver}
+      selection={selectionOf('left')}
+      onPrevious={() => step('left', -1)}
+      onNext={() => step('left', 1)}
+      onSlot={(slot) => clickSlot('left', slot)}
+    />
+  )
+  const footerButtons = (
+    <>
+      <button
+        type="button"
+        className="camp-upload-btn"
+        disabled={!hasGame || state.dirty}
+        title={
+          state.dirty ? t('CampPage.saveYourChangesBeforeTrading') : undefined
+        }
+        onClick={() => goMode('trade')}
+      >
+        {t('CampPage.trade')}
+      </button>
+      {state.dirty && (
+        <button
+          type="button"
+          className="camp-upload-btn camp-upload-btn--primary"
+          disabled={saving || offline}
+          onClick={() => void saveChanges()}
+        >
+          {saving ? t('common:actions.saving') : t('common:actions.save')}
+        </button>
+      )}
+    </>
+  )
+  const toolSelector = (
+    <ToolSelector
+      value={tool}
+      onChange={chooseTool}
+      disabled={partyOpen ? ['moveOne', 'groupMove'] : undefined}
+    />
+  )
+  const viewNav = (
+    <div
+      className="camp-mode-nav camp-view-nav"
+      role="group"
+      aria-label={t('CampPage.pokeMonPage')}
+    >
+      <button
+        type="button"
+        aria-label={t('CampPage.previousPokeMonPage')}
+        onClick={() => stepDetailsView(-1)}
+      >
+        <span aria-hidden="true">◀</span>
+      </button>
+      <p className="camp-mode-pill">{getDetailsViewLabel()[detailsView]}</p>
+      <button
+        type="button"
+        aria-label={t('CampPage.nextPokeMonPage')}
+        onClick={() => stepDetailsView(1)}
+      >
+        <span aria-hidden="true">▶</span>
+      </button>
+    </div>
+  )
+  const details = (onClose?: () => void) => (
+    <Panel label={t('CampPage.pokeMon')} className="camp-details">
+      <PokemonDetailsHeader pokemon={selected} onClose={onClose} />
+      {selected ? (
+        <PokemonDetails
+          pokemon={selected}
+          resolver={resolver}
+          view={detailsView}
+        />
+      ) : (
+        <div className="camp-details-empty">
+          <p>{t('CampPage.selectAPokeMonToViewItsDetails')}</p>
+        </div>
+      )}
+    </Panel>
+  )
 
   if (!trading && (state.status === 'loading' || state.status === 'idle'))
     return (
@@ -409,74 +565,38 @@ export function CampPage({
             onTraded={reloadGame}
             onEnd={() => goMode('move')}
           />
+        ) : phone ? (
+          <div className="camp-stage camp-stage--phone">
+            <div className="camp-side camp-left camp-phone-main">
+              {leftGrid}
+              <div
+                className="camp-summary"
+                data-open={showSummary}
+                inert={!showSummary}
+              >
+                {details(closeSummary)}
+                {viewNav}
+              </div>
+            </div>
+            <div className="camp-phone-bar">
+              {toolSelector}
+              <div className="camp-phone-actions">{footerButtons}</div>
+            </div>
+          </div>
         ) : (
           <div className="camp-stage">
             <div className="camp-side camp-left">
-              <StorageGrid
-                label={
-                  hasGame ? t('common:actions.save') : t('CampPage.campSite')
-                }
-                title={titleOf('left')}
-                source={leftKind}
-                gameId={gameId}
-                slots={slotsOf('left')}
-                resolver={resolver}
-                selection={selectionOf('left')}
-                onPrevious={() => step('left', -1)}
-                onNext={() => step('left', 1)}
-                onSlot={(slot) => clickSlot('left', slot)}
-              />
+              {leftGrid}
               <div className="camp-side-footer camp-left-footer">
-                <button
-                  type="button"
-                  className="camp-upload-btn"
-                  disabled={!hasGame || state.dirty}
-                  title={
-                    state.dirty
-                      ? t('CampPage.saveYourChangesBeforeTrading')
-                      : undefined
-                  }
-                  onClick={() => goMode('trade')}
-                >
-                  {t('CampPage.trade')}
-                </button>
-                {state.dirty && (
-                  <button
-                    type="button"
-                    className="camp-upload-btn camp-upload-btn--primary"
-                    disabled={saving || offline}
-                    onClick={() => void saveChanges()}
-                  >
-                    {saving
-                      ? t('common:actions.saving')
-                      : t('common:actions.save')}
-                  </button>
-                )}
+                {footerButtons}
               </div>
             </div>
-            <ToolSelector
-              value={tool}
-              onChange={chooseTool}
-              disabled={partyOpen ? ['moveOne', 'groupMove'] : undefined}
-            />
+            {toolSelector}
             <div
               className={`camp-side camp-right${tool === 'view' ? ' camp-right--view' : ''}`}
             >
               {tool === 'view' ? (
-                <Panel label={t('CampPage.pokeMon')} className="camp-details">
-                  <PokemonDetailsHeader pokemon={selected} />
-                  {selected ? (
-                    <PokemonDetails
-                      pokemon={selected}
-                      resolver={resolver}
-                      view={detailsView}
-                    />
-                  ) : (
-                    <div className="camp-details-empty">
-                      <p>{t('CampPage.selectAPokeMonToViewItsDetails')}</p>
-                    </div>
-                  )}
-                </Panel>
+                details()
               ) : (
                 <StorageGrid
                   label={
@@ -496,29 +616,7 @@ export function CampPage({
                 />
               )}
               {tool === 'view' ? (
-                <div
-                  className="camp-mode-nav camp-view-nav"
-                  role="group"
-                  aria-label={t('CampPage.pokeMonPage')}
-                >
-                  <button
-                    type="button"
-                    aria-label={t('CampPage.previousPokeMonPage')}
-                    onClick={() => stepDetailsView(-1)}
-                  >
-                    <span aria-hidden="true">◀</span>
-                  </button>
-                  <p className="camp-mode-pill">
-                    {getDetailsViewLabel()[detailsView]}
-                  </p>
-                  <button
-                    type="button"
-                    aria-label={t('CampPage.nextPokeMonPage')}
-                    onClick={() => stepDetailsView(1)}
-                  >
-                    <span aria-hidden="true">▶</span>
-                  </button>
-                </div>
+                viewNav
               ) : hasGame ? (
                 <div
                   className="camp-mode-nav"

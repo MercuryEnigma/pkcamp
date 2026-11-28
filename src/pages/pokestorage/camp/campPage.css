@@ -71,8 +71,10 @@
   border-right: 0;
   border-left: 1px solid color-mix(in srgb, var(--camp-on-leaf-warm) 25%, transparent);
 }
-.storage-grid-nav button:hover {
-  background: color-mix(in srgb, var(--camp-on-leaf-warm) 22%, transparent);
+@media (hover: hover) {
+  .storage-grid-nav button:hover {
+    background: color-mix(in srgb, var(--camp-on-leaf-warm) 22%, transparent);
+  }
 }
 .storage-grid-source {
   display: grid;
@@ -186,16 +188,18 @@
   border: 2px solid color-mix(in srgb, var(--camp-panel-border) 12%, transparent);
   border-radius: 50%;
 }
-.camp-page .storage-slots .camp-slot--empty:hover {
-  border-color: color-mix(in srgb, var(--camp-panel-border) 38%, transparent);
-  background: color-mix(in srgb, var(--camp-panel) 45%, transparent);
+@media (hover: hover) {
+  .camp-page .storage-slots .camp-slot--empty:hover {
+    border-color: color-mix(in srgb, var(--camp-panel-border) 38%, transparent);
+    background: color-mix(in srgb, var(--camp-panel) 45%, transparent);
+  }
+  .camp-page .storage-slots .camp-slot--pokemon:hover {
+    border-color: var(--camp-panel-border);
+    background: var(--camp-panel);
+  }
 }
 .camp-page .storage-slots .camp-slot--pokemon {
   background: var(--camp-slot);
-}
-.camp-page .storage-slots .camp-slot--pokemon:hover {
-  border-color: var(--camp-panel-border);
-  background: var(--camp-panel);
 }
 .camp-page .storage-slots .camp-slot--pokemon img {
   width: 90%;
@@ -260,8 +264,10 @@
   border-right: 0;
   border-left: 1px solid color-mix(in srgb, var(--camp-leaf) 25%, transparent);
 }
-.camp-mode-nav button:hover {
-  background: color-mix(in srgb, var(--camp-surface) 55%, transparent);
+@media (hover: hover) {
+  .camp-mode-nav button:hover {
+    background: color-mix(in srgb, var(--camp-surface) 55%, transparent);
+  }
 }
 .camp-mode-pill {
   margin: 0;
@@ -592,8 +598,10 @@
   cursor: pointer;
   box-shadow: var(--camp-shadow);
 }
-.tool-selector button:hover:not(:disabled):not([aria-pressed='true']) {
-  background: var(--camp-panel);
+@media (hover: hover) {
+  .tool-selector button:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--camp-panel);
+  }
 }
 .tool-selector button svg {
   width: 58%;
@@ -654,7 +662,7 @@
   gap: 0.5rem;
 }
 
-@media (max-height: 50rem) and (min-width: 42.001rem) {
+@media (max-height: 50rem) and (min-width: 42.001rem), (max-height: 30rem) {
   .camp-details-view-header,
   .storage-grid-nav {
     min-height: 3.25rem;
@@ -699,34 +707,221 @@
   }
 }
 
-@media (max-width: 42rem) {
-  .camp-stage {
-    flex-direction: column;
-    overflow: auto;
+/* Touch: taps act at once (no double-tap zoom), without the grey flash,
+   text selection, or the long-press image menu. */
+.camp-page :is(button, .camp-slot) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.camp-page .storage-slots {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.camp-page .storage-slots img {
+  -webkit-touch-callout: none;
+}
+
+/* ---- Phones: one grid, tools under it, the summary slides in over it ---- */
+
+.camp-stage--phone {
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.camp-phone-main {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  border-radius: 16px;
+}
+/* The box is only as tall as its 6 × 5 grid (100cqw is the camp body's
+   width), shrinking on short screens; the summary still gets the full height. */
+.camp-phone-main > .storage-grid {
+  flex: 0 1 auto;
+  height: calc((100cqw - 1rem - 2px) * 5 / 6 + 4.25rem + 2px);
+}
+.camp-stage--phone .storage-grid-body {
+  padding: 0.5rem;
+}
+.camp-stage--phone .storage-slots {
+  gap: clamp(0.2rem, 1.2vw, 0.4rem);
+}
+
+.camp-summary {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+  transform: translateX(calc(100% + 1rem));
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0.28s;
+}
+.camp-summary[data-open='true'] {
+  visibility: visible;
+  transform: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.camp-summary > .site-panel {
+  flex: 1 1 auto;
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+}
+/* Sections keep their natural height and the page scrolls when it is short,
+   rather than squeezing the stat and move rows into each other. */
+.camp-summary .camp-details-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.camp-page .camp-summary :is(.camp-details-stats-section, .camp-details-moves) {
+  flex: none;
+}
+.camp-page .camp-summary .camp-details-stats {
+  flex: none;
+  grid-template-rows: auto;
+  max-height: none;
+}
+.camp-page .camp-summary .camp-details-stat-row {
+  min-height: 1.6rem;
+}
+.camp-page .camp-summary .camp-details-move-list {
+  flex: none;
+  grid-template-rows: auto;
+}
+.camp-summary .camp-view-nav {
+  min-height: 3.25rem;
+}
+/* Close arrow, shiny star, name, level: no empty end column, so the name
+   keeps as much room as it can on narrow phones. */
+.camp-page .camp-summary .camp-details-view-header {
+  grid-template-columns: 2.75rem 1.75rem minmax(0, 1fr) auto 0.75rem;
+}
+
+/* The summary header's top-left arrow points inward and closes it. */
+.camp-details-view-close {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid color-mix(in srgb, var(--camp-on-leaf-warm) 25%, transparent);
+  background: color-mix(in srgb, var(--camp-on-leaf-warm) 9%, transparent);
+  color: var(--camp-on-leaf-warm);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.camp-details-view-close:active {
+  background: color-mix(in srgb, var(--camp-on-leaf-warm) 22%, transparent);
+}
+.camp-page .camp-details-view-close:focus-visible {
+  outline-offset: -4px;
+}
+
+.camp-phone-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.camp-stage--phone .tool-selector {
+  flex: none;
+  flex-direction: row;
+  gap: 0.5rem;
+  padding-bottom: 0;
+}
+.camp-stage--phone .tool-selector button {
+  width: 2.75rem;
+}
+.camp-phone-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.camp-phone-actions .camp-upload-btn {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camp-summary,
+  .camp-summary[data-open='true'] {
+    transition: none;
   }
-  .camp-side {
-    flex: 0 0 auto;
-    min-height: min(90vw, 27rem);
-  }
-  .camp-right {
-    min-height: min(90vw, 27rem);
-  }
-  .camp-right--view {
-    min-height: 27rem;
-  }
-  .tool-selector {
-    flex: none;
+}
+
+/* Landscape phones: the tools stand beside the box, which fills the height. */
+@media (orientation: landscape) {
+  .camp-stage--phone {
     flex-direction: row;
-    padding-bottom: 0;
+  }
+  .camp-stage--phone .camp-phone-main > .storage-grid {
+    flex: 1 1 auto;
+    height: auto;
+  }
+  .camp-stage--phone .camp-phone-bar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+  .camp-stage--phone .tool-selector,
+  .camp-stage--phone .camp-phone-actions {
+    flex-direction: column;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 42rem), (max-height: 30rem) {
+  .camp-site-body {
+    padding: 0.6rem;
   }
   .storage-grid-nav,
   .camp-details-view-header {
     grid-template-columns: 2.75rem 2.75rem minmax(0, 1fr) 2.75rem 2.75rem;
+    min-height: 3.25rem;
   }
   .camp-mode-nav {
     grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
   }
-  .camp-bar {
-    padding-top: 0.3rem;
+  .storage-grid-pill,
+  .camp-details-view-name {
+    font-size: 1rem;
+  }
+  .camp-details-view-level,
+  .camp-details-view-shiny {
+    font-size: 0.75rem;
+  }
+  .camp-bar-message {
+    font-size: 0.82rem;
+  }
+}
+
+/* Short landscape phones: trim the frame so the box keeps its height. */
+@media (max-height: 30rem) {
+  .site-page:has(.camp-site-body) {
+    padding: 0.35rem;
+  }
+  .site-page:has(.camp-site-body) :is(.site-page-back, .site-page-right) {
+    padding-block: 0.3rem;
+  }
+  .camp-site-body {
+    padding: 0.4rem;
+  }
+  .camp-page {
+    gap: 0.3rem;
+  }
+  .storage-grid-nav,
+  .camp-details-view-header,
+  .camp-summary .camp-view-nav {
+    min-height: 2.75rem;
+  }
+  .camp-stage--phone .tool-selector button {
+    width: 2.5rem;
+  }
+  .camp-phone-actions .camp-upload-btn {
+    min-height: 2.5rem;
   }
 }
