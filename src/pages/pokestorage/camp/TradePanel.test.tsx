@@ -30,7 +30,7 @@ describe('Camp trade controls', () => {
       const html = renderToStaticMarkup(
         <TradePanel gameId="emerald" onTraded={vi.fn()} onEnd={vi.fn()} />
       )
-      expect(html.match(/<button\b/g)).toHaveLength(1)
+      expect(html.match(/<button\b[^>]*camp-upload-btn/g)).toHaveLength(1)
       expect(html).toContain(`>${label}</button>`)
     }
   )

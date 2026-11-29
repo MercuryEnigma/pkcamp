@@ -114,6 +114,7 @@ export function useTradeSession({
         : t('useTradeSession.startingTrade')
     )
     setLastTrade(null)
+    let storageChanged = false
     try {
       const writes = await runTrade(left, right, controller.signal, {
         adapter: pkAdapter,
@@ -122,6 +123,7 @@ export function useTradeSession({
           if (status) setMessage(status)
         },
         onCommitted: (writes) => {
+          storageChanged = writes.length > 0
           setLastTrade(writes)
           setReload((value) => value + 1)
           setMessage(t('useTradeSession.tradeComplete'))
@@ -132,17 +134,18 @@ export function useTradeSession({
         return
       }
       setLastTrade(writes)
+      storageChanged = writes.length > 0
       setMessage(t('useTradeSession.tradeComplete'))
       // The selected slots changed; start over with fresh grids.
       setLeft(clearSelection)
       setRight(clearSelection)
       setReload((value) => value + 1)
-      onTraded?.()
     } catch (cause) {
       setMessage(describeError(cause))
     } finally {
       if (abortRef.current === controller) abortRef.current = null
       setBusy(false)
+      if (storageChanged) onTraded?.()
     }
   }
 

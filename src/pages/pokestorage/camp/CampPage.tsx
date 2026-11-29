@@ -379,7 +379,7 @@ export function CampPage({
     if (tool === 'view') {
       const node = nodeAt(placeOf(side, slot))
       setSelected(node)
-      if (phone && node) setSummaryOpen(true)
+      if (phone) setSummaryOpen(node !== null)
       return setMessage(getMessage().view)
     }
     if (tool === 'moveOne') return clickMoveOne(side, slot)
@@ -430,8 +430,16 @@ export function CampPage({
   // Trades change stored saves, so the working copy is reloaded afterwards.
   const reloadGame = () => {
     const { provider } = state
+    const current = activeGame.getSnapshot()
+    if (
+      !provider ||
+      !adapter ||
+      current.provider !== provider ||
+      current.gameId !== gameId
+    )
+      return
     activeGame.clear()
-    if (provider && adapter) void activeGame.select(gameId, provider, adapter)
+    void activeGame.select(gameId, provider, adapter).catch(() => {})
   }
 
   const closeSummary = () => setSummaryOpen(false)
@@ -536,7 +544,7 @@ export function CampPage({
     </Panel>
   )
 
-  if (!trading && (state.status === 'loading' || state.status === 'idle'))
+  if (state.status === 'idle' || (!trading && state.status === 'loading'))
     return (
       <SitePage page={t('CampPage.camp')} gameId={gameId} onBack={onBack}>
         <p role="status">{t('common:actions.loading')}</p>
@@ -655,7 +663,12 @@ export function CampPage({
         )}
 
         {!trading && (
-          <div className="camp-bar">
+          <div
+            className="camp-bar"
+            data-view-hint={
+              phone && tool === 'view' && message === getMessage().view
+            }
+          >
             <p className="camp-bar-message" role="status">
               {message}
             </p>

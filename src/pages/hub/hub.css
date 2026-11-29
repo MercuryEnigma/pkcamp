@@ -17,6 +17,7 @@ body {
   align-items: stretch;
   box-sizing: border-box;
   height: 100svh;
+  height: 100dvh;
   min-height: 0;
   overflow: hidden;
   padding: clamp(0.75rem, 3vw, 2rem);
@@ -333,6 +334,7 @@ button {
   box-sizing: border-box;
   max-width: min(34rem, calc(100vw - 2rem));
   max-height: calc(100svh - 2rem);
+  max-height: calc(100dvh - 2rem);
   overflow: auto;
   border: 1px solid var(--camp-panel-border);
   border-radius: 12px;
@@ -433,5 +435,49 @@ button {
   .hub-credits {
     font-size: 0.68rem;
     line-height: 1.35;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 30rem) {
+  .hub-root {
+    padding: 0.5rem;
+  }
+  .site-body,
+  .hub-start-body {
+    padding: 0.65rem;
+  }
+  .site-start-header {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+  }
+  .hub-start-body > h1 {
+    margin-bottom: 0.5rem;
+  }
+  .hub-start-carts {
+    flex: 1 0 auto;
+    min-height: 0;
+    container-type: normal;
+  }
+  .hub-start-carts .game-cartridge-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .hub-start-carts .game-cartridge {
+    grid-column: auto;
+    width: 100%;
+  }
+  .hub-continue-without {
+    margin-top: 0.5rem;
+  }
+  .hub-map .site-card {
+    gap: 0.3rem;
+    padding: 0.5rem;
+  }
+  .hub-map .site-card strong {
+    font-size: clamp(1.1rem, 6cqmin, 1.8rem);
+  }
+  .hub-map .site-card strong::after {
+    margin-top: 0.25rem;
   }
 }

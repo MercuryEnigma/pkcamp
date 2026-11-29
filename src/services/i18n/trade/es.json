@@ -82,6 +82,8 @@
     "dropboxIsUnreachableTradesThatChangePkcampStorageArePaused": "No se puede acceder a Dropbox. Los intercambios que modifican el almacenamiento de pkCamp están en pausa hasta que se restablezca la conexión.",
     "yourSide": "Tu lado",
     "otherSide": "Otro lado",
+    "tradeSide": "Lado del intercambio",
+    "noPokemonSelected": "Ningún Pokémon seleccionado",
     "endTrade": "Terminar intercambio",
     "stopping": "Deteniendo…"
   }

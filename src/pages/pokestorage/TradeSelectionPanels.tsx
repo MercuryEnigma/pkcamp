@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { SaveGame } from '../../services/pkhex'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import { CAMP_SITE_SIZE, storage } from '../../services/storage'
+import { gbLinkTradeDevice } from '../../services/tradeDevice'
 import { usePkHex } from '../context/PkHexContext'
+import { useActiveGame } from '../context/useActiveGame'
 import {
   isSamePosition,
   loadCampEntries,
@@ -77,15 +79,19 @@ export function SaveSelectionPanel({
   onBoxChange?: (box: number) => void
   /** Changes after a completed trade: reload the save, keep the open box. */
   reload: number
-  onSelect: (slot: { box: number; index: number; pk3: Uint8Array }) => void
+  onSelect: (
+    slot: { box: number; index: number; pk3: Uint8Array },
+    pokemonName: string
+  ) => void
 }) {
   const { t } = useTranslation(['trade', 'common'] as const)
 
   const { adapter, loading: adapterLoading, error: adapterError } = usePkHex()
   const resolver = useSpriteResolver()
   const { provider, ready } = useStorageProvider()
+  const active = useActiveGame()
   const offline = useStorageOffline()
-  const [game, setGame] = useState<SaveGame | null>(null)
+  const [storedGame, setStoredGame] = useState<SaveGame | null>(null)
   const [boxIndex, setBoxIndex] = useState(initialBox)
   // Bumped after the player adds a backup here, to reload the save in place.
   const [refresh, setRefresh] = useState(0)
@@ -103,18 +109,28 @@ export function SaveSelectionPanel({
   const selected = selection?.reload === reload ? selection : undefined
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
+  // A trade or backup upload can change what is stored independently of Camp.
+  const matchesActiveSave =
+    reload === 0 &&
+    refresh === 0 &&
+    active.provider === provider &&
+    active.gameId === gameId &&
+    !active.saveDirty
+  const reuseActiveSave = matchesActiveSave && active.status === 'ready'
+  const awaitingActiveSave = matchesActiveSave && active.status === 'loading'
+  const game = reuseActiveSave ? active.save : storedGame
 
   // The loaded save stays rendered until its reload replaces it.
   const gameRef = useRef<SaveGame | null>(null)
   useEffect(() => () => gameRef.current?.dispose(), [])
 
   useEffect(() => {
-    if (!adapter || !ready) return
-    let active = true
+    if (!adapter || !ready || reuseActiveSave || awaitingActiveSave) return
+    let current = true
     provider
       .getSave(gameId)
       .then((stored) => {
-        if (!active) return
+        if (!current) return
         const previous = gameRef.current
         const loaded = stored ? adapter.load(stored.bytes) : null
         try {
@@ -124,20 +140,29 @@ export function SaveSelectionPanel({
           throw cause
         }
         gameRef.current = loaded
-        setGame(gameRef.current)
+        setStoredGame(loaded)
         previous?.dispose()
         setMessage(null)
       })
       .catch((cause: unknown) => {
-        if (active) setMessage(storageErrorMessage(cause))
+        if (current) setMessage(storageErrorMessage(cause))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (current) setLoading(false)
       })
     return () => {
-      active = false
+      current = false
     }
-  }, [adapter, gameId, provider, ready, reload, refresh])
+  }, [
+    adapter,
+    gameId,
+    provider,
+    ready,
+    reload,
+    refresh,
+    reuseActiveSave,
+    awaitingActiveSave,
+  ])
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -163,7 +188,7 @@ export function SaveSelectionPanel({
     }
   }
 
-  if (adapterLoading || loading)
+  if (adapterLoading || awaitingActiveSave || (!reuseActiveSave && loading))
     return (
       <p className="camp-trade-note">
         {t('TradeSelectionPanels.loadingBackup')}
@@ -178,7 +203,8 @@ export function SaveSelectionPanel({
       </p>
     )
   }
-  if (message) return <p className="camp-trade-note">{message}</p>
+  if (message && !reuseActiveSave)
+    return <p className="camp-trade-note">{message}</p>
   if (!game || !adapter) {
     return (
       <div className="camp-trade-empty">
@@ -191,14 +217,16 @@ export function SaveSelectionPanel({
           <span className="camp-transfer-group-label">
             {t('common:storage.addASave')}
           </span>
-          <button
-            type="button"
-            className="camp-transfer-btn"
-            disabled={gbaReading || offline}
-            onClick={() => setGbaReading(true)}
-          >
-            {t('common:storage.fromGba')}
-          </button>
+          {gbLinkTradeDevice.supported && (
+            <button
+              type="button"
+              className="camp-transfer-btn"
+              disabled={gbaReading || offline}
+              onClick={() => setGbaReading(true)}
+            >
+              {t('common:storage.fromGba')}
+            </button>
+          )}
           <label className="camp-transfer-btn">
             {t('common:storage.fromFile')}
             <input
@@ -244,24 +272,30 @@ export function SaveSelectionPanel({
           )
         }
       />
-      <div className="camp-local-grid camp-trade-grid">
-        {box.slots.map((pokemon, slot) => (
-          <PokemonSlotIcon
-            key={`${boxIndex}-${slot}`}
-            slot={pokemon}
-            resolver={resolver}
-            selected={selected?.box === boxIndex && selected.slot === slot}
-            onClick={() => {
-              if (!pokemon) return
-              setSelection({ box: boxIndex, slot, reload })
-              onSelect({
-                box: boxIndex,
-                index: slot,
-                pk3: adapter.exportPokemonFile(pokemon),
-              })
-            }}
-          />
-        ))}
+      <div className="camp-trade-grid-scroll">
+        <div className="camp-local-grid camp-trade-grid">
+          {box.slots.map((pokemon, slot) => (
+            <PokemonSlotIcon
+              key={`${boxIndex}-${slot}`}
+              slot={pokemon}
+              resolver={resolver}
+              size="var(--trade-slot-size, 40px)"
+              selected={selected?.box === boxIndex && selected.slot === slot}
+              onClick={() => {
+                if (!pokemon) return
+                setSelection({ box: boxIndex, slot, reload })
+                onSelect(
+                  {
+                    box: boxIndex,
+                    index: slot,
+                    pk3: adapter.exportPokemonFile(pokemon),
+                  },
+                  pokemon.nickname || `#${pokemon.species}`
+                )
+              }}
+            />
+          ))}
+        </div>
       </div>
       <p className="camp-trade-note">
         {selected
@@ -279,7 +313,10 @@ export function CampSelectionPanel({
 }: {
   /** Changes after a completed trade: reload Camp Sites, keep the open site. */
   reload: number
-  onSelect: (slot: { site: number; index: number; pk3: Uint8Array }) => void
+  onSelect: (
+    slot: { site: number; index: number; pk3: Uint8Array },
+    pokemonName: string
+  ) => void
 }) {
   const { t } = useTranslation(['trade', 'common'] as const)
 
@@ -361,23 +398,29 @@ export function CampSelectionPanel({
           setSiteIndex((current) => (current + delta + siteCount) % siteCount)
         }
       />
-      <div className="camp-local-grid camp-trade-grid">
-        {visible.map((entry, index) => {
-          const position = positionOf(siteIndex * CAMP_SITE_SIZE + index)
-          return (
-            <PokemonSlotIcon
-              key={`${position.site}-${position.index}`}
-              slot={entry?.pokemon ?? null}
-              resolver={resolver}
-              selected={entry !== null && isSamePosition(position, selected)}
-              onClick={() => {
-                if (!entry) return
-                setSelection({ position, reload })
-                onSelect({ ...position, pk3: entry.file.bytes.slice() })
-              }}
-            />
-          )
-        })}
+      <div className="camp-trade-grid-scroll">
+        <div className="camp-local-grid camp-trade-grid">
+          {visible.map((entry, index) => {
+            const position = positionOf(siteIndex * CAMP_SITE_SIZE + index)
+            return (
+              <PokemonSlotIcon
+                key={`${position.site}-${position.index}`}
+                slot={entry?.pokemon ?? null}
+                resolver={resolver}
+                size="var(--trade-slot-size, 40px)"
+                selected={entry !== null && isSamePosition(position, selected)}
+                onClick={() => {
+                  if (!entry) return
+                  setSelection({ position, reload })
+                  onSelect(
+                    { ...position, pk3: entry.file.bytes.slice() },
+                    entry.pokemon.nickname || `#${entry.pokemon.species}`
+                  )
+                }}
+              />
+            )
+          })}
+        </div>
       </div>
       <p className="camp-trade-note">
         {selected

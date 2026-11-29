@@ -82,6 +82,8 @@
     "dropboxIsUnreachableTradesThatChangePkcampStorageArePaused": "Dropbox is unreachable. Trades that change pkCamp storage are paused until it reconnects.",
     "yourSide": "Your side",
     "otherSide": "Other side",
+    "tradeSide": "Trade side",
+    "noPokemonSelected": "No Pokémon selected",
     "endTrade": "End trade",
     "stopping": "Stopping…"
   }

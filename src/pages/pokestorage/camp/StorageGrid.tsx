@@ -4,7 +4,7 @@ import type { Gen3GameId } from '../../../services/saveLibrary'
 import type { SpriteResolver } from '../../../services/sprites'
 import { Panel } from '../../hub/Panel'
 import { PokemonSlotIcon, type SlotSelection } from '../PokemonSlotIcon'
-import { COLUMNS, GRID_SIZE } from './groupMove'
+import { GRID_SIZE } from './groupMove'
 
 /**
  * One box, the party or a Camp Site: a rounded panel with its name in a pill
@@ -70,10 +70,7 @@ export function StorageGrid({
         </button>
       </div>
       <div className="storage-grid-body">
-        <div
-          className="storage-slots"
-          style={{ aspectRatio: `${COLUMNS} / 5` }}
-        >
+        <div className="storage-slots">
           {Array.from({ length: GRID_SIZE }, (_, index) =>
             index < slots.length ? (
               <PokemonSlotIcon

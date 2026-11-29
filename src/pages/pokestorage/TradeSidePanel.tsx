@@ -333,6 +333,7 @@ function DevicePanel({
 
 export interface TradeSidePanelProps {
   name: string
+  focused?: boolean
   /** Use the compact device panel (the Lab's layout). */
   compactDevice?: boolean
   value: TradeSide | null
@@ -345,13 +346,14 @@ export interface TradeSidePanelProps {
   onKeysReady: (ready: boolean | null) => void
   onSource: (side: TradeSide | null) => void
   onGbaGame: (game: GbaGame | undefined) => void
-  onSelection: (slot: LocalSlot) => void
+  onSelection: (slot: LocalSlot, pokemonName: string) => void
   onDeviceChange: () => void
   onMessage: (message: string) => void
 }
 
 export function TradeSidePanel({
   name,
+  focused,
   compactDevice = false,
   value,
   initialBox,
@@ -368,9 +370,19 @@ export function TradeSidePanel({
   onMessage,
 }: TradeSidePanelProps) {
   const { t } = useTranslation(['trade', 'common'] as const)
+  const sources = getSourceOptions().filter(({ side }) => {
+    if (side.device === 'gb-link') return gbLinkTradeDevice.supported
+    if (side.device === 'esp32') return esp32TradeDevice.supported
+    return true
+  })
+  const hardware = value?.device === 'gb-link' || value?.device === 'esp32'
 
   return (
-    <section className="camp-panel camp-trade-side">
+    <section
+      className="camp-panel camp-trade-side"
+      data-focused={focused}
+      data-hardware={hardware}
+    >
       <label className="camp-trade-source-label">
         <span>{name}</span>
         <select
@@ -379,14 +391,14 @@ export function TradeSidePanel({
           disabled={disabled}
           onChange={(event) =>
             onSource(
-              getSourceOptions().find(
+              sources.find(
                 (option) => tradeSideKey(option.side) === event.target.value
               )?.side ?? null
             )
           }
         >
           <option value="">{t('TradeSidePanel.chooseASource')}</option>
-          {getSourceOptions().map(({ label, side }) => {
+          {sources.map(({ label, side }) => {
             const availability = other ? tradeAvailability(side, other) : 'ok'
             return (
               <option
@@ -419,7 +431,7 @@ export function TradeSidePanel({
         <CampSelectionPanel reload={reload} onSelect={onSelection} />
       )}
       {value?.device === 'gb-link' && gbaSwitchPair(value, other) && (
-        <label className="camp-trade-source-label">
+        <label className="camp-trade-source-label camp-trade-game-label">
           <span>{t('TradeSidePanel.gameOnTheGba')}</span>
           <select
             className="camp-select"
@@ -437,7 +449,7 @@ export function TradeSidePanel({
           </select>
         </label>
       )}
-      {(value?.device === 'gb-link' || value?.device === 'esp32') && (
+      {hardware && (
         <DevicePanel
           compact={compactDevice}
           viaSwitch={gbaSwitchPair(value, other)}
