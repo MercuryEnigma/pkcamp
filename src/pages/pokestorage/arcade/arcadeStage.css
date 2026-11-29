@@ -17,17 +17,6 @@
   display: block;
   image-rendering: pixelated;
 }
-.arcade-border-screen:fullscreen {
-  background: #000;
-  place-items: center;
-  display: grid;
-}
-.arcade-border-screen:fullscreen .arcade-screen {
-  aspect-ratio: 3/2;
-  width: min(100vw, 150vh);
-  height: auto;
-}
-
 .arcade-bezel-strip {
   height: var(--strip);
   justify-content: center;
@@ -63,4 +52,87 @@
   content: '';
   position: absolute;
   inset: -0.75rem -0.25rem;
+}
+
+.arcade-header {
+  display: contents;
+}
+.arcade-display {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.arcade-display[data-mode] {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #000;
+  outline: none;
+}
+.arcade-display-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  color: var(--camp-text);
+  background: var(--camp-surface);
+}
+.arcade-mirroring-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.arcade-mirroring-prompt p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.arcade-display-controls button {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 8px;
+  background: var(--camp-panel);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.arcade-display[data-mode] .arcade-stage {
+  margin: 0;
+}
+.arcade-display[data-mode] .arcade-stage:not([data-skin]) {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--strip);
+}
+.arcade-display[data-mode]
+  :is(.arcade-screen-area, .arcade-screen-column, .arcade-bezel) {
+  display: contents;
+}
+.arcade-display[data-mode]
+  .arcade-stage:not([data-skin])
+  .arcade-border-screen {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background: transparent;
+}
+.arcade-display[data-mode] .arcade-stage:not([data-skin]) .arcade-screen {
+  aspect-ratio: 3 / 2;
+  width: min(100cqw, 150cqh);
+  height: auto;
+}
+.arcade-display[data-mode] .arcade-save-chip:not(:empty) {
+  padding-inline: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--camp-surface);
 }

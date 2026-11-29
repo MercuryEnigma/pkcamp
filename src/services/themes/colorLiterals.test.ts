@@ -60,13 +60,12 @@ const EXCEPTIONS: {
   },
   {
     file: 'pages/pokestorage/arcade/arcadeStage.css',
-    selector: /^\.arcade-border-screen(:fullscreen)?$/,
+    selector: /^(\.arcade-border-screen|\.arcade-display\[data-mode\])$/,
     reason: 'Emulator screen surround',
   },
   {
     file: 'pages/pokestorage/arcade/skins/delta/deltaSkin.css',
-    selector:
-      /^(\.delta-skin-backdrop|.*\.arcade-border-screen:not\(:fullscreen\))$/,
+    selector: /^\.delta-skin-backdrop$/,
     reason: 'Emulator screen surround',
   },
   {

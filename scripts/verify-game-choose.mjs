@@ -19,11 +19,11 @@ try {
     assert.equal(await card.locator('.game-cartridge-save').count(), 1)
     assert.equal(await card.locator('.game-cartridge-rom').count(), 1)
   }
-  await page.getByRole('button', { name: /^Ruby: .*Manage ROM\./ }).click()
+  await page.getByRole('button', { name: /^Ruby: .*Add a ROM\./ }).click()
   await page.getByRole('heading', { name: 'Ruby ROM', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page
-    .getByRole('button', { name: 'Continue to the campsite', exact: true })
+    .getByRole('button', { name: 'Continue without a save', exact: true })
     .click()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('button', { name: /^Camp / }).waitFor()

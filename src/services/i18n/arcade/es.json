@@ -178,5 +178,29 @@
     "paused": "En pausa",
     "guide": "Guía",
     "rebindHint": "Selecciona una acción y pulsa la nueva tecla. Esc cancela."
+  },
+  "controller": {
+    "title": "Mando",
+    "backToControls": "‹ Controles",
+    "waiting": "Pulsa cualquier botón del mando",
+    "pairing": "Empareja el mando en los ajustes de Bluetooth de tu dispositivo.",
+    "unknown": "Mando",
+    "unavailable": "Este navegador no admite la entrada del mando.",
+    "connected": "{{name}} · Conectado",
+    "disconnected": "{{name}} · Desconectado",
+    "remapHint": "Elige un botón de GBA y pulsa un botón del mando o mueve una palanca. Vuelve a elegirlo para cancelar.",
+    "capture": "Pulsa o mueve",
+    "preview": "Entrada en directo: {{buttons}}",
+    "button": "Botón {{number}}",
+    "axis": "Eje {{number}} {{sign}}",
+    "dPad": "Cruceta {{direction}}",
+    "leftStick": "Palanca izq. {{direction}}",
+    "restoreDefaults": "Restaurar la configuración del mando"
+  },
+  "tvMode": {
+    "title": "Modo TV",
+    "exit": "Salir del modo TV",
+    "instructions": "Abre el Centro de control → Duplicar pantalla → Elige tu televisor.",
+    "dismiss": "Cerrar"
   }
 }

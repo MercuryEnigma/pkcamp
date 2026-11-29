@@ -178,5 +178,29 @@
     "paused": "Paused",
     "guide": "Guide",
     "rebindHint": "Select an action, then press its new key. Esc cancels."
+  },
+  "controller": {
+    "title": "Controller",
+    "backToControls": "‹ Controls",
+    "waiting": "Press any controller button",
+    "pairing": "Pair your controller in your device’s Bluetooth settings.",
+    "unknown": "Controller",
+    "unavailable": "Controller input is unavailable in this browser.",
+    "connected": "{{name}} · Connected",
+    "disconnected": "{{name}} · Disconnected",
+    "remapHint": "Choose a GBA button, then press a controller button or move a stick. Choose it again to cancel.",
+    "capture": "Press or move",
+    "preview": "Live input preview: {{buttons}}",
+    "button": "Button {{number}}",
+    "axis": "Axis {{number}} {{sign}}",
+    "dPad": "D-pad {{direction}}",
+    "leftStick": "Left stick {{direction}}",
+    "restoreDefaults": "Restore default controller layout"
+  },
+  "tvMode": {
+    "title": "TV Mode",
+    "exit": "Exit TV Mode",
+    "instructions": "Open Control Center → Screen Mirroring → Choose your TV.",
+    "dismiss": "Dismiss"
   }
 }

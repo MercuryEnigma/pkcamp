@@ -26,6 +26,10 @@ try {
         return {
           pageWidth: document.documentElement.scrollWidth,
           ratio: screen.width / screen.height,
+          playBottom: box('.arcade-power').bottom,
+          tvTop: box('.arcade-start-tv').top,
+          tvBottom: box('.arcade-start-tv').bottom,
+          screenBottom: screen.bottom,
         }
       })
       assert.ok(
@@ -33,6 +37,11 @@ try {
         `${width}×${height}: page overflow`
       )
       assert.ok(Math.abs(metrics.ratio - 1.5) < 0.01, 'Display must be 3:2')
+      assert.ok(
+        metrics.tvTop >= metrics.playBottom &&
+          metrics.tvBottom <= metrics.screenBottom + 1,
+        `${width}×${height}: TV Mode must fit below Play`
+      )
       // The default skin carries Menu itself; the keyboard shortcut opens it.
       await page.keyboard.press('KeyX')
       await page.locator('dialog[open]').waitFor()

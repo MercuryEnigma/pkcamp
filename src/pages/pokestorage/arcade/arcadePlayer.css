@@ -92,8 +92,18 @@ body {
   padding: 0.35rem 0.7rem;
   font-size: 0.82rem;
 }
-/* The power button over the screen; layout lives in the skin. */
-.arcade-power {
+/* The startup controls sit over the game screen. */
+.arcade-power-actions {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+}
+:is(.arcade-power, .arcade-start-tv) {
   min-width: 10rem;
   min-height: 3.5rem;
   font: inherit;
@@ -103,19 +113,22 @@ body {
   padding: 0 1.8rem;
   font-size: 1.3rem;
   font-weight: 800;
-  position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
   background: var(--camp-leaf);
   color: var(--camp-on-leaf-warm);
   border: 1px solid var(--cab-button-edge);
   box-shadow: 0 3px var(--cab-button-edge);
 }
-.arcade-player .arcade-power:enabled:active {
-  box-shadow: 0 1px 0 var(--cab-edge);
-  translate: -50% calc(3px - 50%);
+.arcade-start-tv {
+  min-width: 7.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-size: 1rem;
 }
-.arcade-player .arcade-power:disabled {
+.arcade-player :is(.arcade-power, .arcade-start-tv):enabled:active {
+  box-shadow: 0 1px 0 var(--cab-edge);
+  translate: 0 3px;
+}
+.arcade-player :is(.arcade-power, .arcade-start-tv):disabled {
   opacity: 1;
   color: var(--cab-power-off-text);
   background: var(--cab-power-off);
@@ -195,9 +208,8 @@ body {
   .arcade-player .arcade-cabinet {
     flex: 1 0 auto;
   }
-  .arcade-power {
+  :is(.arcade-power, .arcade-start-tv) {
     min-width: 0;
-    max-width: calc(100% - 1rem);
     padding-inline: 1rem;
   }
 }

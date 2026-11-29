@@ -64,6 +64,7 @@ export function CollectionGrid({
 }) {
   const { t } = useTranslation(['collections', 'common'] as const)
   const [searchFocused, setSearchFocused] = useState(false)
+  const statusOptions = getStatusFilters()
 
   const list = useRef<HTMLUListElement>(null)
   const scroll = useRef(initialScroll)
@@ -73,7 +74,7 @@ export function CollectionGrid({
   useEffect(() => () => onScrollChange(scroll.current), [onScrollChange])
 
   return (
-    <div className="pc-screen-body">
+    <div className="pc-screen-body pc-collection-grid">
       <header className="pc-grid-header">
         <button type="button" className="pc-back" onClick={onBack}>
           {t('CollectionGrid.collections')}
@@ -125,20 +126,36 @@ export function CollectionGrid({
         />
         <OptionGroup
           label={t('CollectionGrid.statusFilter')}
-          options={getStatusFilters().map((o) => [o.value, o.label] as const)}
+          options={statusOptions.map((o) => [o.value, o.label] as const)}
           value={filter}
           onChange={onFilter}
         />
-        {filters.map(({ field, label }) => (
-          <button
-            key={field}
-            type="button"
-            className="pc-chip"
-            onClick={() => onClearFilter(field)}
-          >
-            {label} ✕
-          </button>
-        ))}
+        <select
+          className="pc-compact-status"
+          aria-label={t('CollectionGrid.statusFilter')}
+          value={filter}
+          onChange={(event) => onFilter(event.target.value as StatusFilter)}
+        >
+          {statusOptions.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {filters.length > 0 && (
+          <div className="pc-active-filters">
+            {filters.map(({ field, label }) => (
+              <button
+                key={field}
+                type="button"
+                className="pc-chip"
+                onClick={() => onClearFilter(field)}
+              >
+                {label} ✕
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <ul
         ref={list}

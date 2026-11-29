@@ -44,6 +44,8 @@ import {
   type ArcadeAction,
 } from './keyBindings'
 import { useGbaInput } from './useGbaInput'
+import { hasConnectedGamepad, useArcadeGamepad } from './useArcadeGamepad'
+import { useArcadeDisplay } from './useArcadeDisplay'
 import { useMediaQuery } from './useMediaQuery'
 import { ArcadeMenu, type MenuView } from './ArcadeMenu'
 import { SPEEDS, type Speed } from './speeds'
@@ -83,10 +85,6 @@ function download(bytes: Uint8Array, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function fullscreenSupported(): boolean {
-  return typeof document !== 'undefined' && document.fullscreenEnabled === true
-}
-
 /** Touch screens small enough that a skin should use its iPhone layout. */
 const PHONE_QUERY =
   '(pointer: coarse) and (max-width: 37.5rem), (pointer: coarse) and (max-height: 37.5rem)'
@@ -108,12 +106,12 @@ export function ArcadePlayer() {
   }, [gameId, provider, ready])
   useSpriteStartup()
   useSavedTheme()
-  /** The screen alone; fullscreen shows just the game. */
   const screenRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDialogElement>(null)
   const menuViewRef = useRef<HTMLDivElement>(null)
   const exitRef = useRef<HTMLDialogElement>(null)
   const restartRef = useRef<HTMLDialogElement>(null)
+  const tvCheckRef = useRef<HTMLDialogElement>(null)
   /** Which dialog paused play, so closing that one resumes it. */
   const pausedByRef = useRef<'menu' | 'exit' | 'restart' | 'guide' | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -121,6 +119,7 @@ export function ArcadePlayer() {
   const fileTaskRef = useRef(false)
   const romInputRef = useRef<HTMLInputElement>(null)
   const saveInputRef = useRef<HTMLInputElement>(null)
+  const coarsePointer = useMediaQuery('(pointer: coarse)')
   const portrait = useMediaQuery('(orientation: portrait)')
   const phone = useMediaQuery(PHONE_QUERY)
   const skinLibrary = useSkinLibrary()
@@ -154,7 +153,6 @@ export function ArcadePlayer() {
   const [muted, setMuted] = useState(false)
   const [speed, setSpeed] = useState<Speed>(1)
   const [confirmRestart, setConfirmRestart] = useState(loadConfirmRestart)
-  const [fullscreen, setFullscreen] = useState(false)
   const [menuView, setMenuView] = useState<MenuView>('main')
   /** The provider whose Camp files are loaded. */
   const [loaded, setLoaded] = useState<StorageProvider | null>(null)
@@ -176,6 +174,23 @@ export function ArcadePlayer() {
     restoreDefaultKeys,
     cancelCapture,
   } = useGbaInput(inputRef, pausedRef, shortcutRef)
+
+  const gamepad = useArcadeGamepad(
+    inputRef,
+    pausedRef,
+    menuView === 'controller'
+  )
+  const { suspend: suspendGamepad } = gamepad
+  const {
+    displayRef,
+    mode,
+    changeMode,
+    mirroringPrompt,
+    dismissPrompt,
+    onEscape,
+  } = useArcadeDisplay()
+  const showSkin =
+    !mode || (!gamepad.controller && (mode === 'tv' || coarsePointer))
 
   const unsynced = unsyncedSave(sync)
   /** Keeps Camp files from reloading over a game or a save Camp lacks. */
@@ -295,14 +310,18 @@ export function ArcadePlayer() {
     }
   }, [gameId, provider, ready, holdFiles, t])
 
-  const pause = useCallback((reason: string) => {
-    if (!sessionRef.current || pausedRef.current) return
-    sessionRef.current.pause()
-    inputRef.current?.releaseAll()
-    pausedRef.current = true
-    setPaused(true)
-    appendLog(i18n.t('arcade:ArcadePlayer.paused', { reason: reason }))
-  }, [])
+  const pause = useCallback(
+    (reason: string) => {
+      if (!sessionRef.current || pausedRef.current) return
+      sessionRef.current.pause()
+      suspendGamepad()
+      inputRef.current?.releaseAll()
+      pausedRef.current = true
+      setPaused(true)
+      appendLog(i18n.t('arcade:ArcadePlayer.paused', { reason: reason }))
+    },
+    [suspendGamepad]
+  )
 
   const resume = () => {
     if (!sessionRef.current) return
@@ -329,15 +348,11 @@ export function ArcadePlayer() {
       event.preventDefault()
       event.returnValue = ''
     }
-    const fullscreenChange = () =>
-      setFullscreen(document.fullscreenElement === screenRef.current)
     window.addEventListener('beforeunload', beforeUnload)
     document.addEventListener('visibilitychange', visibility)
-    document.addEventListener('fullscreenchange', fullscreenChange)
     return () => {
       window.removeEventListener('beforeunload', beforeUnload)
       document.removeEventListener('visibilitychange', visibility)
-      document.removeEventListener('fullscreenchange', fullscreenChange)
       if (saveCheckTimerRef.current) clearTimeout(saveCheckTimerRef.current)
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       startingRef.current?.abort()
@@ -387,6 +402,7 @@ export function ArcadePlayer() {
       saveCheckTimerRef.current = null
       if (keepSave) settleSave()
     }
+    suspendGamepad()
     inputRef.current?.releaseAll()
     sessionRef.current?.stop()
     inputRef.current = null
@@ -570,6 +586,7 @@ export function ArcadePlayer() {
   /** Restarts from the game's last in-game save, then keeps playing. */
   const restartNow = () => {
     if (!sessionRef.current) return
+    suspendGamepad()
     inputRef.current?.releaseAll()
     sessionRef.current.reset()
     if (pausedRef.current) resume()
@@ -633,9 +650,10 @@ export function ArcadePlayer() {
     if (pausedByExit && sessionRef.current && pausedRef.current) resume()
   }
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void screenRef.current?.requestFullscreen().catch(() => {})
+  const selectMenuView = (view: MenuView) => {
+    if (view !== 'buttons') cancelCapture()
+    if (view !== 'controller') gamepad.capture(null)
+    setMenuView(view)
   }
 
   /** The pause menu: opening it pauses play, closing it resumes. */
@@ -644,12 +662,11 @@ export function ArcadePlayer() {
       pause('menu')
       pausedByRef.current = 'menu'
     }
-    setMenuView(view)
+    selectMenuView(view)
     if (!menuRef.current?.open) menuRef.current?.showModal()
   }
   const menuClosed = () => {
-    cancelCapture()
-    setMenuView('main')
+    selectMenuView('main')
     if (pausedByRef.current !== 'menu') return
     if (sessionRef.current && pausedRef.current) resume()
   }
@@ -781,8 +798,24 @@ export function ArcadePlayer() {
     (bootError === null || bootBytes !== save)
   const filesLocked = loadingFiles || fileBusy || busy
 
+  const toggleTvMode = () => {
+    if (mode !== 'tv' && !hasConnectedGamepad()) {
+      if (!tvCheckRef.current?.open) tvCheckRef.current?.showModal()
+      return
+    }
+    tvCheckRef.current?.close()
+    menuRef.current?.close()
+    if (mode === 'tv') {
+      changeMode(null)
+      return
+    }
+    // Fullscreen needs the click's user activation, before the async boot.
+    changeMode('tv')
+    if (canPlay) void start()
+  }
+
   const header = (statusText: string) => (
-    <>
+    <div className="arcade-header" inert={mode !== null}>
       <PageHeader
         page={t('ArcadePlayer.arcade')}
         gameId={gameId}
@@ -796,7 +829,7 @@ export function ArcadePlayer() {
       <p className="arcade-status" role="status">
         {statusText}
       </p>
-    </>
+    </div>
   )
 
   // Direct entry without a valid `?game=` has nothing to play.
@@ -806,7 +839,7 @@ export function ArcadePlayer() {
         <main className="camp-root">
           <div className="camp-content arcade-cabinet">
             {header(t('ArcadePlayer.noGameChosen'))}
-            <div className="arcade-messages">
+            <div className="arcade-messages" inert={mode !== null}>
               <p className="arcade-message">
                 {t(
                   'ArcadePlayer.chooseRubySapphireEmeraldFireredOrLeafgreenInTheArcade'
@@ -843,7 +876,7 @@ export function ArcadePlayer() {
         <div className="camp-content arcade-cabinet" data-version={gameId}>
           {header(status)}
 
-          <div className="arcade-messages">
+          <div className="arcade-messages" inert={mode !== null}>
             {!crossOriginIsolated && (
               <p className="arcade-message">
                 {t(
@@ -870,58 +903,105 @@ export function ArcadePlayer() {
             {error && <p className="arcade-message">{error}</p>}
           </div>
 
-          <div className="arcade-stage" data-skin="delta">
-            <div className="arcade-screen-area">
-              <div className="arcade-screen-column">
-                <div className="arcade-bezel">
-                  <div className="arcade-border-screen" ref={screenRef}>
-                    <canvas
-                      ref={canvasRef}
-                      className="arcade-screen"
-                      width="240"
-                      height="160"
-                    />
-                    {(!running || paused) && (
-                      <button
-                        type="button"
-                        className="arcade-power"
-                        disabled={running ? false : !canPlay}
-                        onClick={() => (running ? resume() : void start())}
-                      >
-                        {running
-                          ? t('ArcadePlayer.resume')
-                          : busy
-                            ? t('common:status.starting')
-                            : bootBytes !== save
-                              ? t('ArcadePlayer.continue')
-                              : t('ArcadePlayer.play')}
-                      </button>
-                    )}
+          <div
+            ref={displayRef}
+            className="arcade-display"
+            data-mode={mode ?? undefined}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (mode && event.key === 'Escape') onEscape()
+            }}
+          >
+            {mode && (
+              <div
+                className="arcade-display-controls"
+                data-arcade-display-controls
+              >
+                <button type="button" onClick={() => changeMode(null)}>
+                  {mode === 'tv'
+                    ? t('tvMode.exit')
+                    : t('ArcadeMenu.leaveFullScreen')}
+                </button>
+                {mirroringPrompt && (
+                  <div className="arcade-mirroring-prompt">
+                    <p role="status">{t('tvMode.instructions')}</p>
+                    <button type="button" onClick={dismissPrompt}>
+                      {t('tvMode.dismiss')}
+                    </button>
                   </div>
-                  <div className="arcade-bezel-strip">
-                    <p
-                      className="arcade-save-chip"
-                      role="status"
-                      data-status={sync.status}
-                    >
-                      {flash ?? saveChip}
-                    </p>
+                )}
+              </div>
+            )}
+            <div
+              className="arcade-stage"
+              data-skin={showSkin ? 'delta' : undefined}
+            >
+              <div className="arcade-screen-area">
+                <div className="arcade-screen-column">
+                  <div className="arcade-bezel">
+                    <div className="arcade-border-screen" ref={screenRef}>
+                      <canvas
+                        ref={canvasRef}
+                        className="arcade-screen"
+                        width="240"
+                        height="160"
+                      />
+                      {(!running || paused) && (
+                        <div className="arcade-power-actions">
+                          <button
+                            type="button"
+                            className="arcade-power"
+                            disabled={running ? false : !canPlay}
+                            onClick={() => (running ? resume() : void start())}
+                          >
+                            {running
+                              ? t('ArcadePlayer.resume')
+                              : busy
+                                ? t('common:status.starting')
+                                : bootBytes !== save
+                                  ? t('ArcadePlayer.continue')
+                                  : t('ArcadePlayer.play')}
+                          </button>
+                          {!running && !mode && (
+                            <button
+                              type="button"
+                              className="arcade-start-tv"
+                              disabled={!canPlay || fileBusy}
+                              onClick={toggleTvMode}
+                            >
+                              {t('tvMode.title')}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="arcade-bezel-strip">
+                      <p
+                        className="arcade-save-chip"
+                        role="status"
+                        data-status={sync.status}
+                      >
+                        {flash ?? saveChip}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
+              {showSkin && (
+                <DeltaSkinController
+                  skin={skin}
+                  screenRef={screenRef}
+                  disabled={!running || paused}
+                  onButtonDown={(button, source) =>
+                    handleButton(button, true, source)
+                  }
+                  onButtonUp={(button, source) =>
+                    handleButton(button, false, source)
+                  }
+                  onAction={handleSkinAction}
+                />
+              )}
             </div>
-            <DeltaSkinController
-              skin={skin}
-              screenRef={screenRef}
-              disabled={!running || paused}
-              onButtonDown={(button, source) =>
-                handleButton(button, true, source)
-              }
-              onButtonUp={(button, source) =>
-                handleButton(button, false, source)
-              }
-              onAction={handleSkinAction}
-            />
           </div>
         </div>
 
@@ -943,9 +1023,11 @@ export function ArcadePlayer() {
               event.stopPropagation()
               menuRef.current?.close()
             } else if (event.key === 'Escape' && menuView !== 'main') {
-              // On an inner page, Escape goes back to the first page.
+              // Escape cancels a remap or returns to the parent view.
               event.preventDefault()
-              setMenuView('main')
+              if (gamepad.capturing) gamepad.capture(null)
+              else
+                selectMenuView(menuView === 'controller' ? 'buttons' : 'main')
             }
           }}
           onCancel={(event) => {
@@ -956,7 +1038,7 @@ export function ArcadePlayer() {
           <div ref={menuViewRef}>
             <ArcadeMenu
               menuView={menuView}
-              setMenuView={setMenuView}
+              setMenuView={selectMenuView}
               running={running}
               sync={sync}
               close={() => menuRef.current?.close()}
@@ -966,9 +1048,10 @@ export function ArcadePlayer() {
               changeVolume={changeVolume}
               speed={speed}
               changeSpeed={changeSpeed}
-              fullscreenAvailable={fullscreenSupported()}
-              fullscreen={fullscreen}
-              toggleFullscreen={toggleFullscreen}
+              displayMode={mode}
+              changeDisplayMode={changeMode}
+              toggleTvMode={toggleTvMode}
+              gamepad={gamepad}
               exitFromMenu={exitFromMenu}
               openGuide={guideFromMenu}
               bindings={bindings}
@@ -986,6 +1069,42 @@ export function ArcadePlayer() {
               chooseRom={() => romInputRef.current?.click()}
               skinLibrary={skinLibrary}
             />
+          </div>
+        </dialog>
+
+        <dialog
+          ref={tvCheckRef}
+          className="arcade-menu"
+          aria-labelledby="arcade-tv-check-title"
+        >
+          <div className="arcade-menu-view">
+            <header className="arcade-menu-header">
+              <h2 id="arcade-tv-check-title">{t('tvMode.title')}</h2>
+            </header>
+            <p className="arcade-menu-note" role="status">
+              {gamepad.controller
+                ? t('controller.connected', {
+                    name: gamepad.controller.id || t('controller.unknown'),
+                  })
+                : gamepad.available
+                  ? t('controller.waiting')
+                  : t('controller.unavailable')}
+            </p>
+            {gamepad.available && !gamepad.controller && (
+              <p className="arcade-menu-note">{t('controller.pairing')}</p>
+            )}
+            <div className="arcade-menu-row">
+              <button type="button" onClick={() => tvCheckRef.current?.close()}>
+                {t('common:actions.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={!gamepad.controller}
+                onClick={toggleTvMode}
+              >
+                {t('common:actions.continue')}
+              </button>
+            </div>
           </div>
         </dialog>
 

@@ -347,3 +347,15 @@
     padding: 0.75rem;
   }
 }
+
+.arcade-controller-bindings .arcade-keycap {
+  white-space: normal;
+  height: auto;
+  min-height: 1.9rem;
+  padding-block: 0.2rem;
+  text-align: center;
+}
+.arcade-controller-bindings [data-input-active] {
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf-warm);
+}

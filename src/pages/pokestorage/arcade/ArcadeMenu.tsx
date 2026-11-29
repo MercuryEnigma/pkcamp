@@ -2,6 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import type { SyncState } from './arcadeSync'
 import type { Bindable, KeyBindings } from './keyBindings'
+import { ControllerSettings } from './ControllerSettings'
+import type { DisplayMode } from './useArcadeDisplay'
+import type { useArcadeGamepad } from './useArcadeGamepad'
 import { KeyBindingEditor } from './KeyBindingEditor'
 import { SpeedPicker } from './PlayerControls'
 import { SkinManager } from './skins/delta/SkinManager'
@@ -12,12 +15,13 @@ import './arcadeMenu.css'
 /**
  * Pause menu views stay mounted while inactive to preserve control state.
  */
-export type MenuView = 'main' | 'buttons' | 'skins' | 'advanced'
+export type MenuView = 'main' | 'buttons' | 'controller' | 'skins' | 'advanced'
 
 const getViewTitle = (): Readonly<
   Record<Exclude<MenuView, 'main'>, string>
 > => ({
   buttons: i18n.t('arcade:ArcadeMenu.controls'),
+  controller: i18n.t('arcade:controller.title'),
   skins: i18n.t('arcade:ArcadeMenu.skins'),
   advanced: i18n.t('arcade:ArcadeMenu.advanced'),
 })
@@ -34,9 +38,10 @@ interface ArcadeMenuProps {
   changeVolume(value: number): void
   speed: Speed
   changeSpeed(value: Speed): void
-  fullscreenAvailable: boolean
-  fullscreen: boolean
-  toggleFullscreen(): void
+  displayMode: DisplayMode
+  changeDisplayMode(mode: DisplayMode): void
+  toggleTvMode(): void
+  gamepad: ReturnType<typeof useArcadeGamepad>
   exitFromMenu(): void
   openGuide(): void
   bindings: KeyBindings
@@ -67,9 +72,10 @@ export function ArcadeMenu({
   changeVolume,
   speed,
   changeSpeed,
-  fullscreenAvailable,
-  fullscreen,
-  toggleFullscreen,
+  displayMode,
+  changeDisplayMode,
+  toggleTvMode,
+  gamepad,
   exitFromMenu,
   openGuide,
   bindings,
@@ -94,9 +100,11 @@ export function ArcadeMenu({
       <button
         type="button"
         className="arcade-menu-back"
-        onClick={() => setMenuView('main')}
+        onClick={() => setMenuView(view === 'controller' ? 'buttons' : 'main')}
       >
-        {t('ArcadeMenu.menu')}
+        {view === 'controller'
+          ? t('controller.backToControls')
+          : t('ArcadeMenu.menu')}
       </button>
       <h2 id={`arcade-menu-title-${view}`}>{getViewTitle()[view]}</h2>
     </header>
@@ -155,21 +163,29 @@ export function ArcadeMenu({
               />
             </div>
           </div>
-          {fullscreenAvailable && (
-            <button
-              type="button"
-              className="arcade-menu-item"
-              aria-pressed={fullscreen}
-              onClick={() => {
-                close()
-                toggleFullscreen()
-              }}
-            >
-              {fullscreen
-                ? t('ArcadeMenu.leaveFullScreen')
-                : t('ArcadeMenu.fullScreen')}
-            </button>
-          )}
+          <button
+            type="button"
+            className="arcade-menu-item"
+            aria-pressed={displayMode === 'fullscreen'}
+            onClick={() => {
+              close()
+              changeDisplayMode(
+                displayMode === 'fullscreen' ? null : 'fullscreen'
+              )
+            }}
+          >
+            {displayMode === 'fullscreen'
+              ? t('ArcadeMenu.leaveFullScreen')
+              : t('ArcadeMenu.fullScreen')}
+          </button>
+          <button
+            type="button"
+            className="arcade-menu-item"
+            aria-pressed={displayMode === 'tv'}
+            onClick={toggleTvMode}
+          >
+            {displayMode === 'tv' ? t('tvMode.exit') : t('tvMode.title')}
+          </button>
           <div
             className="arcade-menu-setting"
             role="group"
@@ -218,9 +234,14 @@ export function ArcadeMenu({
       <div className="arcade-menu-view" hidden={menuView !== 'buttons'}>
         {subView('buttons')}
         <div className="arcade-menu-body">
-          <p className="arcade-menu-note">
-            {t('actions.rebindHint')}
-          </p>
+          <button
+            type="button"
+            className="arcade-menu-item arcade-menu-item--next"
+            onClick={() => setMenuView('controller')}
+          >
+            {t('controller.title')}
+          </button>
+          <p className="arcade-menu-note">{t('actions.rebindHint')}</p>
           <KeyBindingEditor
             bindings={bindings}
             capturing={capturing}
@@ -230,6 +251,11 @@ export function ArcadeMenu({
             restoreDefaultKeys={restoreDefaultKeys}
           />
         </div>
+      </div>
+
+      <div className="arcade-menu-view" hidden={menuView !== 'controller'}>
+        {subView('controller')}
+        <ControllerSettings {...gamepad} />
       </div>
 
       <div className="arcade-menu-view" hidden={menuView !== 'skins'}>

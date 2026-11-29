@@ -57,6 +57,12 @@ export function useGbaInput(
         }
         return
       }
+      if (
+        (event.key === 'Enter' || event.key === ' ') &&
+        event.target instanceof Element &&
+        event.target.closest('[data-arcade-display-controls] button')
+      )
+        return
       const action = actionForCode(bindingsRef.current, event.code)
       if (action) {
         // Shortcuts work with or without a game, even when it is paused.

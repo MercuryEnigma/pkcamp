@@ -57,13 +57,12 @@
   :is(.arcade-screen-area, .arcade-screen-column, .arcade-bezel) {
   display: contents;
 }
-.arcade-stage[data-skin] .arcade-border-screen:not(:fullscreen) {
+.arcade-stage[data-skin] .arcade-border-screen {
   z-index: 1;
   border: 0;
   border-radius: 0;
-  background: #05060d;
 }
-.arcade-stage[data-skin] .arcade-border-screen:not(:fullscreen) .arcade-screen {
+.arcade-stage[data-skin] .arcade-border-screen .arcade-screen {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
