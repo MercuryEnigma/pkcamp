@@ -2,12 +2,11 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../services/i18n'
 import type { Gen3GameId } from '../../services/saveLibrary'
-import type { SpriteRequest } from '../../services/sprites'
 import { CAMP_SITE_SIZE } from '../../services/storage'
 import { dropboxAccount } from '../../services/storage/dropbox'
 import { DropboxIcon } from './DropboxBadge'
 import { DEFAULT_CAMP_SITE_COUNT, MAX_CAMP_SITE_COUNT } from './campPositions'
-import { resolveSpriteDisplay, spriteDisplayImageSrc } from './spriteDisplay'
+import { SpriteSourcePreview } from './SpriteSourcePreview'
 import { SPRITE_SOURCES } from '../../services/sprites/catalog'
 import {
   availableThemes,
@@ -29,64 +28,6 @@ import {
  * The controls inside each settings tab, driven by `useSettingsForm`. Pages
  * wrap them with their own section headings and intro text.
  */
-
-/**
- * Five requests picked to exercise the axes a sprite source can differ on:
- * base vs. shiny (Bulbasaur), a same-species gender request (Venusaur ♀/♂ —
- * some sources have distinct art per gender, some don't and honestly fall
- * back to one shared sprite for both), and an alternate form (Deoxys's
- * Attack forme. Unsupported combinations honestly fall back to base art.
- */
-const getSpriteShowcase = (): ReadonlyArray<{
-  key: string
-  label: string
-  request: SpriteRequest
-}> => [
-  {
-    key: 'bulbasaur',
-    label: i18n.t('settings:SettingsSections.bulbasaur'),
-    request: {
-      nationalDex: 1,
-      displayName: i18n.t('settings:SettingsSections.bulbasaur'),
-    },
-  },
-  {
-    key: 'bulbasaur-shiny',
-    label: i18n.t('settings:SettingsSections.bulbasaurShiny'),
-    request: {
-      nationalDex: 1,
-      displayName: i18n.t('settings:SettingsSections.bulbasaur'),
-      shiny: true,
-    },
-  },
-  {
-    key: 'venusaur-f',
-    label: i18n.t('settings:SettingsSections.venusaur'),
-    request: {
-      nationalDex: 3,
-      displayName: i18n.t('settings:SettingsSections.venusaur2'),
-      gender: 'female',
-    },
-  },
-  {
-    key: 'venusaur-m',
-    label: i18n.t('settings:SettingsSections.venusaur3'),
-    request: {
-      nationalDex: 3,
-      displayName: i18n.t('settings:SettingsSections.venusaur2'),
-      gender: 'male',
-    },
-  },
-  {
-    key: 'deoxys-defense',
-    label: i18n.t('settings:SettingsSections.deoxysDefense'),
-    request: {
-      nationalDex: 386,
-      displayName: i18n.t('settings:SettingsSections.deoxys'),
-      formId: 'deoxys-defense',
-    },
-  },
-]
 
 /** Picks which GBA Lodge Cabin, or the Campsites, the Backup tab shows. */
 export function CabinPicker({ form }: { form: SettingsForm }) {
@@ -546,22 +487,7 @@ export function SpriteSourcePicker({ form }: { form: SettingsForm }) {
       </label>
       <div className="lab-sprite-preview lab-settings-module">
         <h3>{t('SettingsSections.preview')}</h3>
-        <div className="camp-sprite-preview-row">
-          {getSpriteShowcase().map(({ key, label, request }) => {
-            const display = resolveSpriteDisplay(spriteResolver, request)
-            return (
-              <div className="camp-sprite-preview-item" key={key}>
-                <img
-                  className="camp-sprite-preview-img"
-                  src={spriteDisplayImageSrc(display)}
-                  alt={display.label}
-                  title={display.label}
-                />
-                <span className="camp-sprite-preview-label">{label}</span>
-              </div>
-            )
-          })}
-        </div>
+        <SpriteSourcePreview resolver={spriteResolver} />
       </div>
       <a
         className="camp-sprite-source-link"

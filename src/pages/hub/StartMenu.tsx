@@ -8,9 +8,11 @@ import { ROSTER, type Gen3GameId } from '../../services/saveLibrary'
 import type { StorageProvider } from '../../services/storage'
 import { dropboxAccount } from '../../services/storage/dropbox'
 import { SPRITE_SOURCES } from '../../services/sprites/catalog'
+import { spriteResolver } from '../../services/sprites/resources'
 import { useAppNavigation } from '../context/appNavigation'
 import { useActiveGame } from '../context/useActiveGame'
 import { GbLinkTaskPanel } from '../pokestorage/GbLinkTaskPanel'
+import { SpriteSourcePreview } from '../pokestorage/SpriteSourcePreview'
 import { getGameLabel } from '../pokestorage/gameDisplay'
 import {
   storageErrorMessage,
@@ -386,7 +388,7 @@ export function StartMenu({
 
       <dialog
         ref={setupDialog}
-        className="hub-dialog"
+        className="hub-dialog hub-dialog--setup"
         onClose={() => setError(null)}
       >
         <h2>{t('StartMenu.welcomeToPkcamp')}</h2>
@@ -403,6 +405,7 @@ export function StartMenu({
             ))}
           </select>
         </label>
+        <SpriteSourcePreview resolver={spriteResolver(sourceId)} />
         {status.state !== 'connected' && dropboxAccount.isConfigured() && (
           <>
             <p>{t('StartMenu.signInToDropboxToUseYourSavesAcrossDevices')}</p>

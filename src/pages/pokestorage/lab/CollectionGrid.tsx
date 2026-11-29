@@ -1,6 +1,6 @@
 import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SpriteResolver } from '../../../services/sprites'
 import type { EntryStatus } from './collectionTypes'
 import { OptionGroup } from '../../hub/OptionGroup'
@@ -63,6 +63,7 @@ export function CollectionGrid({
   onBack: () => void
 }) {
   const { t } = useTranslation(['collections', 'common'] as const)
+  const [searchFocused, setSearchFocused] = useState(false)
 
   const list = useRef<HTMLUListElement>(null)
   const scroll = useRef(initialScroll)
@@ -90,12 +91,36 @@ export function CollectionGrid({
           label={t('registered')}
         />
       </header>
-      <div className="pc-filters">
+      <div
+        className="pc-filters"
+        data-search-focused={searchFocused}
+        onBlur={(event) => {
+          const next = event.relatedTarget
+          if (
+            !(next instanceof HTMLElement) ||
+            !event.currentTarget.contains(next) ||
+            !next.matches('input, .option-group button')
+          ) {
+            setSearchFocused(false)
+          }
+        }}
+        onMouseDown={(event) => {
+          if (
+            event.target instanceof HTMLElement &&
+            event.target.closest('.option-group button') &&
+            window.matchMedia('(max-width: 42rem)').matches
+          ) {
+            // Keep the search focused so the option stays visible until click.
+            event.preventDefault()
+          }
+        }}
+      >
         <input
           type="search"
           placeholder={t('common:searchPokemon')}
           aria-label={t('common:searchPokemon')}
           value={query}
+          onFocus={() => setSearchFocused(true)}
           onChange={(event) => onQuery(event.target.value)}
         />
         <OptionGroup

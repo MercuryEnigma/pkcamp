@@ -1,0 +1,39 @@
+.camp-sprite-preview-row {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--sprite-preview-column, 5rem)), 1fr)
+  );
+  gap: 0.5rem;
+  align-items: start;
+  margin-top: 0.75rem;
+}
+
+.camp-sprite-preview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.camp-sprite-preview-img {
+  box-sizing: border-box;
+  width: min(100%, var(--sprite-preview-size, 4.5rem));
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 4px;
+  background: var(--camp-panel);
+}
+
+.camp-sprite-preview-label {
+  max-width: 100%;
+  color: var(--camp-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+}

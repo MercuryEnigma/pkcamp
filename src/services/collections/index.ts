@@ -1,8 +1,6 @@
 import { i18n } from '../i18n'
-import type { PokemonNode } from '../pkhex'
 import type { Gen3GameId } from '../saveLibrary'
 import type {
-  Camp,
   CampPosition,
   StorageProvider,
   StoredCollectionMatch,
@@ -15,14 +13,21 @@ import {
   type ActiveGameService,
   type CommittedActiveGameView,
 } from '../activeGame'
-import { BUILT_IN_COLLECTIONS } from '../../pages/pokestorage/lab/builtInCollections'
+import {
+  BUILT_IN_COLLECTIONS,
+  isBuiltInId,
+} from '../../pages/pokestorage/lab/builtInCollections'
 import type {
   CollectionDefinition,
   ScannedPokemon,
 } from '../../pages/pokestorage/lab/collectionTypes'
 import { evaluateCollection } from '../../pages/pokestorage/lab/evaluateCollection'
-import { loadUploadedCollections } from '../../pages/pokestorage/lab/labStore'
-import { campFingerprint, scanCamp } from '../../pages/pokestorage/lab/scanCamp'
+import {
+  discardUploadedCollection,
+  loadUploadedCollections,
+  saveUploadedCollection,
+} from '../../pages/pokestorage/lab/labStore'
+import { scanCamp } from '../../pages/pokestorage/lab/scanCamp'
 import { toStoredMatch } from '../../pages/pokestorage/lab/collectionResults'
 
 export type CollectionsStatus =
@@ -60,7 +65,7 @@ const EMPTY_WORKSPACE: CollectionWorkspace = Object.freeze({
   scrollTop: 0,
 })
 
-const INITIAL: CollectionsSnapshot = Object.freeze({
+export const EMPTY_COLLECTIONS: CollectionsSnapshot = Object.freeze({
   status: 'idle',
   provider: null,
   definitions: [],
@@ -117,24 +122,6 @@ function scanSave(
     })
   })
   return pokemon
-}
-
-function unreadableCampPositions(
-  camp: Camp,
-  importPokemon: (bytes: Uint8Array) => PokemonNode
-): Set<string> {
-  const unreadable = new Set<string>()
-  camp.sites.forEach((site, siteIndex) => {
-    site.forEach((stored, index) => {
-      if (!stored) return
-      try {
-        importPokemon(stored.bytes)
-      } catch {
-        unreadable.add(campPositionKey({ site: siteIndex, index }))
-      }
-    })
-  })
-  return unreadable
 }
 
 function matchIsSource(
@@ -245,25 +232,35 @@ function mergeDefinition(
 
 function clampWorkspace(
   workspace: CollectionWorkspace,
-  result: StoredCollectionResult | null
+  definition: CollectionDefinition
 ): CollectionWorkspace {
   const selectedEntryId =
-    workspace.selectedEntryId && result?.entries[workspace.selectedEntryId]
+    workspace.selectedEntryId &&
+    Object.hasOwn(definition.pokemon, workspace.selectedEntryId)
       ? workspace.selectedEntryId
       : null
   return { ...workspace, selectedEntryId }
 }
 
+interface CollectionSession {
+  provider: StorageProvider
+  hydrated: boolean
+  hydration: Promise<void> | null
+  drain: Promise<void> | null
+  selectionScan: boolean
+  dirtySources: Set<ScanSource>
+  pendingCollections: Set<string>
+  results: Record<string, StoredCollectionResult | null>
+}
+
 export class CollectionsService {
   private readonly games: ActiveGameService
-  private snapshot: CollectionsSnapshot = INITIAL
+  private snapshot: CollectionsSnapshot = EMPTY_COLLECTIONS
   private readonly listeners = new Set<() => void>()
   private readonly unsubscribers: (() => void)[]
-  private sessionVersion = 0
+  private session: CollectionSession | null = null
+  private readonly queues = new WeakMap<StorageProvider, Promise<void>>()
   private scanContextVersion = 0
-  private queue: Promise<void> = Promise.resolve()
-  private loadedProvider: StorageProvider | null = null
-  private providerLoad: Promise<void> | null = null
   private selectedGameId: Gen3GameId | null | undefined
 
   constructor(games: ActiveGameService = activeGame) {
@@ -285,27 +282,60 @@ export class CollectionsService {
   dispose(): void {
     for (const unsubscribe of this.unsubscribers) unsubscribe()
     this.listeners.clear()
+    this.session = null
   }
 
-  async initialize(): Promise<void> {
-    const active = this.games.getSnapshot()
-    if (active.status !== 'ready' || !active.provider) return
-    await this.ensureProvider(active.provider)
-    await this.schedule(this.initialSources(active.gameId))
+  clearProvider(): void {
+    if (!this.session) return
+    this.session = null
+    this.selectedGameId = undefined
+    this.scanContextVersion++
+    this.publishDerived(EMPTY_COLLECTIONS)
+  }
+
+  /** Starts provider reads independently of the save adapter. */
+  selectProvider(provider: StorageProvider): void {
+    if (this.session?.provider === provider) return
+    const session: CollectionSession = {
+      provider,
+      hydrated: false,
+      hydration: null,
+      drain: null,
+      selectionScan: true,
+      dirtySources: new Set(),
+      pendingCollections: new Set(),
+      results: {},
+    }
+    this.session = session
+    this.selectedGameId = undefined
+    this.scanContextVersion++
+    void this.hydrate(session, EMPTY_COLLECTIONS)
   }
 
   async refresh(): Promise<void> {
-    const active = this.games.getSnapshot()
-    if (active.status !== 'ready' || !active.provider) return
-    await this.ensureProvider(active.provider)
-    await this.schedule(this.initialSources(active.gameId))
+    const session = this.session
+    if (!session || this.games.getSnapshot().provider !== session.provider)
+      return
+    session.selectionScan = true
+    await this.drain(session)
   }
 
-  async reloadDefinitions(): Promise<void> {
-    const provider = this.games.getSnapshot().provider
-    if (!provider) return
-    await this.loadProvider(provider, true)
-    await this.refresh()
+  async retry(): Promise<void> {
+    const session = this.session
+    if (!session) return
+    if (!session.hydrated) await this.hydrate(session)
+    else await this.refresh()
+  }
+
+  /** PC only requests work here after history has been cleared or a scan failed. */
+  async rebuildMissing(): Promise<void> {
+    const session = this.session
+    if (!session?.hydrated || session.drain || session.selectionScan) return
+    for (const definition of this.snapshot.definitions) {
+      if (!session.results[definition.id])
+        session.pendingCollections.add(definition.id)
+    }
+    await this.drain(session)
   }
 
   openCollection(collectionId: string): void {
@@ -353,254 +383,446 @@ export class CollectionsService {
     collectionId: string,
     patch: Partial<CollectionWorkspace>
   ): void {
-    if (!this.snapshot.definitions.some((item) => item.id === collectionId))
-      return
-    const current = this.snapshot.workspaces[collectionId] ?? EMPTY_WORKSPACE
-    const workspace = clampWorkspace(
-      { ...current, ...patch },
-      this.snapshot.results[collectionId] ?? null
+    const definition = this.snapshot.definitions.find(
+      (item) => item.id === collectionId
     )
+    if (!definition) return
+    const current = this.snapshot.workspaces[collectionId] ?? EMPTY_WORKSPACE
+    const workspace = clampWorkspace({ ...current, ...patch }, definition)
     this.publishDerived({
       ...this.snapshot,
       workspaces: { ...this.snapshot.workspaces, [collectionId]: workspace },
     })
   }
 
-  async resetHistory(collectionId: string): Promise<void> {
-    const { provider } = this.snapshot
-    if (!provider) return
-    await provider.discardCollectionResult(collectionId)
-    this.publishDerived({
-      ...this.snapshot,
-      results: { ...this.snapshot.results, [collectionId]: null },
+  async saveDefinition(
+    provider: StorageProvider,
+    definition: CollectionDefinition
+  ): Promise<void> {
+    if (isBuiltInId(definition.id))
+      throw new Error(
+        i18n.t('lab:useLabData.idIsABuiltInCollectionAndCannotBeReplaced', {
+          id: definition.id,
+        })
+      )
+    const session = this.requireSession(provider)
+    await this.enqueue(provider, async () => {
+      if (this.session !== session) return
+      await saveUploadedCollection(provider, definition)
+      if (this.session !== session) return
+      const definitions = this.snapshot.definitions.filter(
+        (item) => item.id !== definition.id
+      )
+      const uploads = [
+        ...definitions.filter((item) => !isBuiltInId(item.id)),
+        definition,
+      ]
+      uploads.sort((a, b) => a.name.localeCompare(b.name))
+      const previous = this.snapshot.workspaces[definition.id]
+      const workspaces = previous
+        ? {
+            ...this.snapshot.workspaces,
+            [definition.id]: clampWorkspace(previous, definition),
+          }
+        : this.snapshot.workspaces
+      this.publishDerived({
+        ...this.snapshot,
+        definitions: [...BUILT_IN_COLLECTIONS, ...uploads],
+        workspaces,
+      })
+      session.pendingCollections.add(definition.id)
+      void this.drain(session)
     })
-    await this.refresh()
+    this.requireSession(provider)
+  }
+
+  async removeDefinition(provider: StorageProvider, id: string): Promise<void> {
+    if (isBuiltInId(id)) return
+    const session = this.requireSession(provider)
+    await this.enqueue(provider, () => this.removeUploaded(session, id))
+  }
+
+  async resetHistory(provider: StorageProvider, id: string): Promise<void> {
+    const session = this.requireSession(provider)
+    await this.enqueue(provider, () => this.clearResult(session, id))
+  }
+
+  async removeAll(
+    provider: StorageProvider
+  ): Promise<{ id: string; error: string }[]> {
+    const session = this.requireSession(provider)
+    const failures: { id: string; error: string }[] = []
+    await this.enqueue(provider, async () => {
+      for (const definition of this.snapshot.definitions) {
+        if (this.session !== session) return
+        try {
+          if (isBuiltInId(definition.id))
+            await this.clearResult(session, definition.id)
+          else await this.removeUploaded(session, definition.id)
+        } catch (cause) {
+          failures.push({ id: definition.id, error: errorFrom(cause).message })
+        }
+      }
+    })
+    return failures
+  }
+
+  private requireSession(provider: StorageProvider): CollectionSession {
+    if (!this.session?.hydrated || this.session.provider !== provider)
+      throw new Error(
+        i18n.t('collections:LabCollectionData.loadingCollections')
+      )
+    return this.session
+  }
+
+  private async clearResult(
+    session: CollectionSession,
+    id: string
+  ): Promise<void> {
+    if (this.session !== session) return
+    await session.provider.discardCollectionResult(id)
+    if (this.session !== session) return
+    session.pendingCollections.delete(id)
+    session.results[id] = null
+    this.publishResults(session)
+  }
+
+  private async removeUploaded(
+    session: CollectionSession,
+    id: string
+  ): Promise<void> {
+    if (this.session !== session) return
+    await discardUploadedCollection(session.provider, id)
+    if (this.session === session) {
+      const definitions = this.snapshot.definitions.filter(
+        (definition) => definition.id !== id
+      )
+      const enabled = this.snapshot.enabledIds.filter(
+        (enabled) => enabled !== id
+      )
+      const workspaces = { ...this.snapshot.workspaces }
+      delete workspaces[id]
+      delete session.results[id]
+      session.pendingCollections.delete(id)
+      const currentId =
+        this.snapshot.currentId === id
+          ? (this.snapshot.recentIds.find((recent) =>
+              enabled.includes(recent)
+            ) ??
+            enabled[0] ??
+            definitions[0]?.id ??
+            null)
+          : this.snapshot.currentId
+      this.publishDerived({
+        ...this.snapshot,
+        definitions,
+        enabledIds: enabled.length ? enabled : currentId ? [currentId] : [],
+        currentId,
+        recentIds: currentId
+          ? [
+              currentId,
+              ...this.snapshot.recentIds.filter(
+                (recent) => recent !== currentId
+              ),
+            ]
+          : [],
+        workspaces,
+        results: { ...session.results },
+      })
+    }
+    await session.provider.discardCollectionResult(id)
   }
 
   private handleActiveSnapshot(): void {
     const active = this.games.getSnapshot()
-    if (active.status !== 'ready' || !active.provider) return
-    if (this.loadedProvider !== active.provider) {
-      void this.ensureProvider(active.provider).then(() =>
-        this.schedule(this.initialSources(active.gameId))
-      )
+    // The shell can already be hydrating another provider while PKHeX starts.
+    if (active.provider) this.selectProvider(active.provider)
+    const session = this.session
+    if (!session) return
+    if (active.status !== 'ready') {
+      if (this.selectedGameId !== undefined) {
+        this.selectedGameId = undefined
+        this.scanContextVersion++
+        session.selectionScan = true
+      }
       return
     }
-    if (this.selectedGameId !== active.gameId) {
-      this.selectedGameId = active.gameId
-      this.scanContextVersion += 1
-      void this.schedule(this.initialSources(active.gameId))
-    }
+    if (this.selectedGameId === active.gameId) return
+    this.selectedGameId = active.gameId
+    this.scanContextVersion++
+    session.selectionScan = true
+    void this.drain(session)
   }
 
   private handleActiveChange(change: ActiveGameChange): void {
-    if (change.provider !== this.loadedProvider) return
-    const source: ScanSource = change.kind === 'camp' ? 'camp' : change.gameId!
-    if (source) void this.schedule([source])
+    const session = this.session
+    if (session?.provider !== change.provider) return
+    const source = change.kind === 'camp' ? 'camp' : change.gameId
+    if (!source) return
+    session.dirtySources.add(source)
+    void this.drain(session)
   }
 
   private initialSources(gameId: Gen3GameId | null): ScanSource[] {
     return gameId ? [gameId, 'camp'] : ['camp']
   }
 
-  private async ensureProvider(provider: StorageProvider): Promise<void> {
-    if (this.loadedProvider === provider) {
-      if (this.providerLoad) await this.providerLoad
-      return
-    }
-    const load = this.loadProvider(provider, false)
-    this.providerLoad = load
-    try {
-      await load
-    } finally {
-      if (this.providerLoad === load) this.providerLoad = null
-    }
-  }
-
-  private async loadProvider(
+  private enqueue(
     provider: StorageProvider,
-    preserveSession: boolean
+    operation: () => Promise<void>
   ): Promise<void> {
-    const session = ++this.sessionVersion
-    this.scanContextVersion += 1
-    if (!preserveSession) {
-      this.loadedProvider = provider
-      this.selectedGameId = this.games.getSnapshot().gameId
-      this.publish({
-        ...INITIAL,
-        status: 'loading',
-        provider,
-        revision: this.snapshot.revision + 1,
-      })
-    }
-    try {
-      const definitions = [
-        ...BUILT_IN_COLLECTIONS,
-        ...(await loadUploadedCollections(provider)),
-      ]
-      const results = Object.fromEntries(
-        await Promise.all(
-          definitions.map(async (definition) => [
-            definition.id,
-            await provider.getCollectionResult(definition.id),
-          ])
-        )
-      ) as Record<string, StoredCollectionResult | null>
-      if (session !== this.sessionVersion) return
-      const availableIds = definitions.map((definition) => definition.id)
-      const previousEnabled = preserveSession
-        ? this.snapshot.enabledIds.filter((id) => availableIds.includes(id))
-        : []
-      const enabledIds =
-        previousEnabled.length > 0 ? previousEnabled : availableIds
-      const previousRecent = preserveSession
-        ? this.snapshot.recentIds.filter((id) => enabledIds.includes(id))
-        : []
-      const currentId =
-        preserveSession && enabledIds.includes(this.snapshot.currentId ?? '')
-          ? this.snapshot.currentId
-          : (previousRecent[0] ?? enabledIds[0] ?? null)
-      const recentIds = currentId
-        ? [currentId, ...previousRecent.filter((id) => id !== currentId)]
-        : []
-      this.publishDerived({
-        ...this.snapshot,
-        status: 'ready',
-        provider,
-        definitions,
-        results,
-        enabledIds,
-        recentIds,
-        currentId,
-        error: null,
-      })
-    } catch (cause) {
-      if (session !== this.sessionVersion) return
-      this.publish({
-        ...this.snapshot,
-        status: 'error',
-        error: errorFrom(cause),
-        revision: this.snapshot.revision + 1,
-      })
-    }
-  }
-
-  private schedule(sources: readonly ScanSource[]): Promise<void> {
-    const context = this.scanContextVersion
-    const unique = [...new Set(sources)]
-    const run = () => this.runScan(unique, context)
-    this.queue = this.queue.then(run, run)
-    return this.queue
-  }
-
-  private async runScan(
-    sources: readonly ScanSource[],
-    context: number
-  ): Promise<void> {
-    const active = this.games.getSnapshot()
-    if (
-      active.status !== 'ready' ||
-      !active.provider ||
-      active.provider !== this.loadedProvider
+    const task = (this.queues.get(provider) ?? Promise.resolve()).then(
+      operation
     )
-      return
-    const session = this.sessionVersion
-    this.publish({
-      ...this.snapshot,
-      status: 'scanning',
-      revision: this.snapshot.revision + 1,
+    this.queues.set(
+      provider,
+      task.catch(() => {})
+    )
+    return task
+  }
+
+  private hydrate(
+    session: CollectionSession,
+    snapshot = this.snapshot
+  ): Promise<void> {
+    if (session.hydration) return session.hydration
+    this.publishDerived({
+      ...snapshot,
+      status: 'loading',
+      provider: session.provider,
       error: null,
     })
-    try {
-      const scans: ScannedSource[] = []
-      for (const source of sources) {
-        scans.push(await this.scanSource(source, active.provider))
+    session.hydration = this.enqueue(session.provider, async () => {
+      if (this.session !== session) return
+      try {
+        const definitions = [
+          ...BUILT_IN_COLLECTIONS,
+          ...(await loadUploadedCollections(session.provider)).filter(
+            (item) => !isBuiltInId(item.id)
+          ),
+        ]
+        if (this.session !== session) return
+        const results = Object.fromEntries(
+          await Promise.all(
+            definitions.map(
+              async ({ id }) =>
+                [id, await session.provider.getCollectionResult(id)] as const
+            )
+          )
+        )
+        if (this.session !== session) return
+        session.hydrated = true
+        session.results = results
+        const enabledIds = definitions.map(({ id }) => id)
+        const currentId = enabledIds[0] ?? null
+        this.publishDerived({
+          ...this.snapshot,
+          status: 'ready',
+          definitions,
+          results: { ...results },
+          enabledIds,
+          currentId,
+          recentIds: currentId ? [currentId] : [],
+        })
+        void this.drain(session)
+      } catch (cause) {
+        // Unknown results may contain history. A failed read must never become
+        // a missing result that the next scan can overwrite.
+        if (this.session === session) this.publishError(cause)
       }
-      if (
-        session !== this.sessionVersion ||
-        context !== this.scanContextVersion
+    }).finally(() => {
+      session.hydration = null
+    })
+    return session.hydration
+  }
+
+  private drain(session: CollectionSession): Promise<void> {
+    if (session.drain) return session.drain
+    if (!this.canScan(session) || !this.hasPendingScan(session))
+      return Promise.resolve()
+    let failed = false
+    session.drain = this.enqueue(session.provider, async () => {
+      while (this.canScan(session) && this.hasPendingScan(session)) {
+        if (await this.runScan(session)) continue
+        failed = true
+        break
+      }
+    }).finally(() => {
+      session.drain = null
+      if (!failed) return this.drain(session)
+    })
+    return session.drain
+  }
+
+  private canScan(session: CollectionSession): boolean {
+    const active = this.games.getSnapshot()
+    return (
+      this.session === session &&
+      session.hydrated &&
+      active.status === 'ready' &&
+      active.provider === session.provider
+    )
+  }
+
+  private hasPendingScan(session: CollectionSession): boolean {
+    return (
+      session.selectionScan ||
+      session.dirtySources.size > 0 ||
+      session.pendingCollections.size > 0
+    )
+  }
+
+  private async runScan(session: CollectionSession): Promise<boolean> {
+    const gameId = this.games.getSnapshot().gameId
+    const context = this.scanContextVersion
+    const current = () =>
+      this.session === session && context === this.scanContextVersion
+    const selectionScan = session.selectionScan
+    const dirtySources = [...session.dirtySources]
+    const pendingCollections = new Set(session.pendingCollections)
+    session.selectionScan = false
+    session.dirtySources.clear()
+    session.pendingCollections.clear()
+
+    const sources = new Set(dirtySources)
+    if (selectionScan)
+      for (const source of this.initialSources(gameId)) sources.add(source)
+    // A cleared result has no previous matches. Rebuild it from both selected
+    // sources even when a commit requested only one changed source.
+    const fullSources = new Set(sources)
+    const definitions = this.snapshot.definitions.filter(
+      ({ id }) => sources.size > 0 || pendingCollections.has(id)
+    )
+    if (
+      definitions.some(
+        ({ id }) => pendingCollections.has(id) || !session.results[id]
       )
-        return
+    ) {
+      for (const source of this.initialSources(gameId)) fullSources.add(source)
+    }
+    if (!definitions.length) return true
+
+    this.publishDerived({ ...this.snapshot, status: 'scanning', error: null })
+    const errors: Record<string, string> = {}
+    let failure: unknown
+    try {
+      const stored = new Map(
+        await Promise.all(
+          [...fullSources].flatMap((source) =>
+            source !== 'camp' && source !== gameId
+              ? [
+                  session.provider
+                    .getSave(source)
+                    .then((save) => [source, save] as const),
+                ]
+              : []
+          )
+        )
+      )
+      const scans = current()
+        ? this.games.readCommitted((view) =>
+            [...fullSources].map((source) =>
+              this.scanSource(
+                source,
+                source === 'camp' ? null : (stored.get(source) ?? null),
+                view
+              )
+            )
+          )
+        : []
+
       const scannedAt = new Date().toISOString()
-      const results = { ...this.snapshot.results }
-      const errors: Record<string, string> = {}
-      for (const definition of this.snapshot.definitions) {
+      for (const definition of definitions) {
+        if (!current()) break
+        const previous = session.results[definition.id] ?? null
+        const relevant =
+          !previous || pendingCollections.has(definition.id)
+            ? scans
+            : scans.filter(({ source }) => sources.has(source))
         const result = mergeDefinition(
           definition,
-          results[definition.id] ?? null,
-          scans,
+          previous,
+          relevant,
           scannedAt
         )
         try {
-          await active.provider.putCollectionResult(result)
-          results[definition.id] = result
+          await session.provider.putCollectionResult(result)
+          session.results[definition.id] = result
+          pendingCollections.delete(definition.id)
         } catch (cause) {
+          failure ??= errorFrom(cause)
           errors[definition.id] = errorFrom(cause).message
         }
       }
-      if (
-        session !== this.sessionVersion ||
-        context !== this.scanContextVersion
-      )
-        return
-      const workspaces = Object.fromEntries(
-        Object.entries(this.snapshot.workspaces).map(([id, workspace]) => [
-          id,
-          clampWorkspace(workspace, results[id] ?? null),
-        ])
-      )
-      this.publishDerived({
-        ...this.snapshot,
-        status: 'ready',
-        results,
-        errors,
-        workspaces,
-        error: null,
-      })
     } catch (cause) {
-      if (
-        session !== this.sessionVersion ||
-        context !== this.scanContextVersion
-      )
-        return
-      this.publish({
-        ...this.snapshot,
-        status: 'error',
-        error: errorFrom(cause),
-        revision: this.snapshot.revision + 1,
-      })
+      failure = errorFrom(cause)
     }
+
+    if (!current() || failure) {
+      // Preserve commits that arrived before or during an interrupted pass.
+      for (const source of dirtySources) session.dirtySources.add(source)
+      for (const id of pendingCollections) session.pendingCollections.add(id)
+      if (!current()) return true
+      session.selectionScan ||= selectionScan
+      this.publishResults(session, errors, errorFrom(failure))
+      return false
+    }
+    this.publishResults(session, errors, null)
+    return true
   }
 
-  private async scanSource(
+  private publishError(cause: unknown): void {
+    this.publishDerived({
+      ...this.snapshot,
+      status: 'error',
+      error: errorFrom(cause),
+    })
+  }
+
+  private publishResults(
+    session: CollectionSession,
+    errors = this.snapshot.errors,
+    error: Error | null = this.snapshot.error
+  ): void {
+    this.publishDerived({
+      ...this.snapshot,
+      status: error ? 'error' : 'ready',
+      results: { ...session.results },
+      errors,
+      error,
+    })
+  }
+
+  private scanSource(
     source: ScanSource,
-    provider: StorageProvider
-  ): Promise<ScannedSource> {
+    stored: StoredSave | null,
+    view: CommittedActiveGameView
+  ): ScannedSource {
     if (source === 'camp') {
-      return this.games.readCommitted((view) => ({
+      const { pokemon, status, unreadablePositions } = scanCamp(
+        view.adapter,
+        view.camp
+      )
+      return {
         source,
-        pokemon: scanCamp(view.adapter, view.camp).pokemon,
+        pokemon,
         saveUpdatedAt: null,
-        campFingerprint: campFingerprint(view.camp),
-        unreadableCampPositions: unreadableCampPositions(view.camp, (bytes) =>
-          view.adapter.importPokemonFile(bytes)
+        campFingerprint: status.fingerprint,
+        unreadableCampPositions: new Set(
+          unreadablePositions.map(campPositionKey)
         ),
-      }))
+      }
     }
-    const active = this.games.getSnapshot()
-    if (active.gameId === source) {
-      return this.games.readCommitted((view) => ({
+    if (view.gameId === source) {
+      return {
         source,
         pokemon: view.save ? scanSave(source, view.save) : [],
         saveUpdatedAt: view.saveUpdatedAt,
         campFingerprint: null,
         unreadableCampPositions: new Set(),
-      }))
+      }
     }
-    const stored = await provider.getSave(source)
-    return this.games.readCommitted((view) =>
-      this.scanStoredSave(source, stored, view)
-    )
+    return this.scanStoredSave(source, stored, view)
   }
 
   private scanStoredSave(

@@ -58,6 +58,9 @@ export function LabSettings({
   })
   const { selectedCabin, offline, message } = form
   const active = form.tab
+  const tabs = getTabs()
+  const activeLabel = tabs.find((item) => item.id === active)?.label ?? ''
+  const settingsLabel = t('common:actions.settings')
 
   // A link such as the Dropbox badge can change the tab while this is open.
   const [shownTab, setShownTab] = useState(tab)
@@ -75,21 +78,37 @@ export function LabSettings({
 
   return (
     <div className="settings-page">
+      <header className="lab-settings-mobile-heading">
+        <h2>{activeLabel}</h2>
+        <label className="lab-settings-tab-picker">
+          <span aria-hidden="true">…</span>
+          <select
+            aria-label={settingsLabel}
+            value={active}
+            onChange={(event) => choose(event.target.value as SettingsTab)}
+          >
+            {tabs.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
       <OptionGroup
-        label={t('common:actions.settings')}
+        label={settingsLabel}
         layout="rail"
-        options={getTabs().map((item) => [item.id, item.label] as const)}
+        options={tabs.map(({ id, label }) => [id, label] as const)}
         value={active}
         onChange={choose}
-        mobileSelect
       />
       <Panel
         className="lab-settings-workstation"
         resetScrollOn={active}
-        label={getTabs().find((item) => item.id === active)?.label ?? ''}
+        label={activeLabel}
       >
         <header className="lab-settings-heading">
-          <h2>{getTabs().find((item) => item.id === active)?.label}</h2>
+          <h2>{activeLabel}</h2>
           {active === 'backups' && (
             <p>{t('LabSettings.manageTheSaveBackupForEachGame')}</p>
           )}

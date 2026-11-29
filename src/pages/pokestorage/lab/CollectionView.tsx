@@ -1,8 +1,11 @@
 import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { activeGame } from '../../../services/activeGame'
+import { pkhexRuntime } from '../../../services/pkhex'
 import { collections } from '../../../services/collections'
 import type { StoredCollectionMatch } from '../../../services/storage'
+import { usePkHex } from '../../context/PkHexContext'
 import { useActiveGame } from '../../context/useActiveGame'
 import { useCollections } from '../../context/useCollections'
 import type { CampDestination } from '../PokeStorageMain'
@@ -71,8 +74,16 @@ export function CollectionView({
   const { t } = useTranslation(['collections', 'common'] as const)
 
   const state = useCollections()
-  const { gameId } = useActiveGame()
-  const { uploads, errors: uploadErrors, upload } = useLabData()
+  const activeSave = useActiveGame()
+  const { gameId } = activeSave
+  const { adapter, error: adapterError, loading: adapterLoading } = usePkHex()
+  const sourceError = adapterError ?? activeSave.error
+  const { errors: uploadErrors, upload } = useLabData(state)
+  const hydrated = state.definitions.length > 0
+  const scanning =
+    state.status === 'scanning' ||
+    activeSave.status === 'loading' ||
+    adapterLoading
   const resolver = useSpriteResolver()
   const [screen, setScreen] = useState<Screen>('home')
   const [draft, setDraft] = useState(emptyDraft)
@@ -94,13 +105,10 @@ export function CollectionView({
   const patch = (change: Parameters<typeof collections.updateWorkspace>[1]) =>
     collections.updateWorkspace(definition.id, change)
 
-  // Coming back from Camp may have changed what is found.
-  const seenReturns = useRef(campReturns)
+  // Rebuild missing results, including collections whose history was cleared.
   useEffect(() => {
-    if (campReturns === seenReturns.current) return
-    seenReturns.current = campReturns
-    void collections.refresh()
-  }, [campReturns])
+    if (state.status === 'ready') void collections.rebuildMissing()
+  }, [state.status, state.results])
 
   const definitionId = definition.id
   const selectedDexNumber = selectedId
@@ -177,21 +185,17 @@ export function CollectionView({
     [ids, result]
   )
 
-  const enabledDefinitions = useMemo(() => {
-    const all = [...state.definitions, ...uploads]
-    return state.enabledIds.flatMap((id) => {
-      const found = all.find((item) => item.id === id)
-      return found ? [found] : []
-    })
-  }, [state.definitions, state.enabledIds, uploads])
-  const available = useMemo(
+  const enabledDefinitions = useMemo(
     () =>
-      [...state.definitions, ...uploads].filter(
-        (item, index, all) =>
-          !state.enabledIds.includes(item.id) &&
-          all.findIndex((other) => other.id === item.id) === index
-      ),
-    [state.definitions, state.enabledIds, uploads]
+      state.enabledIds.flatMap((id) => {
+        const found = state.definitions.find((item) => item.id === id)
+        return found ? [found] : []
+      }),
+    [state.definitions, state.enabledIds]
+  )
+  const available = useMemo(
+    () => state.definitions.filter(({ id }) => !state.enabledIds.includes(id)),
+    [state.definitions, state.enabledIds]
   )
   const firstEntryIds = useMemo(
     () =>
@@ -216,19 +220,26 @@ export function CollectionView({
     !!definition.pokemon[selectedId]
   const active: Screen = screen === 'entry' && !showEntry ? 'grid' : screen
 
-  const addCollections = (added: string[]) => {
-    collections.setEnabled([...state.enabledIds, ...added])
-    collections.openCollection(added[0])
-    void collections.refresh()
+  const addCollection = (id: string) => {
+    collections.setEnabled([...collections.getSnapshot().enabledIds, id])
+    collections.openCollection(id)
     setOpened(true)
     setScreen('grid')
   }
   const uploadCollection = async (file: File) => {
     const id = await upload(file)
     if (!id) return false
-    await collections.reloadDefinitions()
-    addCollections([id])
+    addCollection(id)
     return true
+  }
+  const retrySource = () => {
+    if (adapterError) void pkhexRuntime.retry().catch(() => {})
+    else if (
+      adapter &&
+      state.provider &&
+      state.provider === activeSave.provider
+    )
+      void activeGame.select(gameId, state.provider, adapter).catch(() => {})
   }
   const open = (match: StoredCollectionMatch) => {
     if ('camp' in match)
@@ -254,7 +265,7 @@ export function CollectionView({
         >
           {t('CollectionView.collections')}
         </button>
-        {active === 'builder' && (
+        {hydrated && active === 'builder' && (
           <button type="button" aria-pressed>
             {t('CollectionView.addNewCollection')}
           </button>
@@ -262,6 +273,7 @@ export function CollectionView({
         <button
           type="button"
           aria-pressed={active === 'grid' || active === 'entry'}
+          disabled={!hydrated}
           onClick={() => {
             setOpened(true)
             setScreen('grid')
@@ -274,6 +286,7 @@ export function CollectionView({
         <button
           type="button"
           aria-pressed={active === 'filters'}
+          disabled={!hydrated}
           onClick={() => setScreen('filters')}
         >
           {t('CollectionView.filter', {
@@ -287,11 +300,34 @@ export function CollectionView({
         </button>
       </nav>
       <div className="pc-screen">
-        {state.error && <p role="alert">{state.error.message}</p>}
-        {active === 'home' && (
+        {state.error && (
+          <p className="pc-empty" role="alert">
+            {state.error.message}{' '}
+            <button type="button" onClick={() => void collections.retry()}>
+              {t('common:actions.retry')}
+            </button>
+          </p>
+        )}
+        {sourceError && (
+          <p className="pc-empty" role="alert">
+            {sourceError.message}{' '}
+            <button type="button" onClick={retrySource}>
+              {t('common:actions.retry')}
+            </button>
+          </p>
+        )}
+        {!hydrated && !state.error && (
+          <p className="pc-empty" role="status">
+            {t('LabCollectionData.loadingCollections')}
+          </p>
+        )}
+        {hydrated && active === 'home' && (
           <CollectionHome
             definitions={enabledDefinitions}
             results={state.results}
+            registered={state.registered}
+            total={state.total}
+            scanning={scanning}
             firstEntryIds={firstEntryIds}
             resolver={resolver}
             onOpen={(id) => {
@@ -300,11 +336,11 @@ export function CollectionView({
               setScreen('grid')
             }}
             available={available}
-            onAdd={(id) => addCollections([id])}
+            onAdd={addCollection}
             onNew={() => setScreen('builder')}
           />
         )}
-        {active === 'builder' && (
+        {hydrated && active === 'builder' && (
           <CollectionBuilder
             draft={draft}
             errors={uploadErrors}
@@ -320,7 +356,7 @@ export function CollectionView({
             }}
           />
         )}
-        {active === 'filters' && (
+        {hydrated && active === 'filters' && (
           <PcFilterScreen
             filters={entryFilters}
             options={options}
@@ -331,7 +367,7 @@ export function CollectionView({
             onReset={() => setEntryFilters({})}
           />
         )}
-        {active === 'grid' && (
+        {hydrated && active === 'grid' && (
           <CollectionGrid
             key={definition.id}
             definition={definition}
@@ -342,7 +378,7 @@ export function CollectionView({
             selectedId={selectedId}
             query={query}
             filter={filter}
-            scanning={state.status === 'loading' || state.status === 'scanning'}
+            scanning={scanning}
             resolver={resolver}
             initialScroll={workspace?.scrollTop ?? 0}
             restoreKey={campReturns}
@@ -366,7 +402,7 @@ export function CollectionView({
             onBack={() => setScreen('home')}
           />
         )}
-        {active === 'entry' && selectedId && (
+        {hydrated && active === 'entry' && selectedId && (
           <PokemonView
             definition={definition}
             entryId={selectedId}
@@ -388,9 +424,7 @@ export function CollectionView({
       <footer className="pc-footer">
         <span className="pc-footer-strip" aria-hidden="true" />
         <span>{'pkcamp'}</span>
-        <span className="pc-label">
-          {t('researchSystem')}
-        </span>
+        <span className="pc-label">{t('researchSystem')}</span>
       </footer>
     </div>
   )

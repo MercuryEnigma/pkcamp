@@ -7,6 +7,7 @@ import {
   getMysteryGifts,
 } from '../../../services/mysteryGift/gifts'
 import { openSwitchGift } from '../../../services/mysteryGift/switchGift'
+import { esp32TradeDevice, gbLinkTradeDevice } from '../../../services/tradeDevice'
 import type {
   GiftDecision,
   GiftLink,
@@ -216,9 +217,11 @@ const describeError = (cause: unknown) =>
 
 /** Sends one of PkCamp's Mystery Gifts to a GBA (GB-Link) or the Switch (ESP32). */
 export function MysteryGifts() {
-  const { t } = useTranslation(['mystery-gifts', 'common'] as const)
+  const { t } = useTranslation(['mystery-gifts', 'common', 'services'] as const)
 
-  const [target, setTarget] = useState<GiftTarget>('gba')
+  const [target, setTarget] = useState<GiftTarget>(() =>
+    gbLinkTradeDevice.supported ? 'gba' : 'switch'
+  )
   const [giftId, setGiftId] = useState(getMysteryGifts()[0].id)
   const [phase, setPhase] = useState<Phase>('idle')
   const [message, setMessage] = useState<Message | null>(null)
@@ -231,6 +234,10 @@ export function MysteryGifts() {
     t('MysteryGifts.aMysteryGiftGroupIsOpenCloseItAndLeave')
   )
   const gift = getMysteryGifts().find((candidate) => candidate.id === giftId)!
+  const unsupported = {
+    gba: !gbLinkTradeDevice.supported,
+    switch: !esp32TradeDevice.supported,
+  }[target]
 
   // Leaving the page closes the group.
   useEffect(
@@ -406,6 +413,15 @@ export function MysteryGifts() {
         setMessage(null)
       }}
       disabled={active}
+      unsupportedMessage={
+        unsupported
+          ? t(
+              target === 'gba'
+                ? 'services:gbLinkTransport.thisBrowserSupportsNeitherWebusbNorWebSerial'
+                : 'services:esp32TradeDevice.thisBrowserDoesNotSupportWebSerial'
+            )
+          : undefined
+      }
       choices={
         <>
           <p>{getGames()[target]}</p>

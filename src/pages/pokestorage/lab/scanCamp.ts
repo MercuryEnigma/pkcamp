@@ -1,5 +1,5 @@
 import type { PokemonSaveAdapter } from '../../../services/pkhex'
-import type { Camp } from '../../../services/storage'
+import type { Camp, CampPosition } from '../../../services/storage'
 import type { CampScanStatus, ScannedPokemon } from './collectionTypes'
 
 /** Camp Pokémon in a Camp, without reading any of them. */
@@ -35,9 +35,13 @@ export function campFingerprint(camp: Camp): string {
 export function scanCamp(
   adapter: PokemonSaveAdapter,
   camp: Camp
-): { pokemon: ScannedPokemon[]; status: CampScanStatus } {
+): {
+  pokemon: ScannedPokemon[]
+  status: Extract<CampScanStatus, { state: 'ok' }>
+  unreadablePositions: CampPosition[]
+} {
   const pokemon: ScannedPokemon[] = []
-  let unreadable = 0
+  const unreadablePositions: CampPosition[] = []
   camp.sites.forEach((site, siteIndex) => {
     site.forEach((stored, index) => {
       if (!stored) return
@@ -47,16 +51,17 @@ export function scanCamp(
           source: { camp: true, location: { site: siteIndex, index } },
         })
       } catch {
-        unreadable++
+        unreadablePositions.push({ site: siteIndex, index })
       }
     })
   })
   return {
     pokemon,
+    unreadablePositions,
     status: {
       state: 'ok',
       count: pokemon.length,
-      unreadable,
+      unreadable: unreadablePositions.length,
       fingerprint: campFingerprint(camp),
     },
   }

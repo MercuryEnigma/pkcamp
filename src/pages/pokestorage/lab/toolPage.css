@@ -13,6 +13,19 @@
 .tool-columns > .site-panel {
   flex: 1;
 }
+.lab-unsupported-tool.site-panel {
+  flex: 1;
+  height: 100%;
+  background: var(--pc-screen);
+}
+.lab-unsupported-warning {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--camp-danger);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--camp-danger) 10%, var(--camp-surface));
+  color: var(--camp-danger-text);
+  font-weight: 700;
+}
 
 @media (max-width: 42rem) {
   .tool-columns {

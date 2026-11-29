@@ -10,6 +10,7 @@ import type { CampDestination } from './pokestorage/PokeStorageMain'
 import { useAppNavigation } from './context/appNavigation'
 import { resolveRoute, routeHref } from './routing'
 import { activeGame } from '../services/activeGame'
+import { collections } from '../services/collections'
 import { guide } from '../services/guide'
 import { usePkHex } from './context/PkHexContext'
 import type { StorageProvider } from '../services/storage'
@@ -76,24 +77,25 @@ export function Campsite() {
     if (startup.ready) void guide.select(routeGameId, startup.provider)
   }, [routeGameId, startup.provider, startup.ready])
   useEffect(() => {
-    if (!startup.ready) return
     const providerChanged =
       previousProvider.current !== null &&
       previousProvider.current !== startup.provider
-    previousProvider.current = startup.provider
     if (providerChanged) {
+      previousProvider.current = startup.provider
+      collections.clearProvider()
       activeGame.clear()
       navigate(routeHref('start'), { replace: true, guard: false })
       return
     }
-    if (!adapter || !routePage) return
-    if (routePage === 'arcade') {
-      return
-    }
+    if (!startup.ready) return
+    previousProvider.current = startup.provider
+    if (!routePage || routePage === 'arcade') return
     if (routePage === 'start' && !routeGameId) {
       activeGame.clear()
       return
     }
+    collections.selectProvider(startup.provider)
+    if (!adapter) return
     void activeGame
       .select(routeGameId, startup.provider, adapter)
       .catch(() => {})

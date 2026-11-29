@@ -99,6 +99,24 @@ afterEach(() => {
   for (const service of services.splice(0)) service.dispose()
 })
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+async function waitForScan(service: CollectionsService, id = definition.id) {
+  await vi.waitFor(
+    () => {
+      expect(service.getSnapshot().status).toBe('ready')
+      expect(service.getSnapshot().results[id]).toBeTruthy()
+    },
+    { interval: 5 }
+  )
+}
+
 async function setup(withCamp = false) {
   const storage = provider()
   await storage.putLabCollection(definition.id, definition)
@@ -117,7 +135,7 @@ async function setup(withCamp = false) {
   const service = new CollectionsService(active)
   services.push(service)
   await active.select('emerald', storage, adapter)
-  await service.initialize()
+  await waitForScan(service)
   return { storage, active, service }
 }
 
@@ -132,7 +150,7 @@ describe('CollectionsService incremental scans', () => {
     services.push(service)
 
     await active.select('emerald', storage, adapter)
-    await service.initialize()
+    await waitForScan(service)
 
     expect(getSave).toHaveBeenCalledTimes(1)
     expect(getSave).toHaveBeenCalledWith('emerald')
@@ -156,7 +174,14 @@ describe('CollectionsService incremental scans', () => {
   it('preserves other-game matches while replacing only a changed source', async () => {
     const { active, service } = await setup()
     await active.writeSecondarySave('ruby', new Uint8Array([2]))
-    await service.refresh()
+    await vi.waitFor(
+      () => {
+        expect(
+          service.getSnapshot().results[definition.id]?.entries.eevee.status
+        ).toBe('owned')
+      },
+      { interval: 5 }
+    )
     let result = service.getSnapshot().results[definition.id]!
     expect(result.entries.pikachu.matches[0]).toMatchObject({
       gameId: 'emerald',
@@ -164,18 +189,32 @@ describe('CollectionsService incremental scans', () => {
     expect(result.entries.eevee.matches[0]).toMatchObject({ gameId: 'ruby' })
 
     await active.replaceSave(new Uint8Array([4]))
-    await service.refresh()
+    await vi.waitFor(
+      () => {
+        expect(
+          service.getSnapshot().results[definition.id]?.entries.pikachu.status
+        ).toBe('seen')
+      },
+      { interval: 5 }
+    )
     result = service.getSnapshot().results[definition.id]!
-    expect(result.entries.pikachu.status).toBe('seen')
     expect(result.entries.eevee).toMatchObject({
       status: 'owned',
       matches: [expect.objectContaining({ gameId: 'ruby' })],
     })
 
     await active.discardSecondarySave('ruby')
-    await service.refresh()
-    result = service.getSnapshot().results[definition.id]!
-    expect(result.entries.eevee).toMatchObject({ status: 'seen', matches: [] })
+    await vi.waitFor(
+      () => {
+        expect(
+          service.getSnapshot().results[definition.id]?.entries.eevee
+        ).toMatchObject({
+          status: 'seen',
+          matches: [],
+        })
+      },
+      { interval: 5 }
+    )
   })
 
   it('scans only Camp Sites in the explicit no-game state', async () => {
@@ -195,7 +234,7 @@ describe('CollectionsService incremental scans', () => {
     services.push(service)
 
     await active.select(null, storage, adapter)
-    await service.initialize()
+    await waitForScan(service)
 
     expect(getSave).not.toHaveBeenCalled()
     expect(
@@ -219,7 +258,12 @@ describe('CollectionsService incremental scans', () => {
     }
 
     await active.replaceCamp(camp)
-    await service.refresh()
+    await vi.waitFor(
+      () => {
+        expect(service.getSnapshot().results[definition.id]).not.toBe(first)
+      },
+      { interval: 5 }
+    )
 
     expect(
       service.getSnapshot().results[definition.id]?.entries.mew
@@ -227,6 +271,277 @@ describe('CollectionsService incremental scans', () => {
       status: 'owned',
       matches: [expect.objectContaining({ camp: true })],
     })
+  })
+})
+
+describe('CollectionsService background loading', () => {
+  it('hydrates during save selection and does no collection I/O on a warm PC mount', async () => {
+    const storage = provider()
+    await storage.putLabCollection(definition.id, definition)
+    await storage.putSave('emerald', new Uint8Array([1]))
+    const save = await storage.getSave('emerald')
+    const delayedSave = deferred<Awaited<ReturnType<typeof storage.getSave>>>()
+    vi.spyOn(storage, 'getSave').mockReturnValueOnce(delayedSave.promise)
+    const list = vi.spyOn(storage, 'listLabCollections')
+    const read = vi.spyOn(storage, 'getCollectionResult')
+    const write = vi.spyOn(storage, 'putCollectionResult')
+    const active = new ActiveGameService()
+    const service = new CollectionsService(active)
+    services.push(service)
+
+    const selected = active.select('emerald', storage, adapter)
+    await vi.waitFor(
+      () =>
+        expect(service.getSnapshot().definitions).toContainEqual(definition),
+      { interval: 5 }
+    )
+    const count = service.getSnapshot().definitions.length
+    expect(active.getSnapshot().status).toBe('loading')
+    expect(read).toHaveBeenCalledTimes(count)
+    expect(write).not.toHaveBeenCalled()
+
+    delayedSave.resolve(save)
+    await selected
+    await waitForScan(service)
+    await service.rebuildMissing()
+    service.selectProvider(storage)
+    await service.rebuildMissing()
+
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledTimes(count)
+    expect(write).toHaveBeenCalledTimes(count)
+  })
+
+  it('keeps a stored result intact when hydration fails and retries the read', async () => {
+    const first = await setup()
+    const storage = first.storage
+    const original = first.service.getSnapshot().results[definition.id]
+    first.service.dispose()
+    const read = storage.getCollectionResult.bind(storage)
+    let failRead = true
+    vi.spyOn(storage, 'getCollectionResult').mockImplementation((id) => {
+      if (id === definition.id && failRead)
+        return Promise.reject(new Error('Unavailable'))
+      return read(id)
+    })
+    const write = vi.spyOn(storage, 'putCollectionResult')
+    const service = new CollectionsService(first.active)
+    services.push(service)
+    await vi.waitFor(() => expect(service.getSnapshot().status).toBe('error'), {
+      interval: 5,
+    })
+    expect(write).not.toHaveBeenCalled()
+    expect(await read(definition.id)).toEqual(original)
+
+    failRead = false
+    await service.retry()
+    await waitForScan(service)
+    expect(
+      service.getSnapshot().results[definition.id]?.entries.pikachu.firstOwnedAt
+    ).toBe(original?.entries.pikachu.firstOwnedAt)
+  })
+
+  it('switches providers while a previous scan write is pending', async () => {
+    const old = provider()
+    const next = provider()
+    await old.putLabCollection(definition.id, definition)
+    await old.putSave('emerald', new Uint8Array([1]))
+    await next.putSave('ruby', new Uint8Array([2]))
+    const blocked = deferred<void>()
+    const started = deferred<void>()
+    const write = old.putCollectionResult.bind(old)
+    const oldWrites = vi
+      .spyOn(old, 'putCollectionResult')
+      .mockImplementationOnce(async (result) => {
+        started.resolve()
+        await blocked.promise
+        await write(result)
+      })
+    const active = new ActiveGameService()
+    const service = new CollectionsService(active)
+    services.push(service)
+    await active.select('emerald', old, adapter)
+    await started.promise
+
+    await active.select('ruby', next, adapter)
+    await waitForScan(service, 'gen3-living-dex')
+    expect(service.getSnapshot().provider).toBe(next)
+    expect(service.getSnapshot().definitions).not.toContainEqual(definition)
+    blocked.resolve()
+    // The interrupted provider write finishes without publishing or issuing
+    // more writes. Returning to that provider hydrates its files again.
+    await blocked.promise
+    expect(service.getSnapshot().provider).toBe(next)
+    expect(oldWrites).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores hydration from an account that was switched out', async () => {
+    const old = provider()
+    await old.putLabCollection(definition.id, definition)
+    const uploads = await old.listLabCollections()
+    const delayedUploads = deferred<unknown[]>()
+    const started = deferred<void>()
+    vi.spyOn(old, 'listLabCollections').mockImplementationOnce(() => {
+      started.resolve()
+      return delayedUploads.promise
+    })
+    const readOld = vi.spyOn(old, 'getCollectionResult')
+    const active = new ActiveGameService()
+    const service = new CollectionsService(active)
+    services.push(service)
+
+    service.selectProvider(old)
+    await started.promise
+    service.clearProvider()
+    delayedUploads.resolve(uploads)
+    const next = provider()
+    await active.select(null, next, adapter)
+    await waitForScan(service, 'gen3-living-dex')
+
+    expect(readOld).not.toHaveBeenCalled()
+    expect(service.getSnapshot().provider).toBe(next)
+    expect(service.getSnapshot().definitions).not.toContainEqual(definition)
+  })
+
+  it('refreshes a reloaded trade save without rehydrating the same provider', async () => {
+    const { storage, active, service } = await setup()
+    const list = vi.spyOn(storage, 'listLabCollections')
+    const cached = service.getSnapshot().results[definition.id]
+    await storage.putSave('emerald', new Uint8Array([4]))
+    active.clear()
+    expect(service.getSnapshot().results[definition.id]).toBe(cached)
+    await active.select('emerald', storage, adapter)
+    await vi.waitFor(
+      () => {
+        expect(
+          service.getSnapshot().results[definition.id]?.entries.pikachu.status
+        ).toBe('seen')
+      },
+      { interval: 5 }
+    )
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('keeps cached progress visible while switching games and skips a superseded selection', async () => {
+    const { storage, active, service } = await setup()
+    const cached = service.getSnapshot().results[definition.id]
+    await storage.putSave('ruby', new Uint8Array([2]))
+    const ruby = await storage.getSave('ruby')
+    const delayedSave = deferred<typeof ruby>()
+    vi.spyOn(storage, 'getSave').mockReturnValueOnce(delayedSave.promise)
+    const write = vi.spyOn(storage, 'putCollectionResult')
+
+    const abandoned = active.select('ruby', storage, adapter)
+    expect(service.getSnapshot().results[definition.id]).toBe(cached)
+    await active.select('emerald', storage, adapter)
+    delayedSave.resolve(ruby)
+    await abandoned
+    await vi.waitFor(
+      () => {
+        expect(service.getSnapshot().results[definition.id]).not.toBe(cached)
+      },
+      { interval: 5 }
+    )
+
+    expect(service.getSnapshot().results[definition.id]?.sources).toEqual([
+      expect.objectContaining({ gameId: 'emerald' }),
+    ])
+    expect(write).toHaveBeenCalledTimes(
+      service.getSnapshot().definitions.length
+    )
+  })
+
+  it('ignores save and Camp edits until they are committed', async () => {
+    const { storage, active, service } = await setup()
+    const cached = service.getSnapshot().results[definition.id]
+    const write = vi.spyOn(storage, 'putCollectionResult')
+    active.editSave((save) => save.setBoxSlot({ box: 0, slot: 0 }, null))
+    active.editCamp((camp) => {
+      camp.sites[0][0] = {
+        id: 'mew',
+        fileName: 'mew.pk3',
+        bytes: new Uint8Array([151]),
+        importedAt: '2026-10-20T00:00:00.000Z',
+      }
+    })
+    await service.rebuildMissing()
+
+    expect(service.getSnapshot().results[definition.id]).toBe(cached)
+    expect(write).not.toHaveBeenCalled()
+    await active.commitDraft()
+    await vi.waitFor(
+      () => {
+        expect(
+          service.getSnapshot().results[definition.id]?.entries.mew.status
+        ).toBe('owned')
+      },
+      { interval: 5 }
+    )
+  })
+
+  it('coalesces commits while keeping changes that arrive during a scan', async () => {
+    const { storage, active, service } = await setup()
+    const blocked = deferred<void>()
+    const started = deferred<void>()
+    const write = storage.putCollectionResult.bind(storage)
+    vi.spyOn(storage, 'putCollectionResult').mockImplementationOnce(
+      async (result) => {
+        started.resolve()
+        await blocked.promise
+        await write(result)
+      }
+    )
+
+    const refresh = service.refresh()
+    await started.promise
+    await active.replaceSave(new Uint8Array([4]))
+    await active.replaceSave(new Uint8Array([1]))
+    const count = service.getSnapshot().definitions.length
+    const writes = vi.mocked(storage.putCollectionResult)
+    blocked.resolve()
+    await refresh
+    expect(writes).toHaveBeenCalledTimes(count * 2)
+    expect(
+      service.getSnapshot().results[definition.id]?.entries.pikachu.status
+    ).toBe('owned')
+  })
+
+  it('serializes a history clear with a scan and rebuilds only the cleared result', async () => {
+    const { storage, service } = await setup()
+    const refresh = service.refresh()
+    const clear = service.resetHistory(storage, definition.id)
+    await Promise.all([refresh, clear])
+    expect(service.getSnapshot().results[definition.id]).toBeNull()
+    expect(await storage.getCollectionResult(definition.id)).toBeNull()
+
+    const writes = vi.spyOn(storage, 'putCollectionResult')
+    await service.rebuildMissing()
+    expect(writes).toHaveBeenCalledTimes(1)
+    expect(writes).toHaveBeenCalledWith(
+      expect.objectContaining({ collectionId: definition.id })
+    )
+    expect(
+      service.getSnapshot().results[definition.id]?.entries.pikachu.status
+    ).toBe('owned')
+  })
+
+  it('shares upload and deletion state without re-reading the provider', async () => {
+    const { storage, service } = await setup()
+    const list = vi.spyOn(storage, 'listLabCollections')
+    const read = vi.spyOn(storage, 'getCollectionResult')
+    const upload = { ...definition, id: 'new-collection' }
+    await service.saveDefinition(storage, upload)
+    await waitForScan(service, upload.id)
+    expect(service.getSnapshot().definitions).toContainEqual(upload)
+    expect(list).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
+
+    service.setEnabled([upload.id])
+    await service.removeDefinition(storage, upload.id)
+    expect(service.getSnapshot().definitions).not.toContainEqual(upload)
+    expect(service.getSnapshot().results).not.toHaveProperty(upload.id)
+    expect(service.getSnapshot().enabledIds).toEqual(['gen3-living-dex'])
+    expect(await storage.getCollectionResult(upload.id)).toBeNull()
   })
 })
 
@@ -286,7 +601,7 @@ describe('CollectionsService session state', () => {
     await next.putLabCollection(definition.id, definition)
     await next.putSave('emerald', new Uint8Array([1]))
     await active.select('emerald', next, adapter)
-    await service.initialize()
+    await waitForScan(service)
 
     const snapshot = service.getSnapshot()
     expect(snapshot.provider).toBe(next)

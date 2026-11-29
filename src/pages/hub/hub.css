@@ -364,6 +364,10 @@ button {
   color: var(--camp-text);
   font: inherit;
 }
+.hub-dialog--setup {
+  --sprite-preview-column: 4.25rem;
+  --sprite-preview-size: 3.5rem;
+}
 .hub-dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -377,6 +381,12 @@ button {
 }
 
 @media (max-width: 42rem) {
+  .hub-dialog--setup {
+    padding: 1rem;
+  }
+  .hub-dialog--setup .hub-source-label {
+    margin: 0.75rem 0;
+  }
   .hub-start-board {
     /* Two columns, three rows (see gameCartridge.css). */
     --cart-ratio: 0.875;

@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import { useEffect, useState } from 'react'
-import { gbLinkTradeDevice } from '../../../services/tradeDevice'
+import {
+  esp32TradeDevice,
+  gbLinkTradeDevice,
+} from '../../../services/tradeDevice'
 import { useAppNavigation } from '../../context/appNavigation'
 import { SitePage } from '../../hub/SitePage'
 
@@ -23,6 +26,7 @@ import { PatchNotes } from './PatchNotes'
 import { PokeTransporter } from './PokeTransporter'
 import { ResearchTools } from './ResearchTools'
 import { RomBiosDumps } from './RomBiosDumps'
+import { UnsupportedToolPanel } from './ToolPage'
 
 type LabRoute = Extract<AppRoute, { page: 'lab' }>
 
@@ -75,7 +79,7 @@ export function LabMain({
   campReturns: number
   hidden?: boolean
 }) {
-  useTranslation(['lab', 'common'] as const)
+  const { t } = useTranslation(['lab', 'common', 'services'] as const)
 
   const { location, navigate } = useAppNavigation()
   const { provider } = useStorageProvider()
@@ -135,6 +139,20 @@ export function LabMain({
   )
 
   function renderMode(current: LabMode) {
+    if (RESEARCH_MODES.has(current) && !gbLinkTradeDevice.supported) {
+      const hasSwitchOption = current === 'tools' || current === 'gifts'
+      if (!hasSwitchOption || !esp32TradeDevice.supported) {
+        return (
+          <UnsupportedToolPanel
+            label={getTitle()[current]}
+            message={t(
+              'services:gbLinkTransport.thisBrowserSupportsNeitherWebusbNorWebSerial'
+            )}
+          />
+        )
+      }
+    }
+
     switch (current) {
       case 'collection':
         return (

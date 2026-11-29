@@ -36,6 +36,9 @@ export function PcMeter({
 export function CollectionHome({
   definitions,
   results,
+  registered,
+  total,
+  scanning,
   firstEntryIds,
   resolver,
   available,
@@ -46,6 +49,9 @@ export function CollectionHome({
   /** The added collections, in display order. */
   definitions: readonly CollectionDefinition[]
   results: Readonly<Record<string, StoredCollectionResult | null>>
+  registered: number
+  total: number
+  scanning: boolean
   /** Each collection's first entry id, for its tile's sprite. */
   firstEntryIds: Readonly<Record<string, string | undefined>>
   resolver: SpriteResolver
@@ -56,17 +62,6 @@ export function CollectionHome({
   onNew: () => void
 }) {
   const { t } = useTranslation(['collections', 'common'] as const)
-
-  const totals = definitions.reduce(
-    (sum, { id }) => {
-      const result = results[id]
-      return {
-        registered: sum.registered + (result ? registeredCount(result) : 0),
-        total: sum.total + (result?.total ?? 0),
-      }
-    },
-    { registered: 0, total: 0 }
-  )
 
   return (
     <div className="pc-screen-body">
@@ -80,24 +75,25 @@ export function CollectionHome({
         <p className="pc-count" aria-live="polite">
           <strong>
             {t('common:format.progress', {
-              completed: formatNumber(totals.registered),
-              total: formatNumber(totals.total),
+              completed: formatNumber(registered),
+              total: formatNumber(total),
             })}
           </strong>
           <span className="pc-label">{t('registered')}</span>
         </p>
-        <PcMeter
-          value={totals.registered}
-          total={totals.total}
-          label={t('registered')}
-        />
+        <PcMeter value={registered} total={total} label={t('registered')} />
       </header>
+      {scanning && (
+        <p className="pc-empty" role="status">
+          {t('CollectionGrid.scanning')}
+        </p>
+      )}
       <h3 className="pc-label">{t('CollectionHome.collections')}</h3>
       <ul className="pc-tiles">
         {definitions.map((definition) => {
           const result = results[definition.id]
           const registered = result ? registeredCount(result) : 0
-          const total = result?.total ?? 0
+          const total = result?.total ?? Object.keys(definition.pokemon).length
           const first = firstEntryIds[definition.id]
           const constraints = first ? definition.pokemon[first] : undefined
           return (

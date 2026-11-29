@@ -1542,42 +1542,6 @@
   font-weight: 500;
 }
 
-/* Live preview row for the selected sprite resource — a handful of species
-   chosen to exercise shiny, gender-pair, and alternate-form coverage so the
-   difference between sources is visible before saving. */
-.camp-sprite-preview-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.85rem;
-}
-
-.camp-sprite-preview-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-  width: 3.8rem;
-}
-
-.camp-sprite-preview-img {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  background: var(--camp-panel);
-  border: 1px solid var(--camp-border-soft);
-  border-radius: 6px;
-}
-
-.camp-sprite-preview-label {
-  font-size: 0.65rem;
-  font-weight: 500;
-  color: var(--camp-muted);
-  text-align: center;
-  line-height: 1.15;
-}
-
 .camp-sprite-source-link {
   display: block;
   margin-top: 0.6rem;
