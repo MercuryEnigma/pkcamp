@@ -86,6 +86,12 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+.pc-screen .pc-screen-title {
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .pc-screen h3 {
   margin: 0;
 }
@@ -127,23 +133,44 @@
 }
 
 /* Screen 1: collections */
-.pc-summary,
-.pc-grid-header {
+.pc-collection-home {
+  overflow: clip;
+}
+.pc-collection-list {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.4rem 1rem;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: inherit;
+  min-height: 0;
+  overflow: auto;
+}
+.pc-summary {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title count' 'label count' 'meter meter';
+  column-gap: 1rem;
   align-items: end;
 }
-.pc-summary > .pc-meter,
-.pc-grid-header > .pc-meter {
-  grid-column: 1 / -1;
+.pc-summary > .pc-screen-title {
+  grid-area: title;
 }
-.pc-summary h2 {
-  display: block;
+.pc-summary > .pc-label {
+  grid-area: label;
+  line-height: 1.3;
+}
+.pc-summary > .pc-count {
+  grid-area: count;
+  line-height: 1.2;
+}
+.pc-summary > .pc-meter {
+  grid-area: meter;
+  margin-top: 0.4rem;
 }
 .pc-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -205,7 +232,22 @@
   cursor: pointer;
 }
 .pc-grid-header {
-  grid-template-columns: auto 1fr auto;
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.pc-grid-header > .pc-back {
+  align-self: center;
+  justify-self: start;
+}
+.pc-grid-header > .pc-count {
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pc-grid-header > .pc-meter {
+  grid-column: 1 / -1;
 }
 .pc-filters {
   display: flex;
@@ -327,13 +369,30 @@
 }
 
 /* Screen 3: entry */
+.pc-entry-screen {
+  overflow: clip;
+}
 .pc-entry-heading {
   display: flex;
   flex: none;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.pc-entry-heading .pc-back {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.pc-entry-title-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+}
+.pc-entry-panel > .species-hero {
+  min-height: 0;
+  overflow: auto;
 }
 .pc-entry-tabs {
   display: flex;
@@ -834,11 +893,20 @@
     flex: 1;
     min-height: 2.5rem;
   }
-  .pc-grid-header {
-    grid-template-columns: 1fr auto;
+  :is(.pc-collection-home, .pc-collection-grid, .pc-entry-screen) {
+    padding-inline: 0.75rem;
   }
-  .pc-grid-header .pc-back {
+  .pc-screen .pc-screen-title {
+    font-size: 1.125rem;
+  }
+  .pc-grid-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .pc-grid-header > .pc-back {
     grid-column: 1 / -1;
+    min-height: 2.25rem;
+    text-align: start;
   }
   .pc-filters > input {
     flex-basis: 100%;
@@ -855,10 +923,20 @@
   .pc-filters .option {
     min-height: 2.5rem;
   }
-  .pc-entry-view {
+  .pc-entry-heading > .pc-back {
+    min-height: 2.25rem;
+  }
+  .pc-entry-screen > .pc-entry-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .pc-entry-panel > * {
     flex: none;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
+  }
+  .pc-entry-panel > .species-hero {
+    overflow: visible;
   }
   .pc-entry-view > .pc-entry-section {
     overflow: visible;
@@ -872,6 +950,17 @@
   }
   .pc-found-card button {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 34rem) {
+  .pc-summary {
+    grid-template-areas: 'title title' 'label count' 'meter meter';
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+  }
+  .pc-summary > .pc-meter {
+    margin-top: 0;
   }
 }
 
@@ -912,6 +1001,9 @@
     gap: 0.35rem;
     padding: 0.4rem;
   }
+  .pc-screen .pc-screen-title {
+    font-size: 1rem;
+  }
   .pc-collection-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 1fr) auto;
@@ -921,19 +1013,21 @@
   .pc-collection-grid:has(.pc-active-filters) {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
-  .pc-summary,
+  .pc-grid-header > .pc-screen-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .pc-collection-grid .pc-grid-header {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.25rem 0.5rem;
   }
-  .pc-summary h2,
-  .pc-collection-grid h2 {
-    overflow: hidden;
-    font-size: 1rem;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .pc-summary {
+    column-gap: 0.5rem;
+  }
+  .pc-summary > .pc-meter {
+    margin-top: 0.25rem;
   }
   .pc .pc-count {
     flex-direction: row;

@@ -167,6 +167,7 @@ describe.skipIf(missing.length > 0)(
         const node = adapter.importPokemonFile(read(FIXTURES.pk3))
         expect(node.species).toBe(343)
         expect(node.level).toBe(17)
+        expect(node.originGame).toBe('gamecube')
         expect(node.nature).toEqual({ id: 18, name: 'Bashful' })
         expect(node.ability).toEqual({ id: 26, name: 'Levitate' })
         expect(node.moves.map((m) => m?.name)).toEqual([

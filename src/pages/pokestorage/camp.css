@@ -1646,7 +1646,7 @@
 
 /* The top layer avoids header clipping. Use shared theme colors because the
    Start/Hub headers are not inside .camp-zone's Dropbox color scope. */
-.camp-language-menu {
+.camp-popover-menu {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -1662,7 +1662,7 @@
   box-shadow: 0 4px 12px color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
 }
 
-.camp-language-menu button {
+.camp-popover-menu button {
   display: block;
   width: 100%;
   padding: 0.55rem 0.75rem;
@@ -1675,15 +1675,28 @@
   cursor: pointer;
 }
 
-.camp-language-menu button:hover,
-.camp-language-menu button:focus-visible {
+.camp-popover-menu button:hover,
+.camp-popover-menu button:focus-visible {
   background: var(--camp-menu-hover);
   outline: 2px solid var(--camp-panel-border);
   outline-offset: -2px;
 }
 
-.camp-language-menu button[aria-checked='true'] {
+.camp-popover-menu button[aria-checked='true'] {
   font-weight: 800;
+}
+
+.camp-popover-menu-heading {
+  padding: 0.45rem 0.75rem 0.2rem;
+  color: var(--camp-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.camp-popover-menu [role='group'] + [role='group'] {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--camp-border-soft);
 }
 
 .camp-dropbox-badge:focus-visible {

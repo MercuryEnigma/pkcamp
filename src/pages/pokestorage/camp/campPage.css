@@ -55,7 +55,7 @@
   background: var(--camp-leaf);
   color: var(--camp-on-leaf-warm);
 }
-.storage-grid-nav button {
+.storage-grid-nav > button {
   display: grid;
   place-items: center;
   min-width: 0;
@@ -67,13 +67,17 @@
   font-size: 1.1rem;
   cursor: pointer;
 }
-.storage-grid-nav button:last-child {
+.storage-grid-nav > button:last-child {
   grid-column: 5;
   border-right: 0;
   border-left: 1px solid color-mix(in srgb, var(--camp-on-leaf-warm) 25%, transparent);
 }
+.storage-grid-nav > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 @media (hover: hover) {
-  .storage-grid-nav button:hover {
+  .storage-grid-nav > button:hover:enabled {
     background: color-mix(in srgb, var(--camp-on-leaf-warm) 22%, transparent);
   }
 }
@@ -156,6 +160,42 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.storage-grid-pill:has(button) {
+  padding: 0;
+}
+.storage-grid-pill > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.storage-grid-pill > button > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.storage-grid-pill > button:focus-visible {
+  outline-offset: -4px;
+}
+.storage-grid-chevron {
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-0.12em) rotate(45deg);
+}
+.storage-grid-pill > button[aria-expanded='true'] .storage-grid-chevron {
+  transform: translateY(0.12em) rotate(225deg);
+}
 
 .storage-grid-body {
   display: grid;
@@ -173,6 +213,62 @@
   gap: clamp(0.2rem, 0.6vw, 0.5rem);
   width: min(100cqw, 120cqh);
   aspect-ratio: 6 / 5;
+}
+.camp-page .storage-box-preview {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(0.1rem, var(--box-size) / 24, 0.4rem);
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 6px;
+  background: var(--camp-slot);
+  color: var(--camp-text);
+  font: inherit;
+  font-size: clamp(0.5rem, var(--box-size) / 6, 0.75rem);
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .storage-box-preview:hover {
+    border-color: var(--camp-leaf);
+  }
+}
+.camp-page .storage-box-preview[data-occupancy='full'] {
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+.storage-box-preview[aria-current='true'] {
+  border-color: var(--camp-slot-picked-edge);
+  box-shadow: inset 0 0 0 1px var(--camp-slot-picked-edge);
+}
+.storage-box-name {
+  overflow: hidden;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.storage-box-map {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+}
+.storage-box-map > span {
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--camp-panel-border) 30%, transparent);
+}
+.storage-box-map > [data-occupied='true'] {
+  background: var(--camp-leaf-text);
+}
+.storage-box-preview[data-occupancy='full'] .storage-box-map > span {
+  background: color-mix(in srgb, currentColor 65%, transparent);
+}
+.storage-box-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .camp-page .storage-slots .camp-slot {
   position: relative;
@@ -1161,5 +1257,484 @@
   }
   .camp-phone-actions .camp-upload-btn {
     min-height: 2.5rem;
+  }
+}
+
+/* Storage tools and previews */
+.camp-storage-toolbar {
+  flex: none;
+  border-bottom: 1px solid var(--camp-border-soft);
+  background: var(--camp-surface);
+}
+
+.camp-storage-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.camp-storage-actions > button,
+.camp-storage-active > button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 6px;
+  background: var(--camp-panel);
+  color: var(--camp-text);
+  font: inherit;
+  font-size: 0.825rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+  cursor: pointer;
+}
+
+.camp-storage-actions > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.camp-storage-actions > button[data-active='true'] {
+  border-color: var(--camp-leaf);
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+
+.camp-storage-active {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem 0.35rem;
+}
+
+.camp-storage-toolbar > .camp-storage-active:first-child {
+  padding-top: 0.35rem;
+}
+
+.camp-tools-button svg {
+  width: 2em;
+  height: 1em;
+}
+
+.camp-storage-active > p {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.camp-storage-active > button {
+  flex: none;
+}
+
+.camp-page .storage-slots .camp-slot[data-dimmed='true'] img {
+  opacity: 0.27;
+  filter: grayscale(1);
+}
+
+.storage-box-preview:has(.storage-box-matches) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 0.1rem;
+}
+
+.storage-box-matches {
+  color: inherit;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* Box overview: the boxes fill the width, six a row (seven in wide, short
+   grids). Rows share the height but stay no taller than a box is wide, and
+   each box sizes its text from --box-size so the contents always fit. */
+.camp-page .storage-slots--boxes {
+  --box-columns: 6;
+  --box-rows: round(up, var(--box-count) / var(--box-columns), 1);
+  --box-size: min(
+    (100cqw - (var(--box-columns) - 1) * 0.5rem) / var(--box-columns),
+    (100cqh - (var(--box-rows) - 1) * 0.5rem) / var(--box-rows)
+  );
+  grid-template-columns: repeat(var(--box-columns), minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: var(--box-size);
+  width: 100cqw;
+  aspect-ratio: auto;
+}
+@container (min-aspect-ratio: 5 / 2) {
+  .camp-page .storage-slots--boxes {
+    --box-columns: 7;
+  }
+}
+
+.camp-storage-dialog {
+  width: min(100% - 1rem, 36rem);
+  max-width: none;
+  padding: clamp(0.65rem, 3vw, 1.25rem);
+}
+
+.camp-storage-dialog-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.25rem 0.65rem;
+  background: var(--camp-surface);
+}
+
+.camp-storage-dialog-heading h2 {
+  margin: 0;
+}
+
+.camp-storage-dialog-heading button,
+.camp-storage-dialog-actions button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.camp-storage-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block: 0.65rem 0.25rem;
+  background: var(--camp-surface);
+}
+
+.camp-storage-dialog-actions > output {
+  margin-right: auto;
+  font-weight: 700;
+}
+
+.camp-criteria-form .camp-storage-dialog-actions {
+  justify-content: center;
+}
+
+.camp-criteria-form .camp-storage-dialog-actions > output {
+  flex: 1 0 100%;
+  margin: 0;
+  text-align: center;
+}
+
+.camp-criteria-form .camp-storage-dialog-actions > button {
+  flex: 0 1 8rem;
+}
+
+.camp-storage-dialog .camp-storage-dialog-heading {
+  margin: -0.3rem -0.3rem 0.7rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+
+.camp-storage-dialog .camp-storage-dialog-heading button,
+.camp-storage-dialog .camp-storage-dialog-heading button:hover {
+  padding-inline: 0.55rem;
+  border-color: color-mix(in srgb, var(--camp-on-leaf) 40%, transparent);
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+
+.camp-storage-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(37rem, calc(100dvh - 2rem));
+  overflow: hidden;
+}
+
+.camp-criteria-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  min-width: 0;
+}
+
+.camp-criteria-form > :not(.camp-search-body) {
+  flex: none;
+}
+
+.camp-search-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.camp-criteria-form .camp-storage-dialog-actions > p {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--camp-danger-text);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.camp-storage-dialog .camp-storage-scope {
+  margin: 0;
+  color: var(--camp-muted);
+  font-size: 0.9rem;
+}
+
+.camp-search-tabs {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--camp-border-soft);
+  border-radius: 8px;
+  background: var(--camp-panel);
+}
+
+.camp-storage-dialog .camp-search-tabs > button {
+  flex: 1;
+  padding: 0.25rem 0.4rem;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--camp-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.camp-storage-dialog .camp-search-tabs > button[aria-pressed='true'] {
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+
+.camp-search-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.65rem 0.45rem;
+}
+
+.camp-search-fields[data-stats='true'] {
+  grid-template-columns: 1fr;
+  margin-top: 0.65rem;
+}
+
+.camp-option-field,
+.camp-criteria-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.camp-option-field > label,
+.camp-range-label {
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.camp-criteria-range .camp-option-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.camp-option-dropdown {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 6px;
+  background: var(--camp-surface);
+  box-shadow: var(--camp-shadow);
+  color: var(--camp-text);
+  font-size: 0.875rem;
+}
+
+.camp-option-dropdown ul {
+  margin: 0;
+  padding: 0.2rem;
+  list-style: none;
+}
+
+.camp-option-dropdown li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.camp-option-dropdown li[aria-selected='true'],
+.camp-option-dropdown li[data-highlighted='true'] {
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+
+@media (hover: hover) {
+  .camp-option-dropdown li:hover:not([aria-selected='true']):not([data-highlighted='true']) {
+    background: var(--camp-panel-hover);
+  }
+}
+
+.camp-storage-dialog .camp-option-dropdown > p {
+  margin: 0;
+  padding: 0 0.45rem 0.35rem;
+}
+
+.camp-stat-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.35rem;
+}
+
+.camp-storage-dialog .camp-stat-filter button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.65rem;
+}
+
+.camp-sort-rule {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--camp-border-soft);
+  border-radius: 8px;
+}
+
+.camp-sort-rule legend {
+  padding-inline: 0.25rem;
+  font-weight: 700;
+}
+
+.camp-criteria-form input,
+.camp-sort-rule select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--camp-panel-border);
+  border-radius: 6px;
+  background: var(--camp-surface);
+  color: var(--camp-text);
+  font: inherit;
+}
+
+.camp-criteria-form input {
+  font-size: 1rem;
+}
+
+.camp-criteria-range,
+.camp-sort-rule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.camp-sort-view {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-self: center;
+  width: min(100%, 39rem);
+  min-width: 0;
+}
+
+.camp-sort-view > .storage-grid {
+  min-height: 0;
+}
+
+.camp-sort-view .storage-grid-nav {
+  min-height: 3.25rem;
+}
+
+.storage-grid--box-selection .storage-grid-nav {
+  grid-template-columns: 2.25rem 2rem minmax(0, 1fr) 2rem 2.25rem;
+}
+
+.storage-grid--box-selection .storage-grid-pill {
+  padding-inline: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.camp-sort-controls {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.camp-sort-actions {
+  padding-inline: 0;
+}
+
+.camp-storage-dialog .camp-upload-btn--primary,
+.camp-sort-actions > .camp-upload-btn--primary,
+.camp-filter-location > .camp-upload-btn--primary {
+  border-color: var(--camp-leaf);
+  background: var(--camp-leaf);
+  color: var(--camp-on-leaf);
+}
+
+.camp-sort-view .storage-box-preview[aria-pressed='true'] {
+  border-color: var(--camp-slot-picked-edge);
+  box-shadow: inset 0 0 0 2px var(--camp-slot-picked-edge);
+}
+
+/* Landscape puts the sort fields beside the boxes, so the boxes keep the height. */
+@media (orientation: landscape) {
+  .camp-sort-view {
+    grid-template-columns: minmax(0, 3fr) minmax(10rem, 2fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.75rem;
+    width: min(100%, 64rem);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 30rem) {
+  .camp-sort-view {
+    width: 100%;
+  }
+
+  .camp-sort-view .storage-grid-body {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .camp-sort-view .storage-slots {
+    width: 100%;
+    min-width: calc(6 * 44px + 5 * 0.25rem);
+  }
+}
+
+@media (orientation: portrait) {
+  /* A toolbar adds one row of actions or search status; Filter adds two. */
+  .camp-phone-main > .storage-grid:has(.camp-storage-toolbar) {
+    height: calc((100cqw - 1rem - 2px) * 5 / 6 + 7.2rem + 2px);
+  }
+  .camp-phone-main > .storage-grid:has(.camp-filter-location) {
+    height: calc((100cqw - 1rem - 2px) * 5 / 6 + 9.8rem + 2px);
   }
 }

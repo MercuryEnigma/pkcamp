@@ -9,6 +9,8 @@
  * needs explicit disposal.
  */
 
+import type { Gen3GameId } from '../saveLibrary'
+
 /**
  * Exact game identity. `'Unknown'` means the backend could not pin down the
  * precise version (see {@link GameVersionIdentity.approximateGeneration} for the
@@ -75,6 +77,7 @@ export interface GameVersionIdentity {
 }
 
 export type Gender = 'Male' | 'Female' | 'Genderless'
+export type PokemonOriginGame = Gen3GameId | 'gamecube'
 
 /** A game-data reference: numeric id plus its English display name. */
 export interface NamedRef {
@@ -130,6 +133,8 @@ export interface PokemonNode {
   nickname: string
   /** Original trainer name recorded on this Pokemon, if any. */
   originalTrainerName: string
+  /** Recorded origin when known, independent of the save currently holding it. */
+  originGame?: PokemonOriginGame
   /**
    * The original trainer's ID as the games display it — this Pokemon's own,
    * which differs from the save's trainer for traded Pokemon.

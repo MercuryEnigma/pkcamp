@@ -268,6 +268,27 @@ export class ActiveGameService {
     this.editSave((save) => save.movePokemonGroup(moves))
   }
 
+  /** Apply a planned permutation on a separate handle so a failed write leaves the draft intact. */
+  applyBoxSort(moves: readonly PokemonMove[]): void {
+    if (moves.length === 0) return
+    const { save } = this.requireReady()
+    if (!save || !this.adapter)
+      throw new Error(
+        i18n.t('services:activeGame.theActiveGameHasNoSaveToEdit')
+      )
+
+    const sorted = this.adapter.load(save.toBytes())
+    try {
+      sorted.movePokemonGroup(moves)
+    } catch (cause) {
+      sorted.dispose()
+      throw cause
+    }
+    this.saveEditVersion += 1
+    this.publishDirty({ save: sorted, saveDirty: true })
+    save.dispose()
+  }
+
   setBoxSlot(location: BoxLocation, pokemon: PokemonNode | null): void {
     this.editSave((save) => save.setBoxSlot(location, pokemon))
   }
@@ -713,6 +734,7 @@ export class ActiveGameService {
   }
 
   private publishDirty(change: {
+    save?: SaveGame
     saveDirty?: boolean
     campDirty?: boolean
   }): void {
@@ -720,6 +742,7 @@ export class ActiveGameService {
     const campDirty = change.campDirty ?? this.snapshot.campDirty
     this.publish({
       ...this.snapshot,
+      ...change,
       saveDirty,
       campDirty,
       dirty: saveDirty || campDirty,

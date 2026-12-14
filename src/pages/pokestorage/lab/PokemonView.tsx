@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps } from 'react'
+import { useId, useState } from 'react'
 import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
@@ -32,10 +32,6 @@ const getIdentityFields = () =>
     i18n.t('lab:PokemonView.egg'),
     i18n.t('lab:PokemonView.level'),
   ])
-
-function CollectionEntryView(props: ComponentProps<'div'>) {
-  return <div className="pc-entry-view" {...props} />
-}
 
 /**
  * Screen 3: the selected entry's sprite, what the collection requires of it,
@@ -133,69 +129,70 @@ export function PokemonView({
     : null
   const selectedMatchOpenable = selectedMatch ? canOpen(selectedMatch) : false
 
-  const EntryViewPanel =
-    view === 'reference' ? SpeciesDataView : CollectionEntryView
+  const EntryViewPanel = view === 'reference' ? SpeciesDataView : 'div'
 
   return (
-    <div className="pc-screen-body">
-      <div className="pc-entry-heading">
+    <div className="pc-screen-body pc-entry-screen">
+      <header className="pc-entry-heading">
         <button type="button" className="pc-back" onClick={onBack}>
           ‹ {collectionDisplay(definition).name}
         </button>
-        <div
-          className="pc-entry-tabs"
-          role="tablist"
-          aria-label={t('PokemonView.entryViews')}
-        >
-          {(['collection', 'reference'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              id={`${tabsId}-${tab}`}
-              aria-selected={view === tab}
-              aria-controls={`${tabsId}-panel`}
-              tabIndex={view === tab ? 0 : -1}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'ArrowLeft' ||
-                  event.key === 'ArrowRight' ||
-                  event.key === 'Home' ||
-                  event.key === 'End'
-                ) {
-                  event.preventDefault()
-                  const next =
-                    event.key === 'Home'
-                      ? 'collection'
-                      : event.key === 'End'
-                        ? 'reference'
-                        : view === 'collection'
+        <div className="pc-entry-title-row">
+          <h2 className="pc-screen-title">
+            {dex !== null && `#${String(dex).padStart(3, '0')} `}
+            {name}
+          </h2>
+          <div
+            className="pc-entry-tabs"
+            role="tablist"
+            aria-label={t('PokemonView.entryViews')}
+          >
+            {(['collection', 'reference'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`${tabsId}-${tab}`}
+                aria-selected={view === tab}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={view === tab ? 0 : -1}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'ArrowLeft' ||
+                    event.key === 'ArrowRight' ||
+                    event.key === 'Home' ||
+                    event.key === 'End'
+                  ) {
+                    event.preventDefault()
+                    const next =
+                      event.key === 'Home'
+                        ? 'collection'
+                        : event.key === 'End'
                           ? 'reference'
-                          : 'collection'
-                  setView(next)
-                  document.getElementById(`${tabsId}-${next}`)?.focus()
-                }
-              }}
-              onClick={() => setView(tab)}
-            >
-              {tab === 'collection'
-                ? t('PokemonView.collectionAndMatches')
-                : t('PokemonView.romReference')}
-            </button>
-          ))}
+                          : view === 'collection'
+                            ? 'reference'
+                            : 'collection'
+                    setView(next)
+                    document.getElementById(`${tabsId}-${next}`)?.focus()
+                  }
+                }}
+                onClick={() => setView(tab)}
+              >
+                {tab === 'collection'
+                  ? t('PokemonView.collectionAndMatches')
+                  : t('PokemonView.romReference')}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </header>
       <EntryViewPanel
+        className={`pc-entry-panel${view === 'collection' ? ' pc-entry-view' : ''}`}
         role="tabpanel"
         id={`${tabsId}-panel`}
         aria-labelledby={`${tabsId}-${view}`}
       >
-        <SpeciesHero
-          display={display}
-          dexNumber={dex}
-          name={name}
-          label={t('PokemonView.pokeMon')}
-        >
+        <SpeciesHero display={display} label={t('PokemonView.pokeMon')}>
           {registered && !viewingDifferentSpecies && (
             <span className="pc-stamp">{t('PokemonView.registered')}</span>
           )}

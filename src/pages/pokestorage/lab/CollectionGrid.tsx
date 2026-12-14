@@ -79,18 +79,16 @@ export function CollectionGrid({
         <button type="button" className="pc-back" onClick={onBack}>
           {t('CollectionGrid.collections')}
         </button>
-        <h2>{collectionDisplay(definition).name}</h2>
+        <h2 className="pc-screen-title">
+          {collectionDisplay(definition).name}
+        </h2>
         <p className="pc-count" aria-live="polite">
           <strong>
             {registered} / {total}
           </strong>
           <span className="pc-label">{t('registered')}</span>
         </p>
-        <PcMeter
-          value={registered}
-          total={total}
-          label={t('registered')}
-        />
+        <PcMeter value={registered} total={total} label={t('registered')} />
       </header>
       <div
         className="pc-filters"

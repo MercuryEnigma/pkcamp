@@ -23,6 +23,18 @@ import {
 } from '../pokemonDetailsPages'
 import { GRID_SIZE, groupCells, planGroupMove } from './groupMove'
 import { StorageGrid } from './StorageGrid'
+import { StorageDialog } from './StorageDialog'
+import { StorageCriteriaEditor, StorageFilterResults } from './StorageSearch'
+import { StorageSort } from './StorageSort'
+import {
+  matchingSlots,
+  storageMatches,
+  storageCriteriaSummary,
+  type StorageCriteria,
+  type StorageMatch,
+  type StorageScope,
+} from './storageOrganize'
+import { StorageToolsMenu } from './StorageToolsMenu'
 import { ToolSelector, type StorageTool } from './ToolSelector'
 import { TradePanel } from './TradePanel'
 import './campPage.css'
@@ -34,6 +46,13 @@ type Place =
 /** The box, party, or Camp Site a grid is showing. */
 type Page = { kind: 'save'; page: number } | { kind: 'camp'; site: number }
 type Side = 'left' | 'right'
+type FilterView = {
+  side: Side
+  scope: StorageScope
+  criteria: StorageCriteria
+  id: number
+}
+type StorageOrganizer = Omit<FilterView, 'id'> & { kind: 'search' | 'filter' }
 
 /**
  * Phones (narrow, or short in landscape) show one grid, with the Pokémon
@@ -114,6 +133,7 @@ export function CampPage({
     destination?.name === 'campSites'
   )
   const [selected, setSelected] = useState<PokemonNode | null>(null)
+  const [located, setLocated] = useState<Place | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [source, setSource] = useState<{ side: Side; place: Place } | null>(
     null
@@ -126,6 +146,12 @@ export function CampPage({
   } | null>(null)
   const [message, setMessage] = useState(getMessage().view)
   const [saving, setSaving] = useState(false)
+  const [organizer, setOrganizer] = useState<StorageOrganizer | null>(null)
+  const [filterView, setFilterView] = useState<FilterView | null>(null)
+  const [sortBox, setSortBox] = useState<number | null>(null)
+  const [searches, setSearches] = useState<
+    Partial<Record<StorageScope, StorageCriteria>>
+  >({})
 
   useNavigationGuard(
     state.dirty,
@@ -163,6 +189,57 @@ export function CampPage({
     )
   }, [adapter, camp, state.revision])
   const siteCount = siteNodes.length
+  const inventories = useMemo(() => {
+    void state.revision
+    const pages = {
+      save: save?.boxes.map((box) => box.slots) ?? [],
+      camp: siteNodes,
+    }
+    return {
+      save: {
+        pages: pages.save,
+        pokemon: pages.save.flatMap((slots) =>
+          slots.filter((node) => node !== null)
+        ),
+      },
+      camp: {
+        pages: pages.camp,
+        pokemon: pages.camp.flatMap((slots) =>
+          slots.filter((node) => node !== null)
+        ),
+      },
+    }
+  }, [save, siteNodes, state.revision])
+  const currentLanguage = i18n.resolvedLanguage
+  const search = useMemo(() => {
+    void currentLanguage
+    const create = (scope: StorageScope) => {
+      const criteria = searches[scope]
+      if (!criteria?.length) return undefined
+      const predicate = storageMatches(criteria)
+      const { pages, pokemon } = inventories[scope]
+      const counts = pages.map(
+        (slots) =>
+          slots.filter((node) => node !== null && predicate(node)).length
+      )
+      return {
+        predicate,
+        counts,
+        count: counts.reduce((total, count) => total + count, 0),
+        summary: storageCriteriaSummary(criteria, pokemon),
+      }
+    }
+    return { save: create('save'), camp: create('camp') }
+  }, [searches, inventories, currentLanguage])
+  const filterMatches = useMemo(
+    () =>
+      filterView &&
+      matchingSlots(
+        inventories[filterView.scope].pages,
+        storageMatches(filterView.criteria)
+      ),
+    [filterView, inventories]
+  )
 
   const hasGame = gameId !== null && save !== null
   const leftKind: Page['kind'] = phone
@@ -209,6 +286,7 @@ export function CampPage({
     return index < boxCount ? save!.boxes[index].name : t('CampPage.party')
   }
   const step = (side: Side, delta: number) => {
+    setLocated(null)
     if (phone) {
       // One grid: Box 1…n, Party, then each Camp Site. A pending move or
       // group stays picked, so it can be dropped in another box.
@@ -234,6 +312,16 @@ export function CampPage({
     else (side === 'left' ? setLeftSite : setRightSite)(next)
     cancel()
   }
+  const boxNavigationOf = (side: Side) => {
+    const page = pageOf(side)
+    if (page.kind !== 'save' || !save?.boxes.length) return undefined
+    return {
+      boxes: save.boxes,
+      current: page.page,
+      matchCounts: search.save?.counts,
+      onSelect: (index: number) => step(side, index - page.page),
+    }
+  }
 
   const cancel = (next?: string) => {
     setSource(null)
@@ -243,6 +331,7 @@ export function CampPage({
   const chooseTool = (next: StorageTool) => {
     setTool(next)
     setSummaryOpen(false)
+    setLocated(null)
     cancel(getMessage()[next])
   }
   const stepDetailsView = (delta: number) => {
@@ -376,6 +465,7 @@ export function CampPage({
   }
 
   const clickSlot = (side: Side, slot: number) => {
+    setLocated(null)
     if (tool === 'view') {
       const node = nodeAt(placeOf(side, slot))
       setSelected(node)
@@ -396,6 +486,7 @@ export function CampPage({
           : groupCells(corners.first, corners.second)
       if (cells.includes(slot)) return 'groupMove' as const
     }
+    if (located && samePlace(located, placeOf(side, slot))) return true
     if (tool === 'view') {
       const node = nodeAt(placeOf(side, slot))
       return node !== null && node === selected
@@ -455,23 +546,139 @@ export function CampPage({
 
   const partyOpen = leftKind === 'save' && leftIndex >= boxCount
   const trading = mode === 'trade'
+  const sorting = sortBox !== null && save !== null
+  const filterSide = filterView && (phone ? 'left' : filterView.side)
+  const showDesktopDetails = tool === 'view' && filterSide !== 'right'
 
-  const leftGrid = (
-    <StorageGrid
-      label={
-        leftKind === 'save' ? t('common:actions.save') : t('CampPage.campSite')
-      }
-      title={titleOf('left')}
-      source={leftKind}
-      gameId={gameId}
-      slots={slotsOf('left')}
-      resolver={resolver}
-      selection={selectionOf('left')}
-      onPrevious={() => step('left', -1)}
-      onNext={() => step('left', 1)}
-      onSlot={(slot) => clickSlot('left', slot)}
-    />
-  )
+  const openCriteria = (kind: 'search' | 'filter', side: Side) => {
+    const scope = pageOf(side).kind
+    setOrganizer({ kind, scope, side, criteria: searches[scope] ?? [] })
+  }
+  const scopeLabel = (scope: StorageScope) =>
+    scope === 'save' && gameId
+      ? t('CampPage.boxes', { value1: getGameLabel(gameId) })
+      : t('common:storage.campSites')
+  // One menu entry per storage area on screen; both sides can show the boxes.
+  const toolSides: Side[] =
+    phone || showDesktopDetails || leftKind === rightKind
+      ? ['left']
+      : ['left', 'right']
+  const toolTargets = toolSides.map((side) => {
+    const page = pageOf(side)
+    return {
+      label: scopeLabel(page.kind),
+      onSearch: () => openCriteria('search', side),
+      onFilter: () => openCriteria('filter', side),
+      onSort:
+        page.kind === 'save' && boxCount > 0
+          ? () => setSortBox(page.page)
+          : undefined,
+    }
+  })
+  const jumpToMatch = (
+    scope: StorageScope,
+    side: Side,
+    match: StorageMatch
+  ) => {
+    setFilterView(null)
+    cancel()
+    setSelected(match.pokemon)
+    setLocated(
+      scope === 'save'
+        ? { kind: 'save', page: match.page, slot: match.slot }
+        : { kind: 'camp', site: match.page, slot: match.slot }
+    )
+    if (phone) {
+      setPhoneOnCamp(scope === 'camp')
+      if (scope === 'camp') setRightSite(match.page)
+      else setLeftPage(match.page)
+    } else if (scope === 'save') {
+      if (side === 'right' && rightKind === 'save' && tool !== 'view')
+        setRightSavePage(match.page)
+      else setLeftPage(match.page)
+    } else if (!hasGame && (side === 'left' || tool === 'view')) {
+      setLeftSite(match.page)
+    } else {
+      if (hasGame && rightKind !== 'camp') goMode('campsite')
+      if (tool === 'view') setTool('moveOne')
+      setRightSite(match.page)
+    }
+  }
+  const renderGrid = (side: Side) => {
+    if (filterView && filterMatches && filterSide === side) {
+      const { scope, criteria } = filterView
+      return (
+        <StorageFilterResults
+          key={filterView.id}
+          matches={filterMatches}
+          scope={scope}
+          gameId={gameId}
+          resolver={resolver}
+          pageName={(page) =>
+            scope === 'camp'
+              ? t('CampPage.campsite', { value1: page + 1 })
+              : (save?.boxes[page]?.name ?? '')
+          }
+          onJump={(match) => jumpToMatch(scope, side, match)}
+          onEdit={() => setOrganizer({ kind: 'filter', scope, side, criteria })}
+          onClear={() => setFilterView(null)}
+        />
+      )
+    }
+    const page = pageOf(side)
+    const active = search[page.kind]
+    return (
+      <StorageGrid
+        key={page.kind}
+        label={
+          page.kind === 'save'
+            ? t('common:actions.save')
+            : t('CampPage.campSite')
+        }
+        title={titleOf(side)}
+        source={page.kind}
+        gameId={gameId}
+        slots={slotsOf(side)}
+        resolver={resolver}
+        selection={selectionOf(side)}
+        onPrevious={() => step(side, -1)}
+        onNext={() => step(side, 1)}
+        onSlot={(slot) => clickSlot(side, slot)}
+        boxNavigation={boxNavigationOf(side)}
+        matches={
+          page.kind === 'save' && page.page >= boxCount
+            ? undefined
+            : active?.predicate
+        }
+        toolbar={
+          active && (
+            <div className="camp-storage-toolbar">
+              <div className="camp-storage-active">
+                <p role="status" title={active.summary}>
+                  <strong>
+                    {t('StorageOrganize.matchCount', { count: active.count })}
+                  </strong>
+                  {' · '}
+                  {active.summary}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSearches((current) => ({
+                      ...current,
+                      [page.kind]: undefined,
+                    }))
+                  }
+                >
+                  {t('StorageOrganize.clearSearch')}
+                </button>
+              </div>
+            </div>
+          )
+        }
+      />
+    )
+  }
   const footerButtons = (
     <>
       <button
@@ -485,6 +692,7 @@ export function CampPage({
       >
         {t('CampPage.trade')}
       </button>
+      <StorageToolsMenu targets={toolTargets} />
       {state.dirty && (
         <button
           type="button"
@@ -563,7 +771,7 @@ export function CampPage({
     <SitePage
       page={t('CampPage.camp')}
       gameId={gameId}
-      onBack={onBack}
+      onBack={sorting ? () => setSortBox(null) : onBack}
       bodyClassName="camp-site-body"
     >
       <div className="camp-page">
@@ -573,10 +781,30 @@ export function CampPage({
             onTraded={reloadGame}
             onEnd={() => goMode('move')}
           />
+        ) : sorting ? (
+          <StorageSort
+            boxes={save.boxes}
+            currentBox={sortBox}
+            gameId={gameId}
+            resolver={resolver}
+            onSort={(moves) => {
+              // A failed sort throws first, so the view stays open to show it.
+              activeGame.applyBoxSort(moves)
+              setSortBox(null)
+              if (!moves.length) {
+                cancel(t('StorageOrganize.alreadySorted'))
+                return
+              }
+              setSelected(null)
+              setLocated(null)
+              cancel(t('StorageOrganize.sortedDraft'))
+            }}
+            onCancel={() => setSortBox(null)}
+          />
         ) : phone ? (
           <div className="camp-stage camp-stage--phone">
             <div className="camp-side camp-left camp-phone-main">
-              {leftGrid}
+              {renderGrid('left')}
               <div
                 className="camp-summary"
                 data-open={showSummary}
@@ -594,38 +822,19 @@ export function CampPage({
         ) : (
           <div className="camp-stage">
             <div className="camp-side camp-left">
-              {leftGrid}
+              {renderGrid('left')}
               <div className="camp-side-footer camp-left-footer">
                 {footerButtons}
               </div>
             </div>
             {toolSelector}
             <div
-              className={`camp-side camp-right${tool === 'view' ? ' camp-right--view' : ''}`}
+              className={`camp-side camp-right${showDesktopDetails ? ' camp-right--view' : ''}`}
             >
-              {tool === 'view' ? (
-                details()
-              ) : (
-                <StorageGrid
-                  label={
-                    rightKind === 'save'
-                      ? t('common:actions.save')
-                      : t('CampPage.campSite')
-                  }
-                  title={titleOf('right')}
-                  source={rightKind}
-                  gameId={gameId}
-                  slots={slotsOf('right')}
-                  resolver={resolver}
-                  selection={selectionOf('right')}
-                  onPrevious={() => step('right', -1)}
-                  onNext={() => step('right', 1)}
-                  onSlot={(slot) => clickSlot('right', slot)}
-                />
-              )}
-              {tool === 'view' ? (
+              {showDesktopDetails ? details() : renderGrid('right')}
+              {showDesktopDetails ? (
                 viewNav
-              ) : hasGame ? (
+              ) : hasGame && filterSide !== 'right' ? (
                 <div
                   className="camp-mode-nav"
                   role="group"
@@ -662,7 +871,43 @@ export function CampPage({
           </div>
         )}
 
-        {!trading && (
+        {!trading && !sorting && organizer && (
+          <StorageDialog
+            title={
+              organizer.kind === 'search'
+                ? t('common:searchPokemon')
+                : t('StorageOrganize.filterPokemon')
+            }
+            onClose={() => setOrganizer(null)}
+          >
+            <StorageCriteriaEditor
+              mode={organizer.kind}
+              scopeLabel={scopeLabel(organizer.scope)}
+              pokemon={inventories[organizer.scope].pokemon}
+              initial={organizer.criteria}
+              onApply={(criteria) => {
+                if (organizer.kind === 'filter') {
+                  setFilterView((current) => ({
+                    scope: organizer.scope,
+                    side: organizer.side,
+                    criteria,
+                    id: (current?.id ?? 0) + 1,
+                  }))
+                  setSummaryOpen(false)
+                  cancel()
+                } else {
+                  setSearches((current) => ({
+                    ...current,
+                    [organizer.scope]: criteria,
+                  }))
+                }
+                setOrganizer(null)
+              }}
+            />
+          </StorageDialog>
+        )}
+
+        {!trading && !sorting && (
           <div
             className="camp-bar"
             data-view-hint={

@@ -41,12 +41,14 @@ export function PokemonSlotIcon({
   resolver,
   size = 40,
   selected = false,
+  dimmed = false,
   onClick,
 }: {
   slot: SaveSlot
   resolver: SpriteResolver
   size?: number | string
   selected?: SlotSelection
+  dimmed?: boolean
   onClick?: () => void
 }) {
   const { t } = useTranslation(['pokemon-details', 'common'] as const)
@@ -92,11 +94,13 @@ export function PokemonSlotIcon({
     .filter(Boolean)
     .join(' · ')
 
+  const Slot = onClick ? 'button' : 'div'
   return (
-    <button
-      type="button"
+    <Slot
+      type={onClick ? 'button' : undefined}
       className={`camp-slot camp-slot--pokemon${selectionClass(selected)}`}
       title={title}
+      data-dimmed={dimmed || undefined}
       onClick={onClick}
       style={{
         width: size,
@@ -114,6 +118,6 @@ export function PokemonSlotIcon({
           e.currentTarget.style.display = 'none'
         }}
       />
-    </button>
+    </Slot>
   )
 }

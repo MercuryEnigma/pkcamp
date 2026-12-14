@@ -64,14 +64,10 @@ export function CollectionHome({
   const { t } = useTranslation(['collections', 'common'] as const)
 
   return (
-    <div className="pc-screen-body">
+    <div className="pc-screen-body pc-collection-home">
       <header className="pc-summary">
-        <div>
-          <h2>{t('researchSystem')}</h2>
-          <span className="pc-label">
-            {t('CollectionHome.researchProgress')}
-          </span>
-        </div>
+        <h2 className="pc-screen-title">{t('researchSystem')}</h2>
+        <span className="pc-label">{t('CollectionHome.researchProgress')}</span>
         <p className="pc-count" aria-live="polite">
           <strong>
             {t('common:format.progress', {
@@ -83,89 +79,92 @@ export function CollectionHome({
         </p>
         <PcMeter value={registered} total={total} label={t('registered')} />
       </header>
-      {scanning && (
-        <p className="pc-empty" role="status">
-          {t('CollectionGrid.scanning')}
-        </p>
-      )}
-      <h3 className="pc-label">{t('CollectionHome.collections')}</h3>
-      <ul className="pc-tiles">
-        {definitions.map((definition) => {
-          const result = results[definition.id]
-          const registered = result ? registeredCount(result) : 0
-          const total = result?.total ?? Object.keys(definition.pokemon).length
-          const first = firstEntryIds[definition.id]
-          const constraints = first ? definition.pokemon[first] : undefined
-          return (
-            <li key={definition.id}>
-              <button
-                type="button"
-                className="pc-tile"
-                onClick={() => onOpen(definition.id)}
-              >
-                {first && constraints && (
-                  <img
-                    src={spriteDisplayImageSrc(
-                      resolveSpriteDisplay(
-                        resolver,
-                        entrySpriteRequest(first, constraints)
-                      )
-                    )}
-                    alt=""
-                    loading="lazy"
-                  />
-                )}
-                <span className="pc-tile-text">
-                  <strong>{collectionDisplay(definition).name}</strong>
-                  <span>
-                    {result
-                      ? t('CollectionHome.registrationProgress', {
-                          registered: registered,
-                          total: total,
-                        })
-                      : '—'}
-                  </span>
-                  <PcMeter
-                    value={registered}
-                    total={total}
-                    label={t('CollectionHome.registered2', {
-                      name: collectionDisplay(definition).name,
-                    })}
-                  />
-                </span>
-              </button>
-            </li>
-          )
-        })}
-        <li>
-          <button
-            type="button"
-            className="pc-tile pc-tile--new"
-            onClick={onNew}
-          >
-            {t('CollectionHome.newCollection')}
-          </button>
-        </li>
-      </ul>
-      {available.length > 0 && (
-        <>
-          <h3 className="pc-label">{t('CollectionHome.availableToAdd')}</h3>
-          <ul className="pc-tiles">
-            {available.map((definition) => (
+      <div className="pc-collection-list">
+        {scanning && (
+          <p className="pc-empty" role="status">
+            {t('CollectionGrid.scanning')}
+          </p>
+        )}
+        <h3 className="pc-label">{t('CollectionHome.collections')}</h3>
+        <ul className="pc-tiles">
+          {definitions.map((definition) => {
+            const result = results[definition.id]
+            const registered = result ? registeredCount(result) : 0
+            const total =
+              result?.total ?? Object.keys(definition.pokemon).length
+            const first = firstEntryIds[definition.id]
+            const constraints = first ? definition.pokemon[first] : undefined
+            return (
               <li key={definition.id}>
                 <button
                   type="button"
-                  className="pc-tile pc-tile--available"
-                  onClick={() => onAdd(definition.id)}
+                  className="pc-tile"
+                  onClick={() => onOpen(definition.id)}
                 >
-                  <strong>{collectionDisplay(definition).name}</strong>
-                  <span className="pc-label">{t('CollectionHome.add')}</span>
+                  {first && constraints && (
+                    <img
+                      src={spriteDisplayImageSrc(
+                        resolveSpriteDisplay(
+                          resolver,
+                          entrySpriteRequest(first, constraints)
+                        )
+                      )}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
+                  <span className="pc-tile-text">
+                    <strong>{collectionDisplay(definition).name}</strong>
+                    <span>
+                      {result
+                        ? t('CollectionHome.registrationProgress', {
+                            registered: registered,
+                            total: total,
+                          })
+                        : '—'}
+                    </span>
+                    <PcMeter
+                      value={registered}
+                      total={total}
+                      label={t('CollectionHome.registered2', {
+                        name: collectionDisplay(definition).name,
+                      })}
+                    />
+                  </span>
                 </button>
               </li>
-            ))}
-          </ul>
-        </>
-      )}
+            )
+          })}
+          <li>
+            <button
+              type="button"
+              className="pc-tile pc-tile--new"
+              onClick={onNew}
+            >
+              {t('CollectionHome.newCollection')}
+            </button>
+          </li>
+        </ul>
+        {available.length > 0 && (
+          <>
+            <h3 className="pc-label">{t('CollectionHome.availableToAdd')}</h3>
+            <ul className="pc-tiles">
+              {available.map((definition) => (
+                <li key={definition.id}>
+                  <button
+                    type="button"
+                    className="pc-tile pc-tile--available"
+                    onClick={() => onAdd(definition.id)}
+                  >
+                    <strong>{collectionDisplay(definition).name}</strong>
+                    <span className="pc-label">{t('CollectionHome.add')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </div>
   )
 }

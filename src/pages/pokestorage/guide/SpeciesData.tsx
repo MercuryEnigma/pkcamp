@@ -33,17 +33,17 @@ export function SpeciesDataView({
   )
 }
 
-/** The sprite well, dex number and name, plus an optional stamp. */
+/** The sprite well, with an optional name, dex number and stamp. */
 export function SpeciesHero({
   display,
-  dexNumber,
+  dexNumber = null,
   name,
   label,
   children,
 }: {
   display: SpriteDisplay
-  dexNumber: number | null
-  name: string
+  dexNumber?: number | null
+  name?: string
   label: string
   /** Shown between the name and the sprite credit, e.g. a Registered stamp. */
   children?: ReactNode
@@ -53,10 +53,12 @@ export function SpeciesHero({
       <span className="species-hero-sprite">
         <img src={spriteDisplayImageSrc(display)} alt="" />
       </span>
-      <h2>
-        {dexNumber !== null && `#${String(dexNumber).padStart(3, '0')} `}
-        {name.toUpperCase()}
-      </h2>
+      {name !== undefined && (
+        <h2>
+          {dexNumber !== null && `#${String(dexNumber).padStart(3, '0')} `}
+          {name.toUpperCase()}
+        </h2>
+      )}
       {children}
       <SpriteCredit display={display} />
     </section>

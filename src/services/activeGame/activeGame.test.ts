@@ -188,6 +188,49 @@ describe('ActiveGameService', () => {
     })
   })
 
+  it('keeps a failed box sort off the working save', async () => {
+    const working = save('ruby')
+    const failed = save('ruby')
+    const sorted = save('ruby')
+    vi.mocked(failed.movePokemonGroup).mockImplementation(() => {
+      throw new Error('write failed')
+    })
+    const storage = provider(async () => ({
+      bytes: new TextEncoder().encode('ruby'),
+      updatedAt: new Date(),
+    }))
+    const load = vi
+      .fn()
+      .mockReturnValueOnce(working)
+      .mockReturnValueOnce(failed)
+      .mockReturnValueOnce(sorted)
+    const service = new ActiveGameService()
+    await service.select('ruby', storage, {
+      load,
+    } as unknown as PokemonSaveAdapter)
+    const { revision } = service.getSnapshot()
+    const moves = [{ from: { box: 0, slot: 1 }, to: { box: 0, slot: 0 } }]
+
+    expect(() => service.applyBoxSort(moves)).toThrow('write failed')
+    expect(failed.dispose).toHaveBeenCalledOnce()
+    expect(working.dispose).not.toHaveBeenCalled()
+    expect(service.getSnapshot()).toMatchObject({
+      save: working,
+      saveDirty: false,
+      revision,
+    })
+
+    service.applyBoxSort(moves)
+    expect(sorted.movePokemonGroup).toHaveBeenCalledWith(moves)
+    expect(working.dispose).toHaveBeenCalledOnce()
+    expect(storage.putSave).not.toHaveBeenCalled()
+    expect(service.getSnapshot()).toMatchObject({
+      save: sorted,
+      saveDirty: true,
+    })
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
   it('commits save and Camp independently and keeps failed work dirty', async () => {
     const storage = provider(async () => ({
       bytes: new TextEncoder().encode('ruby'),

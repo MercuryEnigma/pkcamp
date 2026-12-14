@@ -20,9 +20,8 @@ import { i18n } from '../i18n'
  *   and returns those from `exportPokemonFile` — the contract's "only
  *   whole-node import/export is supported".
  *
- * Every read delegates straight through the pkhex-wasm bridge to PKHeX.Facade;
- * the only translation here is shape: enum-ish strings to the adapter's
- * unions, the bridge's positional `null` slots passed through as-is.
+ * PKHeX.Facade supplies the typed fields and positional slots. The PK3
+ * origin field is read from the canonical bytes the bridge already returns.
  */
 
 import {
@@ -34,6 +33,7 @@ import {
   type StatBlock,
 } from 'pkhex-wasm'
 import type { BackendSaveData, PokemonSaveBackend } from './backend.ts'
+import { pk3OriginGame } from './pk3Origin.ts'
 import type {
   BoxNode,
   GameGeneration,
@@ -205,7 +205,7 @@ function toRef(ref: LookupRef | null): NamedRef | null {
   return ref === null ? null : { id: ref.id, name: ref.name }
 }
 
-function toNode(mon: Pokemon): PokemonNode {
+function toNode(mon: Pokemon, bytes: Uint8Array): PokemonNode {
   return {
     species: mon.species.id,
     form: mon.form,
@@ -215,6 +215,7 @@ function toNode(mon: Pokemon): PokemonNode {
     isEgg: mon.isEgg,
     nickname: mon.nickname,
     originalTrainerName: mon.owner.name,
+    originGame: pk3OriginGame(bytes),
     // Facade Pokemon.Id: the displayed ID, not the save trainer's.
     originalTrainerId: mon.ownerDisplayId.tid,
     originalTrainerSecretId: mon.ownerDisplayId.sid,
@@ -263,8 +264,9 @@ export async function createPkhexWasmBackend(
   /** Projects one slot, remembering its bytes for a later export. */
   const slotOf = (mon: Pokemon | null): SaveSlot => {
     if (mon === null) return null
-    const node = toNode(mon)
-    originBytes.set(node, mon.toBytes())
+    const bytes = mon.toBytes()
+    const node = toNode(mon, bytes)
+    originBytes.set(node, bytes)
     return node
   }
 
@@ -305,10 +307,11 @@ export async function createPkhexWasmBackend(
       // Facade's Pokemon.LoadFrom: standalone, no owning save, not converted.
       const mon = pkhex.parsePkm(bytes)
       try {
-        const node = toNode(mon)
         // Facade's ToFile() re-serializes in the party layout .pk* files use,
         // so this is byte-identical to a party-format input.
-        originBytes.set(node, mon.toBytes())
+        const canonical = mon.toBytes()
+        const node = toNode(mon, canonical)
+        originBytes.set(node, canonical)
         return node
       } finally {
         // The node is plain data now; the handle would otherwise be retained
