@@ -70,6 +70,7 @@ export type StoredCollectionMatch = (
   | {
       /** A Cabin's save. */
       gameId: GameId
+      adventureId?: string
       location: 'party' | { box: number; slot: number }
       boxName?: string
     }
@@ -97,7 +98,7 @@ export type StoredCollectionMatch = (
 /** One collection's last scan result, stored at pokedex/{collectionId}.json. */
 export interface StoredCollectionResult {
   /** File-format version. */
-  version: 2
+  version: 2 | 3
   collectionId: string
   collectionName: string
   /** Definition `metadata.version` at scan time. */
@@ -105,7 +106,7 @@ export interface StoredCollectionResult {
   /** ISO timestamp. */
   scannedAt: string
   /** Cabins scanned, with the save timestamp each scan read. */
-  sources: { gameId: GameId; saveUpdatedAt: string }[]
+  sources: { gameId: GameId; adventureId?: string; saveUpdatedAt: string }[]
   /**
    * Set when Camp Sites were scanned: a digest of which Camp Pokémon sat
    * where, so a Camp change marks the result stale. Camps have no timestamp.
@@ -141,6 +142,7 @@ export interface StoredCollectionResult {
 export interface StorageProvider {
   readonly id: 'local' | 'dropbox'
   readonly label: string
+  readonly adventures?: AdventureStore
 
   /** The newest save for a game, or null if none is stored. */
   getSave(gameId: GameId): Promise<StoredSave | null>
@@ -225,3 +227,4 @@ export class StorageUnavailableError extends Error {
     this.providerId = providerId
   }
 }
+import type { AdventureStore } from './adventureStore'

@@ -1,8 +1,13 @@
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import type { Gen3GameId } from '../../services/saveLibrary'
-import { useAppNavigation } from '../context/appNavigation'
+import {
+  AppNavigationContext,
+  type NavigateOptions,
+} from '../context/appNavigation'
 import { routeHref } from '../routing'
 import { PageHeader } from './PageHeader'
+import '../pokestorage/camp.css'
+import './hub.css'
 import './siteComponents.css'
 
 /**
@@ -14,32 +19,59 @@ import './siteComponents.css'
 export function SitePage({
   page,
   gameId,
+  adventureName,
   onBack,
+  onAdventures,
+  onOpenSettings,
+  headerInert,
   className,
   bodyClassName,
   children,
 }: {
   page: string
   gameId: Gen3GameId | null
+  adventureName?: string
   onBack: () => void
+  onAdventures?: () => void
+  onOpenSettings?: () => void
+  headerInert?: boolean
   className?: string
   bodyClassName?: string
   children: ReactNode
 }) {
-  const { navigate } = useAppNavigation()
+  const navigation = useContext(AppNavigationContext)
+  const navigate = (href: string, options?: NavigateOptions) => {
+    if (navigation) navigation.navigate(href, options)
+    else window.location.assign(href)
+  }
   return (
     <main className={`camp-root hub-root site-page ${className ?? ''}`}>
       <section className="site-board">
         <PageHeader
           page={page}
           gameId={gameId}
+          adventureName={adventureName}
+          inert={headerInert}
+          onAdventures={
+            onAdventures ??
+            (() =>
+              navigate(
+                routeHref('lab', {
+                  gameId,
+                  mode: 'settings',
+                  tab: 'adventures',
+                })
+              ))
+          }
           onBack={onBack}
           // The badge has already confirmed leaving.
-          onOpenSettings={() =>
-            navigate(
-              routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }),
-              { guard: false }
-            )
+          onOpenSettings={
+            onOpenSettings ??
+            (() =>
+              navigate(
+                routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }),
+                { guard: false }
+              ))
           }
         />
         <div className={`site-body ${bodyClassName ?? ''}`}>{children}</div>

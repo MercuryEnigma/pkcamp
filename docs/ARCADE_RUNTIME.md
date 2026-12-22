@@ -26,6 +26,8 @@ Optional environment variables:
   `ARCADE_ROM` set, the chooser check also boots the real core; without it,
   that step prints `SKIP`. Files stay in a temporary browser profile.
 - `ARCADE_GAME`: the game to open (default `ruby`).
+- Set `ARCADE_HACK_ROM` to a local patched `.gba` to exercise upload and replay
+  with that game. By default the check uses a small generated ROM.
 - `ARCADE_BASE_URL`: another server, such as a deployment
   (default `http://127.0.0.1:4173/pkcamp/`).
 - `ARCADE_BROWSER_CHANNEL`: the Playwright browser channel (default `chrome`).

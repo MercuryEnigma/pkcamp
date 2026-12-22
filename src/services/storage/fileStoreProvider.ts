@@ -1,6 +1,7 @@
 import { i18n } from '../i18n'
 import type { GameId, Generation } from '../saveLibrary'
 import type { FileStore } from './fileStore'
+import { AdventureStore } from './adventureStore'
 import {
   CAMP_SITE_SIZE,
   DEFAULT_CAMP_SITE_COUNT,
@@ -154,6 +155,13 @@ export function prefetchPaths(paths: readonly string[]): string[] {
     else if (
       parts[0] === 'saves' &&
       parts.length === 4 &&
+      parts[2] === 'adventures' &&
+      parts[3] === 'index.json'
+    )
+      picked.push(path)
+    else if (
+      parts[0] === 'saves' &&
+      parts.length === 4 &&
       DAY_PATTERN.test(parts[2])
     ) {
       // A day with only a hardware backup is not the player's newest save.
@@ -213,6 +221,7 @@ function validateCamp(camp: Camp): void {
  * only the file transport differs.
  */
 export class FileStoreProvider implements StorageProvider {
+  readonly adventures: AdventureStore
   readonly id: StorageProvider['id']
   private readonly providerLabel: () => string
 
@@ -232,6 +241,7 @@ export class FileStoreProvider implements StorageProvider {
     }
   ) {
     this.store = store
+    this.adventures = new AdventureStore(store, options.now)
     this.id = options.id
     this.providerLabel = () => options.label
     this.now = options.now ?? (() => new Date())
@@ -543,7 +553,7 @@ export class FileStoreProvider implements StorageProvider {
     if (
       typeof stored !== 'object' ||
       stored === null ||
-      stored.version !== 2 ||
+      (stored.version !== 2 && stored.version !== 3) ||
       stored.collectionId !== collectionId
     ) {
       return null

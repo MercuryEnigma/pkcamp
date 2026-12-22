@@ -3,7 +3,7 @@ import { i18n } from '../../../services/i18n'
 import { useState } from 'react'
 import { OptionGroup } from '../../hub/OptionGroup'
 import { Panel } from '../../hub/Panel'
-import { useActiveGame } from '../../context/useActiveGame'
+import type { Gen3GameId } from '../../../services/saveLibrary'
 import { GbLinkFirmwareSettings } from '../GbLinkFirmwareSettings'
 import { useConfirmNavigation } from '../navigationGuard'
 import {
@@ -18,6 +18,7 @@ import {
 } from '../SettingsSections'
 import { useSettingsForm, type SettingsTab } from '../useSettingsForm'
 import { ArcadeControlsSettings, ArcadeSkinSettings } from './ArcadeSettings'
+import { AdventureSettings } from './AdventureSettings'
 import { LabCollectionData } from './LabCollectionData'
 import './labSettings.css'
 
@@ -31,6 +32,7 @@ const getTabs = (): ReadonlyArray<{
   { id: 'appearance', label: i18n.t('settings:LabSettings.appearance') },
   { id: 'storage', label: i18n.t('settings:LabSettings.data') },
   { id: 'hardware', label: i18n.t('settings:LabSettings.hardware') },
+  { id: 'adventures', label: i18n.t('arcade:adventures.settings') },
   {
     id: 'arcade-controls',
     label: i18n.t('settings:LabSettings.arcadeControls'),
@@ -41,16 +43,17 @@ const getTabs = (): ReadonlyArray<{
 /** Every site setting, in tabs. Settings logic lives in `useSettingsForm`. */
 export function LabSettings({
   tab,
+  gameId,
   onTabChange,
 }: {
   /** The tab named by the URL. */
   tab: SettingsTab
+  gameId: Gen3GameId | null
   onTabChange: (tab: SettingsTab) => void
 }) {
   const { t } = useTranslation(['settings', 'arcade', 'common'] as const)
 
   const confirmLeave = useConfirmNavigation()
-  const { gameId } = useActiveGame()
   const form = useSettingsForm({
     initialTab: tab,
     initialCabin: gameId ?? undefined,
@@ -165,6 +168,7 @@ export function LabSettings({
             <GbLinkFirmwareSettings />
           </div>
         )}
+        {active === 'adventures' && <AdventureSettings current={gameId} />}
         {active === 'arcade-controls' && <ArcadeControlsSettings />}
         {active === 'arcade-skin' && <ArcadeSkinSettings />}
 

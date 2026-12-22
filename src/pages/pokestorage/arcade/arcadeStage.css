@@ -5,8 +5,6 @@
 .arcade-stage {
   --gap: clamp(0.4rem, 1.4vmin, 0.75rem);
   --strip: 1.25rem;
-  /* Breathing room under the page header. */
-  margin-top: clamp(0.6rem, 2vh, 1.25rem);
 }
 .arcade-border-screen {
   position: relative;
@@ -54,9 +52,6 @@
   inset: -0.75rem -0.25rem;
 }
 
-.arcade-header {
-  display: contents;
-}
 .arcade-display {
   display: flex;
   flex: 1 1 0;

@@ -12,6 +12,7 @@ export function toStoredMatch(scanned: ScannedPokemon): StoredMatch {
       ? { camp: true as const, location: source.location }
       : {
           gameId: source.gameId,
+          ...(source.adventureId ? { adventureId: source.adventureId } : {}),
           location: source.location,
           ...(source.boxName !== undefined ? { boxName: source.boxName } : {}),
         }

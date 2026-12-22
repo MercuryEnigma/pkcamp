@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AdventureStore } from '../adventureStore'
 import { MemoryFileStore } from '../fileStore'
 import { copyLocalToDropbox } from './copyLocalToDropbox'
 
@@ -29,7 +30,7 @@ describe('copyLocalToDropbox', () => {
     )
   })
 
-  it('keeps remote days and lets the newer current save win on the same day', async () => {
+  it('preserves both divergent originals as separate adventures', async () => {
     const local = new MemoryFileStore()
     const remote = new MemoryFileStore()
     const day = 'saves/emerald/2026-10-01'
@@ -47,8 +48,15 @@ describe('copyLocalToDropbox', () => {
     await remote.write(`${day}/previous.sav`, bytes(8))
     await remote.write('saves/emerald/2026-09-01/current.sav', bytes(4))
     await copyLocalToDropbox(local, remote)
-    expect(await text(remote, `${day}/current.sav`)).toEqual([1])
-    expect(await text(remote, `${day}/previous.sav`)).toEqual([7])
+    expect(await text(remote, `${day}/current.sav`)).toEqual([3])
+    expect(await text(remote, `${day}/previous.sav`)).toEqual([8])
+    const adventures = new AdventureStore(remote)
+    const copy = (await adventures.list('emerald')).adventures.find(
+      (row) => row.id !== 'original'
+    )!
+    const ref = { gameId: 'emerald', adventureId: copy.id } as const
+    expect((await adventures.getSave(ref))?.bytes).toEqual(bytes(1))
+    expect(await adventures.previous(ref)).toEqual(bytes(7))
     expect(await text(remote, 'saves/emerald/2026-09-01/current.sav')).toEqual([
       4,
     ])

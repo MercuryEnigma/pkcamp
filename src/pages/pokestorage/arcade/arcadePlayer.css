@@ -1,74 +1,41 @@
-/* Player shell and shared buttons. Colors: services/themes.
- * Base components come first; each responsive layout is defined once below. */
-html,
-#root {
-  height: 100%;
-  margin: 0;
-}
-body {
-  height: 100%;
-  margin: 0;
-  min-width: 320px;
-  overflow: hidden;
-}
+/* Emulator controls and display layout inside SitePage. */
 .arcade-player {
-  --root-pad-top: 0.75rem;
-  --root-pad-x: 1rem;
-  --cab-border: 3px;
-  --cab-pad-top: 0.6rem;
-  --cab-pad-x: clamp(0.6rem, 2vw, 1.25rem);
-  height: 100dvh;
   --cab-focus-on-dark: var(--camp-panel-hover);
   --cab-edge: var(--camp-panel-border);
   --cab-focus: var(--camp-accent);
 }
-.arcade-player > .camp-root {
-  height: 100%;
-  min-height: 0;
-  padding: var(--root-pad-top) var(--root-pad-x) 2rem;
-  overflow: hidden;
+
+.arcade-player .arcade-player-body {
+  display: flex;
+  flex-direction: column;
+  container-type: normal;
 }
-.arcade-player .arcade-cabinet {
-  max-width: none;
-  min-height: 0;
-  padding: var(--cab-pad-top) var(--cab-pad-x) clamp(0.5rem, 1.5vh, 0.9rem);
-  border: 1px solid var(--cab-edge);
-  flex: 1 1 0;
-  align-items: stretch;
-  position: relative;
-  background: var(--camp-board);
-  border-radius: 10px;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--camp-leaf-shadow) 14.12%, transparent);
-}
+
 .arcade-message button {
   font: inherit;
   cursor: pointer;
   font-weight: 800;
-}
-.arcade-message button {
   border: 1px solid var(--cab-button-edge);
   background: var(--camp-leaf);
   color: var(--camp-on-leaf-warm);
   box-shadow: 0 2px 0 var(--cab-button-edge);
-}
-.arcade-message button {
   min-height: 2.75rem;
   padding: 0 1rem;
   border-radius: 8px;
 }
-.arcade-player
+.arcade-player-body
   :is(button:not(:disabled), [data-pressed]):not(
     :where(.arcade-menu *)
   ):active {
   box-shadow: 0 1px 0 var(--cab-button-edge);
   translate: 0 2px;
 }
-.arcade-player button:disabled:not(:where(.arcade-menu *)) {
+.arcade-player-body button:disabled:not(:where(.arcade-menu *)) {
   opacity: 0.45;
   box-shadow: none;
   cursor: default;
 }
-.arcade-player :focus-visible:not(:where(.arcade-menu *)) {
+.arcade-player-body :focus-visible:not(:where(.arcade-menu *)) {
   outline: 3px solid var(--cab-focus);
   outline-offset: 2px;
 }
@@ -182,43 +149,9 @@ body {
     background: var(--cab-button-hover);
   }
 }
-@media (max-width: 30rem) {
-  .arcade-player {
-    --root-pad-x: 0.5rem;
-    --root-pad-top: 0.5rem;
-  }
-}
-@media (orientation: landscape) and (max-height: 32rem) {
-  .arcade-player {
-    --root-pad-top: 0.4rem;
-    --root-pad-x: 0.6rem;
-    --cab-pad-top: 0.4rem;
-  }
-  .arcade-player > .camp-root {
-    padding-bottom: 1.6rem;
-  }
-  .arcade-player .arcade-cabinet {
-    padding-bottom: 0.5rem;
-  }
-}
 @media (orientation: portrait) and (max-height: 44rem) {
-  .arcade-player > .camp-root {
-    overflow-y: auto;
-  }
-  .arcade-player .arcade-cabinet {
-    flex: 1 0 auto;
-  }
   :is(.arcade-power, .arcade-start-tv) {
     min-width: 0;
     padding-inline: 1rem;
-  }
-}
-@media (orientation: landscape) and (max-width: 55.99rem),
-  (orientation: landscape) and (max-height: 32rem) {
-  .arcade-player > .camp-root {
-    overflow-y: auto;
-  }
-  .arcade-player .arcade-cabinet {
-    flex: 1 0 auto;
   }
 }

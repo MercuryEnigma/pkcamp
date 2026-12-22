@@ -250,6 +250,7 @@ export function CollectionView({
         onOpenInCamp({
           name: 'cabin',
           gameId: cabin,
+          adventureId: match.adventureId,
           box: match.location === 'party' ? undefined : match.location.box,
         })
     }

@@ -1,3 +1,7 @@
+import {
+  activeStockSave,
+  captureStockSave,
+} from '../../services/storage/adventureAccess'
 import { activeGame } from '../../services/activeGame'
 import { locale } from '../../services/i18n/format'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +60,7 @@ async function loadBackupStatuses(
 ): Promise<Record<Gen3GameId, BackupStatus>> {
   const entries = await Promise.all(
     GEN_3_GAMES.map(async (gameId) => {
-      const save = await provider.getSave(gameId)
+      const save = await activeStockSave(provider, gameId)
       return [
         gameId,
         { hasSave: save !== null, updatedAt: save?.updatedAt ?? null },
@@ -74,13 +78,8 @@ export function formatBackupDate(date: Date): string {
   }).format(date)
 }
 
-export type SettingsTab =
-  | 'backups'
-  | 'appearance'
-  | 'storage'
-  | 'hardware'
-  | 'arcade-controls'
-  | 'arcade-skin'
+import type { SettingsTab } from '../routing'
+export type { SettingsTab } from '../routing'
 
 /** The GBA Lodge is a single generation; its cabins are the Gen 3 games. */
 export const GBA_GENERATION = 3 as const
@@ -231,9 +230,9 @@ export function useSettingsForm({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !adapter) return
-    if (!confirmReplaceBackup(gameId)) return
-
     try {
+      const target = await captureStockSave(provider, gameId)
+      if (!confirmReplaceBackup(gameId)) return
       const bytes = new Uint8Array(await file.arrayBuffer())
       const loaded = adapter.load(bytes)
       try {
@@ -241,7 +240,7 @@ export function useSettingsForm({
       } finally {
         loaded.dispose()
       }
-      await provider.putSave(gameId, bytes)
+      await target.write(bytes)
       await refreshBackups()
       setMessage(
         t('useSettingsForm.cabinBackupSaved', { value1: getGameLabel(gameId) })
@@ -268,7 +267,7 @@ export function useSettingsForm({
 
   const handleBackupWrite = async (gameId: Gen3GameId) => {
     try {
-      const save = await provider.getSave(gameId)
+      const save = await activeStockSave(provider, gameId)
       if (save) setGbaAction({ gameId, mode: 'write', save: save.bytes })
     } catch (cause) {
       setMessage(storageErrorMessage(cause))
@@ -278,7 +277,7 @@ export function useSettingsForm({
   const handleBackupExport = async (gameId: Gen3GameId) => {
     let bytes: Uint8Array | undefined
     try {
-      bytes = (await provider.getSave(gameId))?.bytes
+      bytes = (await activeStockSave(provider, gameId))?.bytes
     } catch (cause) {
       setMessage(storageErrorMessage(cause))
     }
@@ -404,20 +403,21 @@ export function useSettingsForm({
   }
 
   const handleBackupRemove = async (gameId: Gen3GameId) => {
-    if (
-      !window.confirm(
-        t('useSettingsForm.removeTheSavedBackupForCabinThisCannotBeUndone', {
-          value1: getGameLabel(gameId),
-        })
-      )
-    )
-      return
     try {
-      await provider.discardSave(gameId)
+      const target = await captureStockSave(provider, gameId)
+      if (
+        !window.confirm(
+          t('useSettingsForm.removeTheSavedBackupForCabinThisCannotBeUndone', {
+            value1: target.name || getGameLabel(gameId),
+          })
+        )
+      )
+        return
+      await target.discard()
       await refreshBackups()
       setMessage(
         t('useSettingsForm.cabinBackupRemoved', {
-          value1: getGameLabel(gameId),
+          value1: target.name || getGameLabel(gameId),
         })
       )
     } catch (cause) {

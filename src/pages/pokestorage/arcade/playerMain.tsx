@@ -1,7 +1,7 @@
+import '../../../index.css'
 import { i18n } from '../../../services/i18n'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { ArcadePlayer } from './ArcadePlayer'
 import { enableIsolation } from './enableIsolation'
 import { resolveRoute } from '../../routing'
 
@@ -16,22 +16,27 @@ if (resolved.kind === 'redirect') {
   window.location.replace(resolved.href)
 } else if (resolved.route.page !== 'arcade') {
   window.location.replace(import.meta.env.BASE_URL)
-} else
-  void enableIsolation()
-    .then((ready) => {
-      if (!ready) return
-      ReactDOM.createRoot(document.getElementById('root')!).render(
-        <React.StrictMode>
-          <ArcadePlayer />
-        </React.StrictMode>
-      )
+} else {
+  const route = resolved.route
+  const root = document.getElementById('root')!
+  const mount = (view: React.ReactNode) =>
+    ReactDOM.createRoot(root).render(
+      <React.StrictMode>{view}</React.StrictMode>
+    )
+  const open = async () => {
+    if (!route.run) {
+      const { ArcadePicker } = await import('./ArcadePicker')
+      mount(<ArcadePicker route={route} />)
+      return
+    }
+    if (!(await enableIsolation())) return
+    const { ArcadePlayer } = await import('./ArcadePlayer')
+    mount(<ArcadePlayer gameId={route.gameId} run={route.run} />)
+  }
+  void open().catch((cause) => {
+    root.setAttribute('role', 'alert')
+    root.textContent = i18n.t('arcade:playerMain.arcadeIsolationFailed', {
+      value1: String(cause),
     })
-    .catch((cause) => {
-      const root = document.getElementById('root')
-      if (root) {
-        root.setAttribute('role', 'alert')
-        root.textContent = i18n.t('arcade:playerMain.arcadeIsolationFailed', {
-          value1: String(cause),
-        })
-      }
-    })
+  })
+}

@@ -13,9 +13,18 @@ import {
   assertArcadeRomMatchesGame,
   identifyArcadeRom,
 } from '../../../services/emulator/gbaRom'
-import { ROSTER, type Gen3GameId } from '../../../services/saveLibrary'
+import type { Gen3GameId } from '../../../services/saveLibrary'
+import {
+  AdventureConflict,
+  hashBytes,
+  type Adventure,
+} from '../../../services/storage/adventureStore'
+import {
+  cachePatchedRom,
+  getPatchedRom,
+} from '../../../services/hackdex/hackdex'
 import type { StorageProvider } from '../../../services/storage'
-import { PageHeader } from '../../hub/PageHeader'
+import { SitePage } from '../../hub/SitePage'
 import { GAME_LABEL, getGameLabel } from '../gameDisplay'
 import {
   storageErrorMessage,
@@ -26,7 +35,6 @@ import {
 import {
   bootSaveFor,
   completeSnapshot,
-  equalBytes,
   type SessionSave,
 } from './arcadeSession'
 import {
@@ -56,9 +64,6 @@ import { DeltaSkinController } from './skins/delta/DeltaSkinController'
 import { useDeltaSkin } from './skins/delta/useDeltaSkin'
 import { useSkinLibrary } from './skins/delta/useSkinLibrary'
 import { routeHref } from '../../routing'
-import '../camp.css'
-import '../../hub/hub.css'
-import './arcadeZone.css'
 import './arcadePlayer.css'
 import { PokedexGuide } from './PokedexGuide'
 import { guide } from '../../../services/guide'
@@ -66,14 +71,8 @@ import { guide } from '../../../services/guide'
 /** How long a shortcut's confirmation shows under the screen. */
 const FLASH_MS = 1500
 
-const GAMES = new Set(ROSTER[3] as readonly Gen3GameId[])
 /** Quiet period after mGBA syncs a save before it is read and checked. */
 const SAVE_SETTLE_MS = 750
-function selectedGame(): Gen3GameId | null {
-  const value = new URLSearchParams(window.location.search).get('game')
-  return value && GAMES.has(value as Gen3GameId) ? (value as Gen3GameId) : null
-}
-
 /** Mirrors `lab/downloadFile`, which this entry avoids importing (C2). */
 function download(bytes: Uint8Array, name: string) {
   const url = URL.createObjectURL(new Blob([bytes.slice().buffer]))
@@ -89,21 +88,34 @@ function download(bytes: Uint8Array, name: string) {
 const PHONE_QUERY =
   '(pointer: coarse) and (max-width: 37.5rem), (pointer: coarse) and (max-height: 37.5rem)'
 
-export function ArcadePlayer() {
+export function ArcadePlayer({
+  gameId,
+  run,
+}: {
+  gameId: Gen3GameId
+  run: string
+}) {
   const { t } = useTranslation(['arcade', 'common'] as const)
 
-  const gameId = selectedGame()
-  const gameName = gameId
-    ? t('ArcadePlayer.pokeMon', { value1: getGameLabel(gameId) })
-    : t('ArcadePlayer.arcade')
-  // Download filenames stay English, like GAME_LABEL.
-  const fileBase = gameId ? `Pokemon ${GAME_LABEL[gameId]}` : 'Arcade'
+  const gameName = t('ArcadePlayer.pokeMon', { value1: getGameLabel(gameId) })
   const { provider, ready } = useStorageProvider()
-  // Arcade is a separate document for emulator isolation. Hydrate the same
-  // Guide and sprite services here at startup, before the Guide can be opened.
+  const [adventure, setAdventure] = useState<Adventure | null>(null)
+  const adventureName =
+    adventure?.save?.trainer || adventure?.name || t('adventures.original')
+  const fileBase = adventure?.name || `Pokemon ${GAME_LABEL[gameId]}`
+  const hack = adventure?.source.kind === 'hack'
+  const commitRef = useRef<string | null>(null)
+  const saveOperations = useRef(new WeakMap<SessionSave, string>())
+  const autoStarted = useRef(false)
   useEffect(() => {
-    if (ready) void guide.select(gameId, provider)
-  }, [gameId, provider, ready])
+    if (ready && adventure)
+      void guide.select(hack ? null : gameId, provider, {
+        romHash:
+          adventure.source.kind === 'stock'
+            ? adventure.source.romHash
+            : undefined,
+      })
+  }, [adventure, gameId, hack, provider, ready])
   useSpriteStartup()
   useSavedTheme()
   const screenRef = useRef<HTMLDivElement>(null)
@@ -235,20 +247,28 @@ export function ArcadePlayer() {
   useEffect(() => {
     const driver = createSaveSync({
       initial: initialSync(null),
-      write: async (session, baseline) => {
+      write: async (session) => {
         const target = destinationRef.current
-        if (!gameId || !target)
+        const store = target?.adventures
+        if (!target || !store)
           throw new Error(t('ArcadePlayer.noStorageForThisGame'))
-        const current = await target.getSave(gameId)
-        if (!equalBytes(current?.bytes ?? null, baseline)) {
-          appendLog(
-            t('ArcadePlayer.saveIndexCampChangedElsewhere', {
-              saveIndex: session.saveIndex,
-            })
-          )
-          return 'conflict'
+        let operation = saveOperations.current.get(session)
+        if (!operation) {
+          operation = crypto.randomUUID()
+          saveOperations.current.set(session, operation)
         }
-        await target.putSave(gameId, session.bytes)
+        try {
+          const saved = await store.commit(
+            { gameId, adventureId: run },
+            session.bytes,
+            commitRef.current,
+            operation
+          )
+          commitRef.current = saved.commitId
+        } catch (cause) {
+          if (cause instanceof AdventureConflict) return 'conflict'
+          throw cause
+        }
         appendLog(
           t('ArcadePlayer.savedIndexTo', {
             saveIndex: session.saveIndex,
@@ -266,39 +286,50 @@ export function ArcadePlayer() {
       if (syncRef.current === driver) syncRef.current = null
     }
     // `appendLog` only writes to the console; `gameId` is fixed per page.
-  }, [gameId, t])
+  }, [gameId, run, t])
 
   useEffect(() => {
     if (!gameId || !ready || holdFiles) return
     let cancelled = false
-    Promise.all([provider.getRom(gameId), provider.getSave(gameId)])
-      .then(([storedRom, storedSave]) => {
-        if (cancelled) return
-        const stored = storedSave?.bytes ?? null
-        const boot = bootSaveFor(stored)
-        setRom(storedRom?.bytes ?? null)
-        setSave(boot.kind === 'save' ? boot.bytes : null)
-        setBootError(boot.kind === 'invalid' ? boot.message : null)
-        // Only reached with nothing unsynced, so nothing is dropped here.
-        syncRef.current?.dispatch({
-          type: 'loaded',
-          baseline: stored?.slice() ?? null,
-        })
-        destinationRef.current = null
-        setDestination(null)
-        appendLog(
-          t('ArcadePlayer.romSave', {
-            label: provider.label,
-            value2: storedRom ? 'loaded' : 'missing',
-            value3: stored
-              ? t('arcade:ArcadePlayer.bytes', {
-                  length: stored.length,
-                  kind: boot.kind,
-                })
-              : 'missing',
-          })
+    const load = async () => {
+      const store = provider.adventures
+      const ref = { gameId, adventureId: run }
+      const row = await store?.get(ref)
+      if (!store || !row) {
+        if (!cancelled) window.location.replace(routeHref('arcade', { gameId }))
+        return
+      }
+      const [bytes, storedSave] = await Promise.all([
+        row.source.kind === 'hack'
+          ? getPatchedRom(row.source)
+          : (row.source.romHash
+              ? store.getRom(row.source.romHash)
+              : provider.getRom(gameId)
+            ).then((stored) => stored?.bytes ?? null),
+        store.getSave(ref),
+      ])
+      if (cancelled) return
+      if (bytes && row.source.kind === 'stock') {
+        assertArcadeRomMatchesGame(gameId, bytes)
+        if (
+          row.source.romHash &&
+          (await hashBytes(bytes)) !== row.source.romHash
         )
-      })
+          throw new Error(t('adventures.wrongRom'))
+      }
+      if (cancelled) return
+      const stored = storedSave?.bytes ?? null
+      const boot = bootSaveFor(stored)
+      setAdventure(row)
+      setRom(bytes)
+      setSave(boot.kind === 'save' ? boot.bytes : null)
+      setBootError(boot.kind === 'invalid' ? boot.message : null)
+      commitRef.current = storedSave?.commitId ?? null
+      syncRef.current?.dispatch({ type: 'loaded', baseline: stored })
+      destinationRef.current = null
+      setDestination(null)
+    }
+    void load()
       .catch((cause) => {
         if (!cancelled) setError(storageErrorMessage(cause))
       })
@@ -308,7 +339,7 @@ export function ArcadePlayer() {
     return () => {
       cancelled = true
     }
-  }, [gameId, provider, ready, holdFiles, t])
+  }, [gameId, run, provider, ready, holdFiles, t])
 
   const pause = useCallback(
     (reason: string) => {
@@ -419,11 +450,17 @@ export function ArcadePlayer() {
     input.value = ''
     setError(null)
     if (!file || startingRef.current || fileTaskRef.current) return
+    autoStarted.current = true
     fileTaskRef.current = true
     setFileBusy(true)
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       if (startingRef.current) return
+      if (adventure?.source.kind === 'hack') {
+        await cachePatchedRom(adventure.source, bytes)
+        setRom(bytes)
+        return
+      }
       const identity = identifyArcadeRom(bytes)
       if (!identity) {
         setError(t('ArcadePlayer.thatFileIsNotASupportedPokeMonGen3'))
@@ -450,7 +487,16 @@ export function ArcadePlayer() {
           return
         }
         try {
-          await provider.putRom(gameId, { bytes, extension: 'gba' })
+          const source = { bytes, extension: 'gba' }
+          if (!adventure) throw new Error(t('adventures.invalidRun'))
+          if (adventure.source.kind === 'stock' && adventure.source.romHash) {
+            await provider.adventures?.linkStockRom(
+              { gameId, adventureId: run },
+              source
+            )
+          } else {
+            await provider.putRom(gameId, source)
+          }
         } catch (cause) {
           setError(storageErrorMessage(cause))
           return
@@ -480,7 +526,7 @@ export function ArcadePlayer() {
     const file = input.files?.[0]
     input.value = ''
     setError(null)
-    if (!file || startingRef.current || fileTaskRef.current) return
+    if (hack || !file || startingRef.current || fileTaskRef.current) return
     fileTaskRef.current = true
     setFileBusy(true)
     try {
@@ -571,6 +617,16 @@ export function ArcadePlayer() {
       pausedRef.current = false
       setPaused(false)
       appendLog(t('ArcadePlayer.mgbaStarted'))
+      const store = provider.adventures
+      if (store) {
+        void (async () => {
+          const romHash =
+            adventure?.source.kind === 'stock' && !adventure.source.romHash
+              ? await store.putRom({ bytes: rom, extension: 'gba' })
+              : undefined
+          await store.setActive({ gameId, adventureId: run }, true, romHash)
+        })().catch((cause) => setError(storageErrorMessage(cause)))
+      }
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -623,7 +679,7 @@ export function ArcadePlayer() {
   const navigateAway = () => {
     leavingRef.current = true
     window.location.assign(
-      exitTargetRef.current ?? routeHref('hub', { gameId })
+      exitTargetRef.current ?? routeHref('arcade', { gameId })
     )
   }
 
@@ -678,6 +734,7 @@ export function ArcadePlayer() {
   }
 
   const guideFromMenu = () => {
+    if (hack) return
     // The Guide takes over the menu's pause, so play stays paused.
     if (pausedByRef.current === 'menu') pausedByRef.current = 'guide'
     menuRef.current?.close()
@@ -733,6 +790,7 @@ export function ArcadePlayer() {
         return
       }
       case 'guide':
+        if (hack) break
         if (running && !paused) {
           pause('guide')
           pausedByRef.current = 'guide'
@@ -797,6 +855,18 @@ export function ArcadePlayer() {
     crossOriginIsolated &&
     (bootError === null || bootBytes !== save)
   const filesLocked = loadingFiles || fileBusy || busy
+  useEffect(() => {
+    if (
+      !canPlay ||
+      autoStarted.current ||
+      (coarsePointer && !navigator.userActivation?.hasBeenActive)
+    )
+      return
+    autoStarted.current = true
+    void start()
+    // Start reads the loaded bytes from this render and runs once per page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPlay, coarsePointer])
 
   const toggleTvMode = () => {
     if (mode !== 'tv' && !hasConnectedGamepad()) {
@@ -812,47 +882,6 @@ export function ArcadePlayer() {
     // Fullscreen needs the click's user activation, before the async boot.
     changeMode('tv')
     if (canPlay) void start()
-  }
-
-  const header = (statusText: string) => (
-    <div className="arcade-header" inert={mode !== null}>
-      <PageHeader
-        page={t('ArcadePlayer.arcade')}
-        gameId={gameId}
-        onBack={() => leave()}
-        // The Dropbox badge reaches storage settings through the same exit
-        // protections as Back.
-        onOpenSettings={() =>
-          leave(routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }))
-        }
-      />
-      <p className="arcade-status" role="status">
-        {statusText}
-      </p>
-    </div>
-  )
-
-  // Direct entry without a valid `?game=` has nothing to play.
-  if (!gameId) {
-    return (
-      <div className="camp-zone arcade-zone arcade-player">
-        <main className="camp-root">
-          <div className="camp-content arcade-cabinet">
-            {header(t('ArcadePlayer.noGameChosen'))}
-            <div className="arcade-messages" inert={mode !== null}>
-              <p className="arcade-message">
-                {t(
-                  'ArcadePlayer.chooseRubySapphireEmeraldFireredOrLeafgreenInTheArcade'
-                )}{' '}
-                <button type="button" onClick={() => leave()}>
-                  {t('ArcadePlayer.chooseAGame')}
-                </button>
-              </p>
-            </div>
-          </div>
-        </main>
-      </div>
-    )
   }
 
   const saveChip =
@@ -871,256 +900,266 @@ export function ArcadePlayer() {
     ) : null
 
   return (
-    <div className="camp-zone arcade-zone arcade-player">
-      <main className="camp-root">
-        <div className="camp-content arcade-cabinet" data-version={gameId}>
-          {header(status)}
+    <SitePage
+      page={t('ArcadePlayer.arcade')}
+      gameId={gameId}
+      adventureName={adventureName}
+      className="arcade-player"
+      bodyClassName="arcade-player-body"
+      headerInert={mode !== null}
+      onBack={() => leave()}
+      onAdventures={() =>
+        leave(routeHref('lab', { gameId, mode: 'settings', tab: 'adventures' }))
+      }
+      onOpenSettings={() =>
+        leave(routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }))
+      }
+    >
+      <p className="arcade-status" role="status">
+        {status}
+      </p>
 
-          <div className="arcade-messages" inert={mode !== null}>
-            {!crossOriginIsolated && (
-              <p className="arcade-message">
-                {t(
-                  'ArcadePlayer.thisBrowserCouldNotEnableTheIsolationTheEmulatorNeeds'
-                )}
-              </p>
+      <div className="arcade-messages" inert={mode !== null}>
+        {!crossOriginIsolated && (
+          <p className="arcade-message">
+            {t(
+              'ArcadePlayer.thisBrowserCouldNotEnableTheIsolationTheEmulatorNeeds'
             )}
-            {notice && <p className="arcade-message">{notice}</p>}
-            {!loadingFiles && !rom && (
-              <p className="arcade-message">
-                {t('ArcadePlayer.noRomInCamp', { game: gameName })}{' '}
-                <button
-                  type="button"
-                  disabled={filesLocked}
-                  onClick={() => romInputRef.current?.click()}
-                >
-                  {t('actions.insertRom')}
-                </button>
-              </p>
-            )}
-            {bootError && bootBytes === save && (
-              <p className="arcade-message">{bootError}</p>
-            )}
-            {error && <p className="arcade-message">{error}</p>}
-          </div>
+          </p>
+        )}
+        {notice && <p className="arcade-message">{notice}</p>}
+        {!loadingFiles && !rom && (
+          <p className="arcade-message">
+            {t('ArcadePlayer.noRomInCamp', { game: gameName })}{' '}
+            <button
+              type="button"
+              disabled={filesLocked}
+              onClick={() => romInputRef.current?.click()}
+            >
+              {t(hack ? 'adventures.relink' : 'actions.insertRom')}
+            </button>
+          </p>
+        )}
+        {bootError && bootBytes === save && (
+          <p className="arcade-message">{bootError}</p>
+        )}
+        {error && <p className="arcade-message">{error}</p>}
+      </div>
 
-          <div
-            ref={displayRef}
-            className="arcade-display"
-            data-mode={mode ?? undefined}
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (mode && event.key === 'Escape') onEscape()
-            }}
-          >
-            {mode && (
-              <div
-                className="arcade-display-controls"
-                data-arcade-display-controls
-              >
-                <button type="button" onClick={() => changeMode(null)}>
-                  {mode === 'tv'
-                    ? t('tvMode.exit')
-                    : t('ArcadeMenu.leaveFullScreen')}
+      <div
+        ref={displayRef}
+        className="arcade-display"
+        data-mode={mode ?? undefined}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (mode && event.key === 'Escape') onEscape()
+        }}
+      >
+        {mode && (
+          <div className="arcade-display-controls" data-arcade-display-controls>
+            <button type="button" onClick={() => changeMode(null)}>
+              {mode === 'tv'
+                ? t('tvMode.exit')
+                : t('ArcadeMenu.leaveFullScreen')}
+            </button>
+            {mirroringPrompt && (
+              <div className="arcade-mirroring-prompt">
+                <p role="status">{t('tvMode.instructions')}</p>
+                <button type="button" onClick={dismissPrompt}>
+                  {t('tvMode.dismiss')}
                 </button>
-                {mirroringPrompt && (
-                  <div className="arcade-mirroring-prompt">
-                    <p role="status">{t('tvMode.instructions')}</p>
-                    <button type="button" onClick={dismissPrompt}>
-                      {t('tvMode.dismiss')}
-                    </button>
-                  </div>
-                )}
               </div>
             )}
-            <div
-              className="arcade-stage"
-              data-skin={showSkin ? 'delta' : undefined}
-            >
-              <div className="arcade-screen-area">
-                <div className="arcade-screen-column">
-                  <div className="arcade-bezel">
-                    <div className="arcade-border-screen" ref={screenRef}>
-                      <canvas
-                        ref={canvasRef}
-                        className="arcade-screen"
-                        width="240"
-                        height="160"
-                      />
-                      {(!running || paused) && (
-                        <div className="arcade-power-actions">
-                          <button
-                            type="button"
-                            className="arcade-power"
-                            disabled={running ? false : !canPlay}
-                            onClick={() => (running ? resume() : void start())}
-                          >
-                            {running
-                              ? t('ArcadePlayer.resume')
-                              : busy
-                                ? t('common:status.starting')
-                                : bootBytes !== save
-                                  ? t('ArcadePlayer.continue')
-                                  : t('ArcadePlayer.play')}
-                          </button>
-                          {!running && !mode && (
-                            <button
-                              type="button"
-                              className="arcade-start-tv"
-                              disabled={!canPlay || fileBusy}
-                              onClick={toggleTvMode}
-                            >
-                              {t('tvMode.title')}
-                            </button>
-                          )}
-                        </div>
+          </div>
+        )}
+        <div
+          className="arcade-stage"
+          data-skin={showSkin ? 'delta' : undefined}
+        >
+          <div className="arcade-screen-area">
+            <div className="arcade-screen-column">
+              <div className="arcade-bezel">
+                <div className="arcade-border-screen" ref={screenRef}>
+                  <canvas
+                    ref={canvasRef}
+                    className="arcade-screen"
+                    width="240"
+                    height="160"
+                  />
+                  {(!running || paused) && (
+                    <div className="arcade-power-actions">
+                      <button
+                        type="button"
+                        className="arcade-power"
+                        disabled={running ? false : !canPlay}
+                        onClick={() => (running ? resume() : void start())}
+                      >
+                        {running
+                          ? t('ArcadePlayer.resume')
+                          : busy
+                            ? t('common:status.starting')
+                            : bootBytes !== save
+                              ? t('ArcadePlayer.continue')
+                              : t('ArcadePlayer.play')}
+                      </button>
+                      {!running && !mode && (
+                        <button
+                          type="button"
+                          className="arcade-start-tv"
+                          disabled={!canPlay || fileBusy}
+                          onClick={toggleTvMode}
+                        >
+                          {t('tvMode.title')}
+                        </button>
                       )}
                     </div>
-                    <div className="arcade-bezel-strip">
-                      <p
-                        className="arcade-save-chip"
-                        role="status"
-                        data-status={sync.status}
-                      >
-                        {flash ?? saveChip}
-                      </p>
-                    </div>
-                  </div>
+                  )}
+                </div>
+                <div className="arcade-bezel-strip">
+                  <p
+                    className="arcade-save-chip"
+                    role="status"
+                    data-status={sync.status}
+                  >
+                    {flash ?? saveChip}
+                  </p>
                 </div>
               </div>
-              {showSkin && (
-                <DeltaSkinController
-                  skin={skin}
-                  screenRef={screenRef}
-                  disabled={!running || paused}
-                  onButtonDown={(button, source) =>
-                    handleButton(button, true, source)
-                  }
-                  onButtonUp={(button, source) =>
-                    handleButton(button, false, source)
-                  }
-                  onAction={handleSkinAction}
-                />
-              )}
             </div>
+          </div>
+          {showSkin && (
+            <DeltaSkinController
+              skin={skin}
+              screenRef={screenRef}
+              disabled={!running || paused}
+              onButtonDown={(button, source) =>
+                handleButton(button, true, source)
+              }
+              onButtonUp={(button, source) =>
+                handleButton(button, false, source)
+              }
+              onAction={handleSkinAction}
+            />
+          )}
+        </div>
+      </div>
+
+      <dialog
+        ref={menuRef}
+        className="arcade-menu"
+        data-view={menuView}
+        aria-labelledby={`arcade-menu-title-${menuView}`}
+        onClose={menuClosed}
+        // Escape is handled on keydown: Chrome stops honoring a prevented
+        // `cancel` after a few in a row and closes the dialog anyway.
+        onKeyDown={(event) => {
+          // A key capture's keys are the window listener's.
+          if (capturingRef.current) return
+          if (event.code === bindingsRef.current.menu) {
+            // The Menu key closes the menu it opened. Stop here: once
+            // closed, the window listener would read it as "open".
+            event.preventDefault()
+            event.stopPropagation()
+            menuRef.current?.close()
+          } else if (event.key === 'Escape' && menuView !== 'main') {
+            // Escape cancels a remap or returns to the parent view.
+            event.preventDefault()
+            if (gamepad.capturing) gamepad.capture(null)
+            else selectMenuView(menuView === 'controller' ? 'buttons' : 'main')
+          }
+        }}
+        onCancel={(event) => {
+          // Escape that cancelled a key capture must not also close it.
+          if (swallowedKeyRef.current === 'Escape') event.preventDefault()
+        }}
+      >
+        <div ref={menuViewRef}>
+          <ArcadeMenu
+            menuView={menuView}
+            setMenuView={selectMenuView}
+            running={running}
+            sync={sync}
+            close={() => menuRef.current?.close()}
+            muted={muted}
+            toggleMute={toggleMute}
+            volume={volume}
+            changeVolume={changeVolume}
+            speed={speed}
+            changeSpeed={changeSpeed}
+            displayMode={mode}
+            changeDisplayMode={changeMode}
+            toggleTvMode={toggleTvMode}
+            gamepad={gamepad}
+            exitFromMenu={exitFromMenu}
+            openGuide={hack ? undefined : guideFromMenu}
+            adventureName={adventureName}
+            canImportSave={!hack}
+            bindings={bindings}
+            capturing={capturing}
+            captureKey={captureKey}
+            confirmRestart={confirmRestart}
+            changeConfirmRestart={changeConfirmRestart}
+            restoreDefaultKeys={restoreDefaultKeys}
+            canDownload={canDownload}
+            downloadSave={downloadSave}
+            filesLocked={filesLocked}
+            chooseSave={() => saveInputRef.current?.click()}
+            rom={rom}
+            downloadRom={() => rom && download(rom, `${fileBase}.gba`)}
+            chooseRom={() => romInputRef.current?.click()}
+            skinLibrary={skinLibrary}
+          />
+        </div>
+      </dialog>
+
+      <dialog
+        ref={tvCheckRef}
+        className="arcade-menu"
+        aria-labelledby="arcade-tv-check-title"
+      >
+        <div className="arcade-menu-view">
+          <header className="arcade-menu-header">
+            <h2 id="arcade-tv-check-title">{t('tvMode.title')}</h2>
+          </header>
+          <p className="arcade-menu-note" role="status">
+            {gamepad.controller
+              ? t('controller.connected', {
+                  name: gamepad.controller.id || t('controller.unknown'),
+                })
+              : gamepad.available
+                ? t('controller.waiting')
+                : t('controller.unavailable')}
+          </p>
+          {gamepad.available && !gamepad.controller && (
+            <p className="arcade-menu-note">{t('controller.pairing')}</p>
+          )}
+          <div className="arcade-menu-row">
+            <button type="button" onClick={() => tvCheckRef.current?.close()}>
+              {t('common:actions.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={!gamepad.controller}
+              onClick={toggleTvMode}
+            >
+              {t('common:actions.continue')}
+            </button>
           </div>
         </div>
+      </dialog>
 
-        <dialog
-          ref={menuRef}
-          className="arcade-menu"
-          data-view={menuView}
-          aria-labelledby={`arcade-menu-title-${menuView}`}
-          onClose={menuClosed}
-          // Escape is handled on keydown: Chrome stops honoring a prevented
-          // `cancel` after a few in a row and closes the dialog anyway.
-          onKeyDown={(event) => {
-            // A key capture's keys are the window listener's.
-            if (capturingRef.current) return
-            if (event.code === bindingsRef.current.menu) {
-              // The Menu key closes the menu it opened. Stop here: once
-              // closed, the window listener would read it as "open".
-              event.preventDefault()
-              event.stopPropagation()
-              menuRef.current?.close()
-            } else if (event.key === 'Escape' && menuView !== 'main') {
-              // Escape cancels a remap or returns to the parent view.
-              event.preventDefault()
-              if (gamepad.capturing) gamepad.capture(null)
-              else
-                selectMenuView(menuView === 'controller' ? 'buttons' : 'main')
-            }
-          }}
-          onCancel={(event) => {
-            // Escape that cancelled a key capture must not also close it.
-            if (swallowedKeyRef.current === 'Escape') event.preventDefault()
-          }}
-        >
-          <div ref={menuViewRef}>
-            <ArcadeMenu
-              menuView={menuView}
-              setMenuView={selectMenuView}
-              running={running}
-              sync={sync}
-              close={() => menuRef.current?.close()}
-              muted={muted}
-              toggleMute={toggleMute}
-              volume={volume}
-              changeVolume={changeVolume}
-              speed={speed}
-              changeSpeed={changeSpeed}
-              displayMode={mode}
-              changeDisplayMode={changeMode}
-              toggleTvMode={toggleTvMode}
-              gamepad={gamepad}
-              exitFromMenu={exitFromMenu}
-              openGuide={guideFromMenu}
-              bindings={bindings}
-              capturing={capturing}
-              captureKey={captureKey}
-              confirmRestart={confirmRestart}
-              changeConfirmRestart={changeConfirmRestart}
-              restoreDefaultKeys={restoreDefaultKeys}
-              canDownload={canDownload}
-              downloadSave={downloadSave}
-              filesLocked={filesLocked}
-              chooseSave={() => saveInputRef.current?.click()}
-              rom={rom}
-              downloadRom={() => rom && download(rom, `${fileBase}.gba`)}
-              chooseRom={() => romInputRef.current?.click()}
-              skinLibrary={skinLibrary}
-            />
-          </div>
-        </dialog>
-
-        <dialog
-          ref={tvCheckRef}
-          className="arcade-menu"
-          aria-labelledby="arcade-tv-check-title"
-        >
-          <div className="arcade-menu-view">
-            <header className="arcade-menu-header">
-              <h2 id="arcade-tv-check-title">{t('tvMode.title')}</h2>
-            </header>
-            <p className="arcade-menu-note" role="status">
-              {gamepad.controller
-                ? t('controller.connected', {
-                    name: gamepad.controller.id || t('controller.unknown'),
-                  })
-                : gamepad.available
-                  ? t('controller.waiting')
-                  : t('controller.unavailable')}
-            </p>
-            {gamepad.available && !gamepad.controller && (
-              <p className="arcade-menu-note">{t('controller.pairing')}</p>
-            )}
-            <div className="arcade-menu-row">
-              <button type="button" onClick={() => tvCheckRef.current?.close()}>
-                {t('common:actions.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={!gamepad.controller}
-                onClick={toggleTvMode}
-              >
-                {t('common:actions.continue')}
-              </button>
-            </div>
-          </div>
-        </dialog>
-
-        <PlayerDialogs
-          exitRef={exitRef}
-          restartRef={restartRef}
-          decision={decision}
-          running={running}
-          exitClosed={exitClosed}
-          restartClosed={restartClosed}
-          retrySave={retrySave}
-          downloadSave={downloadSave}
-          navigateAway={navigateAway}
-          restartNow={restartNow}
-        />
-      </main>
+      <PlayerDialogs
+        exitRef={exitRef}
+        restartRef={restartRef}
+        decision={decision}
+        running={running}
+        exitClosed={exitClosed}
+        restartClosed={restartClosed}
+        retrySave={retrySave}
+        downloadSave={downloadSave}
+        navigateAway={navigateAway}
+        restartNow={restartNow}
+      />
 
       <input
         ref={romInputRef}
@@ -1129,7 +1168,7 @@ export function ArcadePlayer() {
         hidden
         onChange={(event) => void importRom(event.target)}
       />
-      {guideOpen && (
+      {guideOpen && !hack && (
         <PokedexGuide
           gameId={gameId}
           onClose={() => {
@@ -1145,6 +1184,6 @@ export function ArcadePlayer() {
         hidden
         onChange={(event) => void importSave(event.target)}
       />
-    </div>
+    </SitePage>
   )
 }

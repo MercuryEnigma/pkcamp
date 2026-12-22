@@ -23,6 +23,7 @@ import {
 import type { PokemonSaveBackend } from './backend.ts'
 import { createPkhexWasmBackend } from './pkhexWasmBackend.ts'
 import type { SaveGame } from './types.ts'
+import { readGen3TrainerName } from '../emulator/gen3SaveSlots'
 
 const SAVES = fileURLToPath(new URL('../../assets/saves/', import.meta.url))
 /** Runtime assets of the vendored build, addressed on disk for Node. */
@@ -88,6 +89,13 @@ describe.skipIf(missing.length > 0)(
         )
         expect(emerald.version.exact).not.toBe(firered.version.exact)
       })
+    })
+
+    it('matches the Arcade trainer-name reader on complete Gen 3 saves', () => {
+      for (const path of [FIXTURES.emerald, FIXTURES.firered])
+        expect(
+          readGen3TrainerName(read(path)) === load(path).trainer.name.trim()
+        ).toBe(true)
     })
 
     describe('positional box data', () => {

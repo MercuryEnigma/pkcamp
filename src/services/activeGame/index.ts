@@ -1,4 +1,10 @@
 import { i18n } from '../i18n'
+import type { Adventure, AdventureSave } from '../storage/adventureStore'
+import {
+  activeStockSave,
+  writeActiveStockSave,
+  discardActiveStockSave,
+} from '../storage/adventureAccess'
 import type {
   BoxLocation,
   PokemonMove,
@@ -23,6 +29,8 @@ export interface ActiveGameSnapshot {
   status: ActiveGameStatus
   provider: StorageProvider | null
   gameId: Gen3GameId | null
+  adventure: Adventure | null
+  saveCommitId: string | null
   /** The working copy. Mutations are made through this service. */
   save: SaveGame | null
   /** The last successfully persisted save bytes. */
@@ -57,6 +65,7 @@ export interface ActiveGameCommitResult {
 }
 
 export interface CommittedActiveGameView {
+  adventure: Adventure | null
   gameId: Gen3GameId | null
   save: SaveGame | null
   saveUpdatedAt: Date | null
@@ -66,6 +75,8 @@ export interface CommittedActiveGameView {
 
 const INITIAL_SNAPSHOT: ActiveGameSnapshot = Object.freeze({
   status: 'idle',
+  adventure: null,
+  saveCommitId: null,
   provider: null,
   gameId: null,
   save: null,
@@ -179,12 +190,16 @@ export class ActiveGameService {
   select(
     gameId: Gen3GameId | null,
     provider: StorageProvider,
-    adapter: PokemonSaveAdapter
+    adapter: PokemonSaveAdapter,
+    adventureId?: string,
+    refresh = false
   ): Promise<void> {
     if (
       this.snapshot.provider === provider &&
       this.snapshot.gameId === gameId &&
-      this.adapter === adapter
+      this.adapter === adapter &&
+      (!adventureId || adventureId === this.snapshot.adventure?.id) &&
+      !refresh
     ) {
       if (this.snapshot.status === 'ready') return Promise.resolve()
       if (this.snapshot.status === 'loading' && this.pending)
@@ -206,16 +221,29 @@ export class ActiveGameService {
       revision: this.snapshot.revision,
     })
 
-    const pending = Promise.all([
-      gameId ? provider.getSave(gameId) : Promise.resolve(null),
-      provider.getCamp(3),
-    ])
-      .then(([stored, camp]) => {
+    const load = async () => {
+      if (!gameId) return { adventure: null, stored: null }
+      const store = provider.adventures
+      if (!store)
+        return { adventure: null, stored: await provider.getSave(gameId) }
+      const adventure = adventureId
+        ? await store.get({ gameId, adventureId })
+        : await store.active(gameId)
+      if (!adventure) throw new Error(i18n.t('arcade:adventures.invalidRun'))
+      const stored =
+        adventure.source.kind === 'stock' || adventure.source.inspectable
+          ? await store.getSave({ gameId, adventureId: adventure.id })
+          : null
+      return { adventure, stored }
+    }
+    const pending = Promise.all([load(), provider.getCamp(3)])
+      .then(([{ adventure, stored }, camp]) => {
         let save: SaveGame | null = null
         try {
           if (stored) {
             save = adapter.load(stored.bytes)
-            assertSaveMatchesGame(gameId as Gen3GameId, save)
+            if (adventure?.source.kind !== 'hack')
+              assertSaveMatchesGame(gameId as Gen3GameId, save)
           }
         } catch (cause) {
           save?.dispose()
@@ -232,6 +260,8 @@ export class ActiveGameService {
           provider,
           gameId,
           save,
+          adventure,
+          saveCommitId: (stored as AdventureSave | null)?.commitId ?? null,
           saveBytes: stored?.bytes.slice() ?? null,
           saveUpdatedAt: stored?.updatedAt ?? null,
           camp: cloneCamp(camp),
@@ -271,7 +301,7 @@ export class ActiveGameService {
   /** Apply a planned permutation on a separate handle so a failed write leaves the draft intact. */
   applyBoxSort(moves: readonly PokemonMove[]): void {
     if (moves.length === 0) return
-    const { save } = this.requireReady()
+    const { save } = this.requireStock()
     if (!save || !this.adapter)
       throw new Error(
         i18n.t('services:activeGame.theActiveGameHasNoSaveToEdit')
@@ -387,7 +417,7 @@ export class ActiveGameService {
 
   /** Swaps a boxed Pokémon with a Camp position as one draft operation. */
   moveSavePokemonToCamp(from: BoxLocation, to: CampPosition): void {
-    const current = this.requireReady()
+    const current = this.requireStock()
     if (!current.save || !current.camp || !this.adapter)
       throw new Error(
         i18n.t('services:activeGame.aSelectedSaveAndCampAreRequired')
@@ -413,7 +443,7 @@ export class ActiveGameService {
 
   /** Swaps a Camp Pokémon with a boxed position as one draft operation. */
   moveCampPokemonToSave(from: CampPosition, to: BoxLocation): void {
-    const current = this.requireReady()
+    const current = this.requireStock()
     if (!current.save || !current.camp || !this.adapter)
       throw new Error(
         i18n.t('services:activeGame.aSelectedSaveAndCampAreRequired')
@@ -510,7 +540,7 @@ export class ActiveGameService {
 
   /** Validates and persists bytes before replacing the working save. */
   async replaceSave(bytes: Uint8Array): Promise<void> {
-    const current = this.requireReady()
+    const current = this.requireStock()
     if (!current.gameId || !this.adapter)
       throw new Error(
         i18n.t('services:activeGame.selectAGameBeforeReplacingItsSave')
@@ -519,7 +549,7 @@ export class ActiveGameService {
     try {
       assertSaveMatchesGame(current.gameId, replacement)
       const version = this.loadVersion
-      await current.provider.putSave(current.gameId, bytes)
+      const committed = await this.commitSelected(current, bytes)
       if (version !== this.loadVersion) {
         replacement.dispose()
         return
@@ -530,7 +560,8 @@ export class ActiveGameService {
         ...this.snapshot,
         save: replacement,
         saveBytes: bytes.slice(),
-        saveUpdatedAt: new Date(),
+        saveUpdatedAt: committed?.updatedAt ?? new Date(),
+        saveCommitId: committed?.commitId ?? null,
         saveDirty: false,
         dirty: this.snapshot.campDirty,
         revision: this.snapshot.revision + 1,
@@ -552,7 +583,13 @@ export class ActiveGameService {
     if (!current.gameId)
       throw new Error(i18n.t('services:activeGame.noActiveSaveIsSelected'))
     const version = this.loadVersion
-    await current.provider.discardSave(current.gameId)
+    if (current.adventure && current.provider.adventures) {
+      this.requireStock()
+      await current.provider.adventures.discard(
+        { gameId: current.gameId, adventureId: current.adventure.id },
+        current.saveCommitId
+      )
+    } else await current.provider.discardSave(current.gameId)
     if (version !== this.loadVersion) return
     current.save?.dispose()
     this.saveEditVersion += 1
@@ -560,6 +597,7 @@ export class ActiveGameService {
       ...this.snapshot,
       save: null,
       saveBytes: null,
+      saveCommitId: null,
       saveUpdatedAt: null,
       saveDirty: false,
       dirty: this.snapshot.campDirty,
@@ -590,20 +628,22 @@ export class ActiveGameService {
   }
 
   readSecondarySave(gameId: Gen3GameId): Promise<StoredSave | null> {
-    return this.requireReady().provider.getSave(gameId)
+    return activeStockSave(this.requireReady().provider, gameId)
   }
 
   /** Reads the committed baseline and disposes its temporary parsed save. */
   readCommitted<T>(reader: (view: CommittedActiveGameView) => T): T {
     const current = this.requireReady()
     if (!this.adapter || !this.committedCamp)
-      throw new Error(
-        'The committed active game is unavailable.'
-      )
-    const save = current.saveBytes ? this.adapter.load(current.saveBytes) : null
+      throw new Error('The committed active game is unavailable.')
+    const save =
+      current.adventure?.source.kind !== 'hack' && current.saveBytes
+        ? this.adapter.load(current.saveBytes)
+        : null
     try {
       return reader({
         gameId: current.gameId,
+        adventure: current.adventure,
         save,
         saveUpdatedAt: current.saveUpdatedAt,
         camp: cloneCamp(this.committedCamp),
@@ -627,7 +667,7 @@ export class ActiveGameService {
     } finally {
       parsed.dispose()
     }
-    await current.provider.putSave(gameId, bytes)
+    await writeActiveStockSave(current.provider, gameId, bytes)
     this.emitChange('save', current.provider, gameId)
   }
 
@@ -637,13 +677,13 @@ export class ActiveGameService {
       await this.discardSave()
       return
     }
-    await current.provider.discardSave(gameId)
+    await discardActiveStockSave(current.provider, gameId)
     this.emitChange('save-discarded', current.provider, gameId)
   }
 
   /** Explicit fresh-read semantic used by Arcade conflict checks. */
   readPersistedSaveFresh(gameId: Gen3GameId): Promise<StoredSave | null> {
-    return this.requireReady().provider.getSave(gameId)
+    return activeStockSave(this.requireReady().provider, gameId)
   }
 
   clear(): void {
@@ -672,13 +712,14 @@ export class ActiveGameService {
         ),
       }
     try {
-      await current.provider.putSave(current.gameId, bytes)
+      const committed = await this.commitSelected(current, bytes)
       if (selectionVersion !== this.loadVersion) return { status: 'saved' }
       const stillCurrent = editVersion === this.saveEditVersion
       this.publish({
         ...this.snapshot,
         saveBytes: bytes.slice(),
-        saveUpdatedAt: new Date(),
+        saveUpdatedAt: committed?.updatedAt ?? new Date(),
+        saveCommitId: committed?.commitId ?? null,
         saveDirty: stillCurrent ? false : this.snapshot.saveDirty,
         dirty: stillCurrent
           ? this.snapshot.campDirty
@@ -724,6 +765,29 @@ export class ActiveGameService {
     } catch (cause) {
       return { status: 'failed', error: errorFrom(cause) }
     }
+  }
+
+  private requireStock() {
+    const current = this.requireReady()
+    if (current.adventure?.source.kind === 'hack')
+      throw new Error(i18n.t('arcade:adventures.stockRequired'))
+    return current
+  }
+
+  private async commitSelected(
+    current: ActiveGameSnapshot & { provider: StorageProvider },
+    bytes: Uint8Array
+  ): Promise<AdventureSave | null> {
+    if (!current.gameId || current.adventure?.source.kind === 'hack')
+      throw new Error(i18n.t('arcade:adventures.stockRequired'))
+    if (current.adventure && current.provider.adventures)
+      return current.provider.adventures.commit(
+        { gameId: current.gameId, adventureId: current.adventure.id },
+        bytes,
+        current.saveCommitId
+      )
+    await current.provider.putSave(current.gameId, bytes)
+    return null
   }
 
   private requireReady(): ActiveGameSnapshot & { provider: StorageProvider } {

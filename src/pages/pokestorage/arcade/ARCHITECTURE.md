@@ -2,13 +2,13 @@
 
 Arcade is its own static entry (`arcade/index.html` → `playerMain.tsx`) because
 the threaded mGBA runtime needs cross-origin isolation, which would block the
-main app's external sprite hosts. `playerMain` validates `?game=` (anything
-else returns to the Hub or Start), and `enableIsolation` registers the scoped
-`arcade/isolation-sw.js` worker, reloading once if the document is not yet
-isolated, before mounting `ArcadePlayer`. The player uses the shared
-`PageHeader`, starts its own storage provider and `guide` instance, reads the
-selected game's ROM and save, checks the ROM with `assertArcadeRomMatchesGame`,
-and boots it with `startMgbaSession` from the emulator service.
+main app's external sprite hosts. `playerMain` validates `?game=` and opens
+`ArcadePicker`. A launch URL with `run` enables the scoped
+`arcade/isolation-sw.js` worker, reloading once if needed, before mounting
+`ArcadePlayer`. Both views use `SitePage` from Hub. The picker also uses
+`Panel`, `OptionGroup`, and `Dialog` from Hub. The player reads the selected
+adventure's ROM and save, checks the ROM with `assertArcadeRomMatchesGame`, and
+boots it with `startMgbaSession` from the emulator service.
 
 When mGBA reports a save, the player waits for it to settle and keeps it only if
 `checkGen3Save` finds a complete newest slot. `arcadeSync` then writes one save
@@ -28,8 +28,9 @@ holds verification evidence.
 
 ```mermaid
 flowchart TB
-  Entry["arcade/?game= → playerMain"] --> Iso["enableIsolation<br/>isolation-sw.js"]
-  Iso --> Player["ArcadePlayer · PageHeader"]
+  Entry["arcade/?game= → playerMain"] --> Picker["ArcadePicker · SitePage"]
+  Picker -- "launch with run" --> Iso["enableIsolation<br/>isolation-sw.js"]
+  Iso --> Player["ArcadePlayer · SitePage"]
   Player --> Storage["storage<br/>getRom · getSave"]
   Player --> Session["emulator<br/>startMgbaSession"]
   Session -- "save updated" --> Check["checkGen3Save"] --> Sync["arcadeSync<br/>baseline check → putSave"]

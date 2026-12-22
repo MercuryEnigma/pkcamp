@@ -1,4 +1,6 @@
 import type { FileStore } from '../fileStore'
+import { AdventureStore } from '../adventureStore'
+import { ROSTER, type Gen3GameId } from '../../saveLibrary'
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const GEN_PATTERN = /^gen-\d+$/
@@ -30,7 +32,11 @@ async function folders(store: FileStore, folder: string): Promise<string[]> {
     .map((entry) => entry.name)
 }
 
-async function copySaves(local: FileStore, remote: FileStore): Promise<void> {
+async function copySaves(
+  local: FileStore,
+  remote: FileStore,
+  protectedGames: ReadonlySet<string>
+): Promise<void> {
   for (const gameId of await folders(local, 'saves')) {
     const base = `saves/${gameId}`
     const localEntries = await local.list(base)
@@ -44,6 +50,11 @@ async function copySaves(local: FileStore, remote: FileStore): Promise<void> {
     for (const entry of localEntries) {
       if (entry.kind !== 'folder' || !DAY_PATTERN.test(entry.name)) continue
       const day = `${base}/${entry.name}`
+      if (protectedGames.has(gameId)) {
+        if (!(await remote.read(`${day}/hardware.sav`)))
+          await copyFile(local, remote, `${day}/hardware.sav`)
+        continue
+      }
       if (!remoteDays.has(entry.name)) {
         for (const name of SAVE_FILES)
           await copyFile(local, remote, `${day}/${name}`)
@@ -127,7 +138,14 @@ export async function copyLocalToDropbox(
   local: FileStore,
   remote: FileStore
 ): Promise<void> {
-  await copySaves(local, remote)
+  const source = new AdventureStore(local)
+  const target = new AdventureStore(remote)
+  const protectedGames = new Set<string>()
+  for (const game of ROSTER[3] as readonly Gen3GameId[]) {
+    await source.copyTo(game, target)
+    if (await source.copyDivergentLegacy(game, target)) protectedGames.add(game)
+  }
+  await copySaves(local, remote, protectedGames)
   await copyCamps(local, remote)
   if (!(await remote.read(SETTINGS_PATH))) {
     await copyFile(local, remote, SETTINGS_PATH)

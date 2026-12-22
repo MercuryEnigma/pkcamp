@@ -105,6 +105,8 @@ function cachedDataset(
  * Selection starts loading; views only subscribe and query retained data.
  * A new document (including Arcade) initializes from the saved sidecar.
  */
+type GuideOptions = ExtractOptions & { romHash?: string }
+
 export class GuideService {
   private snapshot: GuideSnapshot = INITIAL
   private readonly listeners = new Set<() => void>()
@@ -112,7 +114,7 @@ export class GuideService {
   private pending: Promise<void> | null = null
   private controller: AbortController | null = null
   private unsubscribeRom: (() => void) | null = null
-  private options: ExtractOptions = {}
+  private options: GuideOptions = {}
   private readonly extractor: typeof extract
 
   constructor(extractor: typeof extract = extract) {
@@ -129,13 +131,14 @@ export class GuideService {
   select(
     gameId: Gen3GameId | null,
     source: StorageProvider,
-    options: ExtractOptions = {}
+    options: GuideOptions = {}
   ): Promise<void> {
     const provider = shareStorageLoads(source)
     if (
       this.snapshot.gameId === gameId &&
       this.snapshot.provider === provider &&
-      this.options.metadata === options.metadata
+      this.options.metadata === options.metadata &&
+      this.options.romHash === options.romHash
     ) {
       return this.pending ?? Promise.resolve()
     }
@@ -275,14 +278,16 @@ export class GuideService {
   private async initialize(
     gameId: Gen3GameId,
     provider: StorageProvider,
-    options: ExtractOptions,
+    options: GuideOptions,
     signal: AbortSignal,
     current: () => boolean
   ): Promise<void> {
     // Read once at selection. No repeated ROM downloads, hashes or dataset
     // clones when a page opens or a different species is selected.
     const [rom, saved] = await Promise.all([
-      provider.getRom(gameId),
+      options.romHash && provider.adventures
+        ? provider.adventures.getRom(options.romHash)
+        : provider.getRom(gameId),
       provider.getPokedex(gameId).catch(() => null),
     ])
     if (!current()) return

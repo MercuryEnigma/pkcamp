@@ -84,6 +84,10 @@ class ActiveStorage implements StorageProvider {
     return this.provider
   }
 
+  get adventures() {
+    return this.provider.adventures
+  }
+
   /** Switches providers; null returns to local storage. */
   use(provider: StorageProvider | null): void {
     const next = provider ? shareStorageLoads(provider) : localStorageProvider

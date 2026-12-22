@@ -1,3 +1,4 @@
+import { activeStockSave } from '../storage/adventureAccess'
 import { i18n } from '../i18n'
 import type { Gen3GameId } from '../saveLibrary'
 import type {
@@ -86,6 +87,7 @@ type ScanSource = Gen3GameId | 'camp'
 
 interface ScannedSource {
   source: ScanSource
+  adventureId?: string
   pokemon: ScannedPokemon[]
   saveUpdatedAt: Date | null
   campFingerprint: string | null
@@ -102,11 +104,13 @@ function campPositionKey(position: CampPosition): string {
 
 function scanSave(
   gameId: Gen3GameId,
-  save: NonNullable<CommittedActiveGameView['save']>
+  save: NonNullable<CommittedActiveGameView['save']>,
+  adventureId?: string
 ): ScannedPokemon[] {
   const pokemon: ScannedPokemon[] = []
   for (const node of save.party) {
-    if (node) pokemon.push({ node, source: { gameId, location: 'party' } })
+    if (node)
+      pokemon.push({ node, source: { gameId, adventureId, location: 'party' } })
   }
   save.boxes.forEach((box, boxIndex) => {
     box.slots.forEach((node, slot) => {
@@ -115,6 +119,7 @@ function scanSave(
         node,
         source: {
           gameId,
+          adventureId,
           location: { box: boxIndex, slot },
           boxName: box.name,
         },
@@ -203,6 +208,7 @@ function mergeDefinition(
           ? [
               {
                 gameId: scan.source,
+                ...(scan.adventureId ? { adventureId: scan.adventureId } : {}),
                 saveUpdatedAt: scan.saveUpdatedAt.toISOString(),
               },
             ]
@@ -212,7 +218,8 @@ function mergeDefinition(
   const campScan = scans.find((scan) => scan.source === 'camp')
 
   return {
-    version: 2,
+    version:
+      scans.some((scan) => scan.adventureId) || previous?.version === 3 ? 3 : 2,
     collectionId: definition.id,
     collectionName: definition.name,
     collectionVersion: definition.metadata.version,
@@ -261,7 +268,7 @@ export class CollectionsService {
   private session: CollectionSession | null = null
   private readonly queues = new WeakMap<StorageProvider, Promise<void>>()
   private scanContextVersion = 0
-  private selectedGameId: Gen3GameId | null | undefined
+  private selectedGameId: string | null | undefined
 
   constructor(games: ActiveGameService = activeGame) {
     this.games = games
@@ -317,6 +324,16 @@ export class CollectionsService {
     if (!session || this.games.getSnapshot().provider !== session.provider)
       return
     session.selectionScan = true
+    await this.drain(session)
+  }
+
+  async refreshSource(
+    provider: StorageProvider,
+    gameId: Gen3GameId
+  ): Promise<void> {
+    const session = this.session
+    if (!session || session.provider !== provider) return
+    session.dirtySources.add(gameId)
     await this.drain(session)
   }
 
@@ -547,8 +564,10 @@ export class CollectionsService {
       }
       return
     }
-    if (this.selectedGameId === active.gameId) return
-    this.selectedGameId = active.gameId
+    const key =
+      active.gameId && `${active.gameId}:${active.adventure?.id ?? ''}`
+    if (this.selectedGameId === key) return
+    this.selectedGameId = key
     this.scanContextVersion++
     session.selectionScan = true
     void this.drain(session)
@@ -604,10 +623,15 @@ export class CollectionsService {
         if (this.session !== session) return
         const results = Object.fromEntries(
           await Promise.all(
-            definitions.map(
-              async ({ id }) =>
-                [id, await session.provider.getCollectionResult(id)] as const
-            )
+            definitions.map(async ({ id }) => {
+              const result = await session.provider.getCollectionResult(id)
+              return [
+                id,
+                session.provider.adventures && result?.version === 2
+                  ? null
+                  : result,
+              ] as const
+            })
           )
         )
         if (this.session !== session) return
@@ -711,9 +735,9 @@ export class CollectionsService {
           [...fullSources].flatMap((source) =>
             source !== 'camp' && source !== gameId
               ? [
-                  session.provider
-                    .getSave(source)
-                    .then((save) => [source, save] as const),
+                  activeStockSave(session.provider, source).then(
+                    (save) => [source, save] as const
+                  ),
                 ]
               : []
           )
@@ -795,7 +819,7 @@ export class CollectionsService {
 
   private scanSource(
     source: ScanSource,
-    stored: StoredSave | null,
+    stored: (StoredSave & { adventureId?: string }) | null,
     view: CommittedActiveGameView
   ): ScannedSource {
     if (source === 'camp') {
@@ -816,8 +840,11 @@ export class CollectionsService {
     if (view.gameId === source) {
       return {
         source,
-        pokemon: view.save ? scanSave(source, view.save) : [],
-        saveUpdatedAt: view.saveUpdatedAt,
+        adventureId: view.adventure?.id,
+        pokemon: view.save
+          ? scanSave(source, view.save, view.adventure?.id)
+          : [],
+        saveUpdatedAt: view.save ? view.saveUpdatedAt : null,
         campFingerprint: null,
         unreadableCampPositions: new Set(),
       }
@@ -827,7 +854,7 @@ export class CollectionsService {
 
   private scanStoredSave(
     source: Gen3GameId,
-    stored: StoredSave | null,
+    stored: (StoredSave & { adventureId?: string }) | null,
     view: CommittedActiveGameView
   ): ScannedSource {
     if (!stored) {
@@ -843,7 +870,8 @@ export class CollectionsService {
     try {
       return {
         source,
-        pokemon: scanSave(source, save),
+        adventureId: stored.adventureId,
+        pokemon: scanSave(source, save, stored.adventureId),
         saveUpdatedAt: stored.updatedAt,
         campFingerprint: null,
         unreadableCampPositions: new Set(),

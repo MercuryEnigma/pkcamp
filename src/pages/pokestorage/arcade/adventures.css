@@ -1,0 +1,123 @@
+.adventure-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.adventure-panel {
+  flex: 1 1 auto;
+}
+
+.adventure-heading,
+.adventure-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.adventure-heading,
+.adventure-row {
+  justify-content: space-between;
+}
+
+.adventure-row {
+  padding: 0.75rem;
+  border-block-start: 1px solid var(--camp-border-soft);
+}
+
+.adventure-row[data-active='true'] {
+  border: 1px solid var(--camp-mode-nav-edge);
+  border-radius: 8px;
+  background: var(--camp-mode-nav);
+}
+
+.adventure-row h3 {
+  overflow-wrap: anywhere;
+}
+
+.adventure-row h3 span {
+  margin-inline-start: 0.35rem;
+  color: var(--camp-leaf-text);
+  font-size: 0.75rem;
+}
+
+.adventure-row p {
+  color: var(--camp-muted);
+}
+
+.adventure-panel .camp-upload-btn {
+  min-height: 44px;
+}
+
+.adventure-panel .adventure-retry {
+  align-self: flex-start;
+}
+
+.adventure-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: clamp(1rem, 5vw, 2rem);
+}
+
+.adventure-dialog h2:focus {
+  outline: none;
+}
+
+.adventure-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.adventure-choices .site-card {
+  padding: 1.1rem 0.8rem;
+}
+
+.adventure-choices .site-card:only-child {
+  grid-column: 1 / -1;
+}
+
+.adventure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.adventure-hacks {
+  max-height: min(32rem, 55dvh);
+  margin: 0.75rem 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.adventure-hacks .adventure-row span {
+  overflow-wrap: anywhere;
+}
+
+/* Links styled as buttons size like the buttons beside them. */
+.adventure-dialog a.camp-upload-btn {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.adventure-dialog .camp-upload-btn {
+  min-height: 44px;
+  white-space: normal;
+}
+
+@media (max-width: 35rem) {
+  .adventure-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adventure-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adventure-row {
+    flex-wrap: wrap;
+  }
+}

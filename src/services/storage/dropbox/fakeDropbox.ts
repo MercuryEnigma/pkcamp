@@ -14,6 +14,8 @@ function apiError(summary: string): Response {
 export function createFakeDropbox(pageSize = 1000): FakeDropbox {
   const files: FakeDropbox['files'] = new Map()
   const requests: FakeDropbox['requests'] = []
+  const versions = new Map<string, string>()
+  let version = 0
 
   const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -35,15 +37,25 @@ export function createFakeDropbox(pageSize = 1000): FakeDropbox {
         headers: {
           'Dropbox-API-Result': JSON.stringify({
             client_modified: file.modified,
+            rev: versions.get(arg!.path) ?? 'seed',
           }),
         },
       })
     }
     if (endpoint === '/2/files/upload') {
+      const mode = arg!.mode as unknown as string | { update: string }
+      const existing = files.has(arg!.path)
+      if (
+        (mode === 'add' && existing) ||
+        (typeof mode === 'object' &&
+          (!existing || (versions.get(arg!.path) ?? 'seed') !== mode.update))
+      )
+        return apiError('path/conflict/file/..')
       files.set(arg!.path, {
         bytes: (init!.body as Uint8Array).slice(),
         modified: arg!.client_modified,
       })
+      versions.set(arg!.path, String(++version))
       return new Response('{}')
     }
     if (endpoint === '/2/files/delete_v2') {

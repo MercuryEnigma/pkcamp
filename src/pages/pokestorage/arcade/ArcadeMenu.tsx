@@ -43,7 +43,9 @@ interface ArcadeMenuProps {
   toggleTvMode(): void
   gamepad: ReturnType<typeof useArcadeGamepad>
   exitFromMenu(): void
-  openGuide(): void
+  openGuide?(): void
+  adventureName: string
+  canImportSave: boolean
   bindings: KeyBindings
   capturing: Bindable | null
   captureKey(button: Bindable): void
@@ -78,6 +80,8 @@ export function ArcadeMenu({
   gamepad,
   exitFromMenu,
   openGuide,
+  adventureName,
+  canImportSave,
   bindings,
   capturing,
   captureKey,
@@ -113,9 +117,7 @@ export function ArcadeMenu({
     <>
       <div className="arcade-menu-view" hidden={menuView !== 'main'}>
         <header className="arcade-menu-header">
-          <h2 id="arcade-menu-title-main">
-            {running ? t('actions.paused') : t('ArcadeMenu.menu2')}
-          </h2>
+          <h2 id="arcade-menu-title-main">{adventureName}</h2>
         </header>
         {(running || sync.status === 'saving' || sync.status === 'saved') && (
           <p className="arcade-menu-save" data-status={sync.status}>
@@ -134,13 +136,15 @@ export function ArcadeMenu({
           >
             {running ? t('actions.keepPlaying') : t('ArcadeMenu.closeMenu')}
           </button>
-          <button
-            type="button"
-            className="arcade-menu-item"
-            onClick={openGuide}
-          >
-            {t('actions.pokedexGuide')}
-          </button>
+          {openGuide && (
+            <button
+              type="button"
+              className="arcade-menu-item"
+              onClick={openGuide}
+            >
+              {t('actions.pokedexGuide')}
+            </button>
+          )}
           <div
             className="arcade-menu-setting"
             role="group"
@@ -219,7 +223,7 @@ export function ArcadeMenu({
             className="arcade-menu-item"
             onClick={exitFromMenu}
           >
-            {t('actions.exitArcade')}
+            {t('adventures.backToAdventures')}
           </button>
         </div>
         <button
@@ -296,18 +300,22 @@ export function ArcadeMenu({
               >
                 {t('actions.downloadSav')}
               </button>
-              <button
-                type="button"
-                disabled={filesLocked}
-                aria-describedby="arcade-upload-note"
-                onClick={() => chooseSave()}
-              >
-                {t('ArcadeMenu.uploadNewSav')}
-              </button>
+              {canImportSave && (
+                <button
+                  type="button"
+                  disabled={filesLocked}
+                  aria-describedby="arcade-upload-note"
+                  onClick={() => chooseSave()}
+                >
+                  {t('ArcadeMenu.uploadNewSav')}
+                </button>
+              )}
             </div>
-            <p id="arcade-upload-note" className="arcade-menu-note">
-              {t('ArcadeMenu.anUploadedSavStartsANewSessionAndReachesCamp')}
-            </p>
+            {canImportSave && (
+              <p id="arcade-upload-note" className="arcade-menu-note">
+                {t('ArcadeMenu.anUploadedSavStartsANewSessionAndReachesCamp')}
+              </p>
+            )}
             {!canDownload && (
               <p id="arcade-no-save-note" className="arcade-menu-note">
                 {t('ArcadeMenu.thereIsNoSavToDownloadUntilYouSaveInside')}

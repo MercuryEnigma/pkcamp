@@ -6,7 +6,7 @@ import { CampPage } from './camp/CampPage'
  * entry was found.
  */
 export type CampDestination =
-  | { name: 'cabin'; gameId: Gen3GameId; box?: number }
+  | { name: 'cabin'; gameId: Gen3GameId; box?: number; adventureId?: string }
   | { name: 'campSites'; site?: number }
 
 /** The Camp page, with where Back leads when a PC entry opened it. */

@@ -30,13 +30,13 @@ body {
 button {
   font: inherit;
 }
-.hub-root button:focus-visible,
-.hub-root a:focus-visible,
+:where(.hub-root) button:focus-visible,
+:where(.hub-root) a:focus-visible,
 .hub-dialog :focus-visible {
   outline: 3px solid var(--camp-leaf);
   outline-offset: 3px;
 }
-.hub-root button:disabled,
+:where(.hub-root) button:disabled,
 .hub-dialog button:disabled {
   opacity: 0.55;
   cursor: default;
@@ -62,7 +62,8 @@ button {
   border: 2px solid var(--camp-panel-border);
   border-radius: 14px;
   background: var(--camp-board);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
+  box-shadow: 0 4px 16px
+    color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
 }
 .site-board {
   display: flex;
@@ -167,7 +168,7 @@ button {
 .hub-continue-without,
 .hub-primary-action,
 .hub-acquire-actions button,
-.hub-dialog button {
+.hub-dialog button:where(:not(.camp-upload-btn, .option, .site-card)) {
   border: 1px solid var(--camp-panel-border);
   border-radius: 8px;
   background: var(--camp-panel);
@@ -187,7 +188,7 @@ button {
 .hub-continue-without:hover,
 .hub-primary-action:hover,
 .hub-acquire-actions button:hover,
-.hub-dialog button:hover {
+.hub-dialog button:where(:not(.camp-upload-btn, .option, .site-card)):hover {
   background: var(--camp-panel-hover);
 }
 .hub-start-footer {
@@ -308,7 +309,11 @@ button {
 }
 .hub-map-camp:hover:not(:disabled) {
   border-color: var(--camp-leaf-hover-edge);
-  background: linear-gradient(145deg, var(--camp-leaf-hover-glow), var(--camp-leaf-hover));
+  background: linear-gradient(
+    145deg,
+    var(--camp-leaf-hover-glow),
+    var(--camp-leaf-hover)
+  );
   box-shadow:
     inset 0 1px color-mix(in srgb, var(--camp-highlight) 18%, transparent),
     0 8px 16px color-mix(in srgb, var(--camp-leaf-shadow) 30%, transparent);

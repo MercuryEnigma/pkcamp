@@ -1,3 +1,5 @@
+import { decodeGen3Text } from '../guide/rom'
+
 /**
  * Structural check of a raw Gen 3 battery save, used to tell whether the
  * newest in-game save is fully written before Arcade commits it.
@@ -103,6 +105,26 @@ export function checkGen3Save(bytes: Uint8Array): Gen3SaveCheck {
     footerBytes,
     slots,
   }
+}
+
+/** Section zero begins with the save's seven-character trainer name. */
+export function readGen3TrainerName(bytes: Uint8Array): string | null {
+  const checked = checkGen3Save(bytes)
+  if (checked.status !== 'ok' || checked.newestSlot === null) return null
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const start = checked.newestSlot * SLOT_SIZE
+  for (let offset = start; offset < start + SLOT_SIZE; offset += SECTOR_SIZE) {
+    if (
+      view.getUint16(offset + OFS_ID, true) === 0 &&
+      view.getUint32(offset + OFS_SIGNATURE, true) === SIGNATURE &&
+      view.getUint32(offset + OFS_COUNTER, true) === checked.saveIndex &&
+      sectorChecksum(view, offset) ===
+        view.getUint16(offset + OFS_CHECKSUM, true)
+    ) {
+      return decodeGen3Text(bytes.subarray(offset, offset + 7)).trim() || null
+    }
+  }
+  return null
 }
 
 function checkSlot(view: DataView, slot: 0 | 1): Gen3SlotCheck {

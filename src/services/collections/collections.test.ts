@@ -144,7 +144,7 @@ describe('CollectionsService incremental scans', () => {
     const storage = provider()
     await storage.putLabCollection(definition.id, definition)
     await storage.putSave('emerald', new Uint8Array([1]))
-    const getSave = vi.spyOn(storage, 'getSave')
+    const getSave = vi.spyOn(storage.adventures!, 'getSave')
     const active = new ActiveGameService()
     const service = new CollectionsService(active)
     services.push(service)
@@ -153,9 +153,12 @@ describe('CollectionsService incremental scans', () => {
     await waitForScan(service)
 
     expect(getSave).toHaveBeenCalledTimes(1)
-    expect(getSave).toHaveBeenCalledWith('emerald')
+    expect(getSave).toHaveBeenCalledWith({
+      gameId: 'emerald',
+      adventureId: 'original',
+    })
     expect(service.getSnapshot().results[definition.id]).toMatchObject({
-      version: 2,
+      version: 3,
       owned: 1,
       entries: {
         pikachu: {
@@ -279,9 +282,14 @@ describe('CollectionsService background loading', () => {
     const storage = provider()
     await storage.putLabCollection(definition.id, definition)
     await storage.putSave('emerald', new Uint8Array([1]))
-    const save = await storage.getSave('emerald')
-    const delayedSave = deferred<Awaited<ReturnType<typeof storage.getSave>>>()
-    vi.spyOn(storage, 'getSave').mockReturnValueOnce(delayedSave.promise)
+    const adventures = storage.adventures!
+    const save = await adventures.getSave({
+      gameId: 'emerald',
+      adventureId: 'original',
+    })
+    const delayedSave =
+      deferred<Awaited<ReturnType<typeof adventures.getSave>>>()
+    vi.spyOn(adventures, 'getSave').mockReturnValueOnce(delayedSave.promise)
     const list = vi.spyOn(storage, 'listLabCollections')
     const read = vi.spyOn(storage, 'getCollectionResult')
     const write = vi.spyOn(storage, 'putCollectionResult')

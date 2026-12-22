@@ -26,7 +26,12 @@ export type TradeSide =
   | {
       device: 'save-backup'
       gameId: Gen3GameId
-      slot?: { box: number; index: number; pk3: Uint8Array }
+      slot?: {
+        box: number
+        index: number
+        pk3: Uint8Array
+        adventureId?: string
+      }
     }
   | {
       device: 'camp-site'
@@ -288,7 +293,12 @@ function companionOf(
 function saveSlot(
   side: Extract<TradeSide, { device: 'save-backup' }>
 ): SaveSlot {
-  return { gameId: side.gameId, box: side.slot!.box, index: side.slot!.index }
+  return {
+    gameId: side.gameId,
+    box: side.slot!.box,
+    index: side.slot!.index,
+    adventureId: side.slot!.adventureId,
+  }
 }
 
 function campSlot(side: Extract<TradeSide, { device: 'camp-site' }>): CampSlot {

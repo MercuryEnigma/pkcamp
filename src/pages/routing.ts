@@ -1,4 +1,5 @@
 import { ROSTER, type Gen3GameId } from '../services/saveLibrary'
+import { ADVENTURE_ID } from '../services/storage/adventureStore'
 
 export const SUPPORTED_GAMES = new Set(ROSTER[3] as readonly Gen3GameId[])
 
@@ -19,18 +20,27 @@ export type SettingsTab =
   | 'hardware'
   | 'arcade-controls'
   | 'arcade-skin'
+  | 'adventures'
+
+export type ArcadeRoute = {
+  page: 'arcade'
+  gameId: Gen3GameId
+  trainer?: string
+  hack?: string
+  run?: string
+}
 
 export type AppRoute =
   | { page: 'start'; gameId: Gen3GameId | null }
   | { page: 'hub'; gameId: Gen3GameId | null }
-  | { page: 'camp'; gameId: Gen3GameId | null; mode: CampMode }
+  | { page: 'camp'; gameId: Gen3GameId | null; mode: CampMode; run?: string }
   | {
       page: 'lab'
       gameId: Gen3GameId | null
       mode: LabMode | null
       tab: SettingsTab | null
     }
-  | { page: 'arcade'; gameId: Gen3GameId }
+  | ArcadeRoute
 
 export type RouteResolution =
   { kind: 'route'; route: AppRoute } | { kind: 'redirect'; href: string }
@@ -53,6 +63,7 @@ const SETTINGS_TABS = new Set<SettingsTab>([
   'hardware',
   'arcade-controls',
   'arcade-skin',
+  'adventures',
 ])
 
 function basePath(base: string): string {
@@ -89,6 +100,10 @@ export function routeHref(
     gameId?: Gen3GameId | null
     mode?: CampMode | LabMode | null
     tab?: SettingsTab | null
+    adventure?: string
+    trainer?: string
+    hack?: string
+    run?: string
   } = {},
   base = import.meta.env.BASE_URL
 ): string {
@@ -98,6 +113,13 @@ export function routeHref(
   if (options.gameId) params.set('game', options.gameId)
   if (options.mode) params.set('mode', options.mode)
   if (options.tab) params.set('tab', options.tab)
+  if (page === 'arcade') {
+    if (options.adventure) params.set('adventure', options.adventure)
+    if (options.trainer) params.set('trainer', options.trainer)
+    if (options.hack) params.set('hack', options.hack)
+  }
+  if ((page === 'arcade' || page === 'camp') && options.run)
+    params.set('run', options.run)
   const query = params.toString()
   return query ? `${pathname}?${query}` : pathname
 }
@@ -140,9 +162,16 @@ export function resolveRoute(
           href: routeHref('camp', { mode: 'move' }, base),
         }
       }
+      const run = single(params, 'run')
+      if (run !== null && (!gameId || !ADVENTURE_ID.test(run))) return toStart()
       return {
         kind: 'route',
-        route: { page, gameId, mode: mode as CampMode },
+        route: {
+          page,
+          gameId,
+          mode: mode as CampMode,
+          ...(run ? { run } : {}),
+        },
       }
     }
     case 'lab': {
@@ -161,7 +190,7 @@ export function resolveRoute(
         },
       }
     }
-    case 'arcade':
+    case 'arcade': {
       if (mode !== null || tab !== null) return toStart()
       if (gameId === null) {
         return {
@@ -169,7 +198,57 @@ export function resolveRoute(
           href: routeHref('hub', {}, base),
         }
       }
-      return { kind: 'route', route: { page, gameId } }
+      const adventure = single(params, 'adventure')
+      const trainer = single(params, 'trainer')
+      const hack = single(params, 'hack')
+      const run = single(params, 'run')
+      const ot = adventure ?? trainer
+      const safeOt =
+        ot &&
+        ot.length <= 80 &&
+        ot.trim() &&
+        !Array.from(ot).some(
+          (character) =>
+            character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127
+        ) &&
+        ot !== '__duplicate__' &&
+        !(adventure !== null && trainer !== null)
+          ? ot
+          : undefined
+      const safeHack =
+        hack && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(hack) && hack.length <= 128
+          ? hack
+          : undefined
+      const safeRun = run && ADVENTURE_ID.test(run) ? run : undefined
+      if (
+        (ot !== null && !safeOt) ||
+        (hack !== null && !safeHack) ||
+        (run !== null && (!safeRun || safeOt || safeHack))
+      ) {
+        return {
+          kind: 'redirect',
+          href: routeHref(
+            'arcade',
+            {
+              gameId,
+              adventure: safeOt,
+              hack: safeHack,
+            },
+            base
+          ),
+        }
+      }
+      return {
+        kind: 'route',
+        route: {
+          page,
+          gameId,
+          ...(safeOt ? { trainer: safeOt } : {}),
+          ...(safeHack ? { hack: safeHack } : {}),
+          ...(safeRun ? { run: safeRun } : {}),
+        },
+      }
+    }
     default:
       return toStart()
   }

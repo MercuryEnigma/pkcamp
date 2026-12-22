@@ -67,6 +67,7 @@ export interface ScannedPokemon {
   source:
     | {
         gameId: Gen3GameId
+        adventureId?: string
         location: PokemonLocation
         boxName?: string
       }

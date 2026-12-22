@@ -5,7 +5,7 @@ export const base = new URL(
   process.env.ARCADE_BASE_URL ?? 'http://127.0.0.1:4173/pkcamp/'
 )
 export const game = process.env.ARCADE_GAME ?? 'ruby'
-export const playerUrl = new URL(`arcade/?game=${game}`, base).href
+export const playerUrl = new URL(`arcade/?game=${game}&run=original`, base).href
 
 export function launch() {
   return chromium.launch({
@@ -64,7 +64,7 @@ export async function optionalBoot(page) {
   })
   await page.locator('.arcade-power').click()
   await started
-  await page.getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await page.keyboard.press('x')
   await page.getByRole('button', { name: /Keep playing/ }).click()
   console.log(
     'Real mGBA boot and pause/resume passed in isolated temporary browser storage.'

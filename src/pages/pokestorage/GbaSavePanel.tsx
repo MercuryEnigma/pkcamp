@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import { storage } from '../../services/storage'
+import { captureStockSave } from '../../services/storage/adventureAccess'
 import { gbLinkTradeDevice } from '../../services/tradeDevice'
 import { usePkHex } from '../context/PkHexContext'
 import { getGameLabel } from './gameDisplay'
@@ -50,10 +51,7 @@ export function GbaSavePanel(props: GbaSavePanelProps) {
       }
       steps={[
         getConnectStep(),
-        t(
-          'common:hardware.insertAndBoot',
-          { value1: getGameLabel(gameId) }
-        ),
+        t('common:hardware.insertAndBoot', { value1: getGameLabel(gameId) }),
       ]}
       note={
         props.mode === 'write'
@@ -90,13 +88,15 @@ export function GbaSavePanel(props: GbaSavePanelProps) {
             loaded.dispose()
           }
         }
+        const provider = storage.current
+        const target = await captureStockSave(provider, gameId)
         if (props.mode === 'read') {
           const bytes = await gbLinkTradeDevice.readSave({ ...task, gameId })
           assertMatches(bytes)
           task.onStatus(
             t('GbaSavePanel.savingTheBackup', { value1: getGameLabel(gameId) })
           )
-          await storage.putSave(gameId, bytes)
+          await target.write(bytes)
           props.onSave(bytes)
           return
         }
@@ -107,7 +107,7 @@ export function GbaSavePanel(props: GbaSavePanelProps) {
           save: props.save,
           // Stored as hardware.sav before the cartridge is touched.
           backUpCartridgeSave: (cartridgeSave) =>
-            storage.putHardwareSave(gameId, cartridgeSave),
+            provider.putHardwareSave(gameId, cartridgeSave),
         })
         props.onWritten()
         return t('GbaSavePanel.theCartridgeSaveWasOverwritten')

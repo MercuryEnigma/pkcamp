@@ -4,6 +4,10 @@ export interface StoredFile {
   modified: Date
 }
 
+export interface VersionedFile extends StoredFile {
+  version: string
+}
+
 /** One immediate child of a listed folder. */
 export interface FileStoreEntry {
   name: string
@@ -25,6 +29,14 @@ export interface FileStore {
   delete(path: string): Promise<void>
   /** Immediate children of a folder; empty when it does not exist. */
   list(folder: string): Promise<FileStoreEntry[]>
+  listFresh?(folder: string): Promise<FileStoreEntry[]>
+  readVersioned(path: string): Promise<VersionedFile | null>
+  writeIfVersion(
+    path: string,
+    bytes: Uint8Array,
+    expected: string | null,
+    modified?: Date
+  ): Promise<boolean>
   /**
    * Loads the files `select` picks from every stored path ahead of use, for
    * stores with slow reads. Stores with fast reads leave it undefined.
@@ -56,7 +68,8 @@ export function isWithin(path: string, target: string): boolean {
 
 /** A real, heap-only `FileStore`, used where no durable storage exists. */
 export class MemoryFileStore implements FileStore {
-  private readonly files = new Map<string, StoredFile>()
+  private readonly files = new Map<string, VersionedFile>()
+  private revision = 0
 
   async read(path: string): Promise<StoredFile | null> {
     const file = this.files.get(path)
@@ -68,7 +81,27 @@ export class MemoryFileStore implements FileStore {
     bytes: Uint8Array,
     modified = new Date()
   ): Promise<void> {
-    this.files.set(path, { bytes: bytes.slice(), modified })
+    this.files.set(path, {
+      bytes: bytes.slice(),
+      modified,
+      version: String(++this.revision),
+    })
+  }
+
+  async readVersioned(path: string): Promise<VersionedFile | null> {
+    const file = this.files.get(path)
+    return file ? { ...file, bytes: file.bytes.slice() } : null
+  }
+
+  async writeIfVersion(
+    path: string,
+    bytes: Uint8Array,
+    expected: string | null,
+    modified?: Date
+  ): Promise<boolean> {
+    if ((this.files.get(path)?.version ?? null) !== expected) return false
+    await this.write(path, bytes, modified)
+    return true
   }
 
   async delete(path: string): Promise<void> {

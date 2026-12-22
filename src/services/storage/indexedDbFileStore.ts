@@ -4,6 +4,7 @@ import {
   type FileStore,
   type FileStoreEntry,
   type StoredFile,
+  type VersionedFile,
 } from './fileStore'
 
 const DB_NAME = 'pkcamp-storage'
@@ -13,6 +14,7 @@ const FILES_STORE = 'files'
 interface FileRecord {
   bytes: Uint8Array
   modified: string
+  version?: string
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -126,9 +128,56 @@ export class IndexedDbFileStore implements FileStore {
     const record: FileRecord = {
       bytes: bytes.slice(),
       modified: modified.toISOString(),
+      version: crypto.randomUUID(),
     }
     transaction.objectStore(FILES_STORE).put(record, path)
     await completed
+  }
+
+  async readVersioned(path: string): Promise<VersionedFile | null> {
+    const database = await this.open()
+    const record = (await requestResult(
+      database.transaction(FILES_STORE).objectStore(FILES_STORE).get(path)
+    )) as FileRecord | undefined
+    return record
+      ? {
+          bytes: new Uint8Array(record.bytes),
+          modified: new Date(record.modified),
+          version: record.version ?? `legacy:${record.modified}`,
+        }
+      : null
+  }
+
+  async writeIfVersion(
+    path: string,
+    bytes: Uint8Array,
+    expected: string | null,
+    modified = new Date()
+  ): Promise<boolean> {
+    const database = await this.open()
+    const transaction = database.transaction(FILES_STORE, 'readwrite')
+    const completed = transactionComplete(transaction)
+    const store = transaction.objectStore(FILES_STORE)
+    let written = false
+    const request = store.get(path)
+    request.onsuccess = () => {
+      const record = request.result as FileRecord | undefined
+      const version = record
+        ? (record.version ?? `legacy:${record.modified}`)
+        : null
+      if (version !== expected) return
+      store.put(
+        {
+          bytes: bytes.slice(),
+          modified: modified.toISOString(),
+          version: crypto.randomUUID(),
+        } satisfies FileRecord,
+        path
+      )
+      written = true
+    }
+    await completed
+    return written
   }
 
   async delete(path: string): Promise<void> {

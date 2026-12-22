@@ -38,11 +38,6 @@ const EXCEPTIONS: {
     reason: 'Game version colors',
   },
   {
-    file: 'pages/pokestorage/arcade/arcadeZone.css',
-    property: /^--arcade-version$/,
-    reason: 'Game version colors',
-  },
-  {
     file: 'pages/pokestorage/camp/campPage.css',
     selector: /^\.storage-grid-source\[data-game='\w+'\]$/,
     reason: 'Game version colors',
@@ -50,12 +45,6 @@ const EXCEPTIONS: {
   {
     file: 'pages/hub/gameCartridge.css',
     selector: /^\.game-cartridge-(mark|label)$/,
-    reason: 'GBA cartridge plastic and label art',
-  },
-  {
-    file: 'pages/pokestorage/arcade/arcadeZone.css',
-    selector:
-      /^\.arcade-(game-card(::before|::after)?|cartridge-mark|cartridge-label)$/,
     reason: 'GBA cartridge plastic and label art',
   },
   {

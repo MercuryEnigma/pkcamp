@@ -11,19 +11,25 @@ import './pageHeader.css'
 export function PageHeader({
   page,
   gameId,
+  adventureName,
+  onAdventures,
   onBack,
   onOpenSettings,
+  inert,
 }: {
   page: string
   gameId: Gen3GameId | null
+  adventureName?: string
+  onAdventures?: () => void
   onBack: () => void
   /** Opens Lab Settings → storage, after the Dropbox badge confirmed leaving. */
   onOpenSettings: () => void
+  inert?: boolean
 }) {
   const { t } = useTranslation(['hub', 'common'] as const)
 
   return (
-    <header className="site-page-header">
+    <header className="site-page-header" inert={inert}>
       <button
         type="button"
         className="site-page-back"
@@ -37,6 +43,15 @@ export function PageHeader({
       </button>
       <span className="site-page-game">
         {gameId ? getGameLabel(gameId) : ''}
+        {adventureName && onAdventures && (
+          <button
+            className="site-adventure-switch"
+            type="button"
+            onClick={onAdventures}
+          >
+            {adventureName} ▾
+          </button>
+        )}
       </span>
       <div className="site-page-right">
         <h1 className="site-page-title">{page}</h1>

@@ -5,6 +5,7 @@ import {
   type FileStore,
   type FileStoreEntry,
   type StoredFile,
+  type VersionedFile,
 } from '../fileStore'
 import { StorageUnavailableError } from '../types'
 
@@ -140,11 +141,7 @@ export class DropboxFileStore implements FileStore {
           body: init.body,
         })
       } catch {
-        throw unavailable(
-          i18n.t(
-            'services:dropbox.couldNotReach'
-          )
-        )
+        throw unavailable(i18n.t('services:dropbox.couldNotReach'))
       }
 
       if (response.status === 401) {
@@ -174,11 +171,7 @@ export class DropboxFileStore implements FileStore {
         continue
       }
       if (response.status >= 500) {
-        throw unavailable(
-          i18n.t(
-            'services:dropbox.havingProblems'
-          )
-        )
+        throw unavailable(i18n.t('services:dropbox.havingProblems'))
       }
       if (response.status === 403) {
         throw unavailable(
@@ -256,6 +249,25 @@ export class DropboxFileStore implements FileStore {
     this.recordChange({ kind: 'add', path })
   }
 
+  async readVersioned(path: string): Promise<VersionedFile | null> {
+    const file = await this.download(path)
+    if (file && !file.version)
+      throw new Error(i18n.t('arcade:adventures.invalidIndex'))
+    return file
+  }
+
+  async writeIfVersion(
+    path: string,
+    bytes: Uint8Array,
+    expected: string | null,
+    modified = new Date()
+  ): Promise<boolean> {
+    const written = await this.upload(path, bytes, modified, expected)
+    this.files.delete(path)
+    if (written) this.recordChange({ kind: 'add', path })
+    return written
+  }
+
   async delete(path: string): Promise<void> {
     await this.json(
       'delete_v2',
@@ -273,6 +285,10 @@ export class DropboxFileStore implements FileStore {
   async list(folder: string): Promise<FileStoreEntry[]> {
     if (this.treeLoading) await this.treeLoading.catch(() => {})
     if (this.tree) return childrenOf(this.tree, folder)
+    return this.listFresh(folder)
+  }
+
+  async listFresh(folder: string): Promise<FileStoreEntry[]> {
     return (await this.listFolder(folder, false)).flatMap(
       (entry): FileStoreEntry[] =>
         entry['.tag'] === 'file' || entry['.tag'] === 'folder'
@@ -322,7 +338,7 @@ export class DropboxFileStore implements FileStore {
     else if (this.treeLoading) this.changesDuringLoad.push(change)
   }
 
-  private async download(path: string): Promise<StoredFile | null> {
+  private async download(path: string): Promise<VersionedFile | null> {
     const response = await this.send(`${CONTENT_URL}/download`, {
       headers: {
         'Dropbox-API-Arg': escapeHeaderJson({ path: dropboxPath(path) }),
@@ -345,11 +361,13 @@ export class DropboxFileStore implements FileStore {
       )
 
     let modified = new Date()
+    let version = ''
     try {
       const result = JSON.parse(
         response.headers.get('Dropbox-API-Result') ?? '{}'
-      ) as { client_modified?: string }
+      ) as { client_modified?: string; rev?: string }
       if (result.client_modified) modified = new Date(result.client_modified)
+      version = result.rev ?? ''
     } catch {
       // Keep the fallback time.
     }
@@ -361,20 +379,27 @@ export class DropboxFileStore implements FileStore {
         i18n.t('services:dropboxFileStore.dropboxStoppedRespondingTryAgain')
       )
     }
-    return { bytes, modified }
+    return { bytes, modified, version }
   }
 
   private async upload(
     path: string,
     bytes: Uint8Array,
-    modified: Date
-  ): Promise<void> {
+    modified: Date,
+    expected?: string | null
+  ): Promise<boolean> {
     const response = await this.send(`${CONTENT_URL}/upload`, {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Dropbox-API-Arg': escapeHeaderJson({
           path: dropboxPath(path),
-          mode: 'overwrite',
+          mode:
+            expected === undefined
+              ? 'overwrite'
+              : expected === null
+                ? 'add'
+                : { '.tag': 'update', update: expected },
+          ...(expected === undefined ? {} : { strict_conflict: true }),
           autorename: false,
           mute: true,
           client_modified: dropboxTime(modified),
@@ -384,6 +409,12 @@ export class DropboxFileStore implements FileStore {
     })
     if (!response.ok) {
       const summary = await errorSummary(response)
+      if (
+        expected !== undefined &&
+        response.status === 409 &&
+        summary.includes('conflict')
+      )
+        return false
       if (summary.includes('insufficient_space')) {
         throw unavailable(
           i18n.t(
@@ -399,6 +430,7 @@ export class DropboxFileStore implements FileStore {
         })
       )
     }
+    return true
   }
 
   /** Every entry under `folder`, following `has_more` pages. */

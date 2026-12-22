@@ -1,3 +1,4 @@
+import { useActiveGame } from '../../context/useActiveGame'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import { useEffect, useState } from 'react'
@@ -79,10 +80,11 @@ export function LabMain({
   campReturns: number
   hidden?: boolean
 }) {
-  const { t } = useTranslation(['lab', 'common', 'services'] as const)
+  const { t } = useTranslation(['lab', 'common', 'services', 'arcade'] as const)
 
   const { location, navigate } = useAppNavigation()
   const { provider } = useStorageProvider()
+  const { adventure } = useActiveGame()
   const resolved = resolveRoute(location)
   const [route, setRoute] = useState<LabRoute>({
     page: 'lab',
@@ -129,6 +131,13 @@ export function LabMain({
           <SitePage
             page={getTitle()[mode]}
             gameId={gameId}
+            adventureName={
+              adventure
+                ? adventure.save?.trainer ||
+                  adventure.name ||
+                  t('arcade:adventures.original')
+                : undefined
+            }
             onBack={() => go(PARENT[mode])}
           >
             {renderMode(mode)}
@@ -139,6 +148,17 @@ export function LabMain({
   )
 
   function renderMode(current: LabMode) {
+    if (
+      adventure?.source.kind === 'hack' &&
+      ['gifts', 'saves', 'transporter'].includes(current)
+    ) {
+      return (
+        <UnsupportedToolPanel
+          label={getTitle()[current]}
+          message={t('arcade:adventures.stockRequired')}
+        />
+      )
+    }
     if (RESEARCH_MODES.has(current) && !gbLinkTradeDevice.supported) {
       const hasSwitchOption = current === 'tools' || current === 'gifts'
       if (!hasSwitchOption || !esp32TradeDevice.supported) {
@@ -180,7 +200,8 @@ export function LabMain({
       case 'settings':
         return (
           <LabSettings
-            key={`${tab ?? 'backups'}:${provider.id}`}
+            key={`${tab ?? 'backups'}:${provider.id}:${gameId ?? ''}`}
+            gameId={gameId}
             tab={tab ?? 'backups'}
             onTabChange={(next) =>
               navigate(

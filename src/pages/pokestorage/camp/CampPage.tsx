@@ -100,7 +100,7 @@ export function CampPage({
   /** The box or Camp Site a PC entry opened Camp on. */
   destination?: CampDestination
 }) {
-  const { t } = useTranslation(['camp', 'common'] as const)
+  const { t } = useTranslation(['camp', 'common', 'arcade'] as const)
 
   const state = useActiveGame()
   const { adapter } = usePkHex()
@@ -466,7 +466,7 @@ export function CampPage({
 
   const clickSlot = (side: Side, slot: number) => {
     setLocated(null)
-    if (tool === 'view') {
+    if (tool === 'view' || state.adventure?.source.kind === 'hack') {
       const node = nodeAt(placeOf(side, slot))
       setSelected(node)
       if (phone) setSummaryOpen(node !== null)
@@ -515,7 +515,15 @@ export function CampPage({
 
   const goMode = (next: 'move' | 'campsite' | 'trade') => {
     cancel()
-    navigate(routeHref('camp', { gameId, mode: next }), { guard: false })
+    navigate(
+      routeHref('camp', {
+        gameId,
+        mode: next,
+        run:
+          destination?.name === 'cabin' ? destination.adventureId : undefined,
+      }),
+      { guard: false }
+    )
   }
 
   // Trades change stored saves, so the working copy is reloaded afterwards.
@@ -545,8 +553,9 @@ export function CampPage({
   }, [showSummary])
 
   const partyOpen = leftKind === 'save' && leftIndex >= boxCount
-  const trading = mode === 'trade'
-  const sorting = sortBox !== null && save !== null
+  const hack = state.adventure?.source.kind === 'hack'
+  const trading = mode === 'trade' && !hack
+  const sorting = sortBox !== null && save !== null && !hack
   const filterSide = filterView && (phone ? 'left' : filterView.side)
   const showDesktopDetails = tool === 'view' && filterSide !== 'right'
 
@@ -570,7 +579,7 @@ export function CampPage({
       onSearch: () => openCriteria('search', side),
       onFilter: () => openCriteria('filter', side),
       onSort:
-        page.kind === 'save' && boxCount > 0
+        page.kind === 'save' && boxCount > 0 && !hack
           ? () => setSortBox(page.page)
           : undefined,
     }
@@ -684,7 +693,7 @@ export function CampPage({
       <button
         type="button"
         className="camp-upload-btn"
-        disabled={!hasGame || state.dirty}
+        disabled={!hasGame || state.dirty || hack}
         title={
           state.dirty ? t('CampPage.saveYourChangesBeforeTrading') : undefined
         }
@@ -709,7 +718,7 @@ export function CampPage({
     <ToolSelector
       value={tool}
       onChange={chooseTool}
-      disabled={partyOpen ? ['moveOne', 'groupMove'] : undefined}
+      disabled={partyOpen || hack ? ['moveOne', 'groupMove'] : undefined}
     />
   )
   const viewNav = (
@@ -771,10 +780,18 @@ export function CampPage({
     <SitePage
       page={t('CampPage.camp')}
       gameId={gameId}
+      adventureName={
+        state.adventure
+          ? state.adventure.save?.trainer ||
+            state.adventure.name ||
+            t('arcade:adventures.original')
+          : undefined
+      }
       onBack={sorting ? () => setSortBox(null) : onBack}
       bodyClassName="camp-site-body"
     >
       <div className="camp-page">
+        {hack && <p role="status">{t('arcade:adventures.hackReadOnly')}</p>}
         {trading ? (
           <TradePanel
             gameId={gameId}

@@ -81,7 +81,11 @@ export function StartMenu({
       GAMES.map(async (id) => {
         const [rom, save] = await Promise.all([
           startup.provider.hasRom(id),
-          startup.provider.hasSave(id),
+          startup.provider.adventures
+            ? startup.provider.adventures
+                .active(id)
+                .then((row) => row.save !== null)
+            : startup.provider.hasSave(id),
         ])
         return [id, { rom, save }] as const
       })

@@ -2,6 +2,7 @@ import { i18n } from '../i18n'
 import type { PokemonSaveAdapter, SaveGame } from '../pkhex'
 import type { Gen3GameId } from '../saveLibrary'
 import { storage } from '../storage'
+import { captureStockSave } from '../storage/adventureAccess'
 import {
   TradeDeviceError,
   type TradeDevice,
@@ -15,6 +16,7 @@ const GENERATION = 3 as const
 /** One box slot in a stored save backup. */
 export interface SaveSlot {
   gameId: Gen3GameId
+  adventureId?: string
   box: number
   index: number
 }
@@ -90,9 +92,17 @@ export class SaveBackupTradeDevice extends LocalTradeDevice {
     adapter: PokemonSaveAdapter,
     slot: SaveSlot,
     expected: Uint8Array,
-    access: (game: SaveGame) => T
+    access: (
+      game: SaveGame,
+      write: (bytes: Uint8Array) => Promise<void>
+    ) => T | Promise<T>
   ): Promise<T> {
-    const bytes = (await storage.getSave(slot.gameId))?.bytes
+    const target = await captureStockSave(
+      storage.current ?? storage,
+      slot.gameId,
+      slot.adventureId
+    )
+    const bytes = (await target.get())?.bytes
     if (!bytes)
       throw new Error(
         i18n.t('services:localTradeDevice.theSelectedBackupIsNoLongerStored')
@@ -111,7 +121,7 @@ export class SaveBackupTradeDevice extends LocalTradeDevice {
           )
         )
       }
-      return access(game)
+      return access(game, target.write)
     } finally {
       game.dispose()
     }
@@ -123,13 +133,13 @@ export class SaveBackupTradeDevice extends LocalTradeDevice {
     expected: Uint8Array,
     received: Uint8Array
   ): Promise<void> {
-    return this.withSlot(adapter, slot, expected, (game) => {
+    return this.withSlot(adapter, slot, expected, (game, write) => {
       game.setBoxSlot(
         { box: slot.box, slot: slot.index },
         adapter.importPokemonFile(received)
       )
-      return game.toBytes()
-    }).then((bytes) => storage.putSave(slot.gameId, bytes))
+      return write(game.toBytes())
+    })
   }
 
   /** First other occupied box slot, then the first party Pokémon. */

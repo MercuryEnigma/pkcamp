@@ -2,7 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import type { SaveGame } from '../../services/pkhex'
 import type { Gen3GameId } from '../../services/saveLibrary'
-import { CAMP_SITE_SIZE, storage } from '../../services/storage'
+import { CAMP_SITE_SIZE } from '../../services/storage'
+import {
+  activeStockSave,
+  captureStockSave,
+} from '../../services/storage/adventureAccess'
 import { gbLinkTradeDevice } from '../../services/tradeDevice'
 import { usePkHex } from '../context/PkHexContext'
 import { useActiveGame } from '../context/useActiveGame'
@@ -80,7 +84,7 @@ export function SaveSelectionPanel({
   /** Changes after a completed trade: reload the save, keep the open box. */
   reload: number
   onSelect: (
-    slot: { box: number; index: number; pk3: Uint8Array },
+    slot: { box: number; index: number; pk3: Uint8Array; adventureId?: string },
     pokemonName: string
   ) => void
 }) {
@@ -95,6 +99,9 @@ export function SaveSelectionPanel({
   const [boxIndex, setBoxIndex] = useState(initialBox)
   // Bumped after the player adds a backup here, to reload the save in place.
   const [refresh, setRefresh] = useState(0)
+  const [storedAdventureId, setStoredAdventureId] = useState<
+    string | undefined
+  >()
   const [gbaReading, setGbaReading] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   useEffect(() => {
@@ -115,6 +122,7 @@ export function SaveSelectionPanel({
     refresh === 0 &&
     active.provider === provider &&
     active.gameId === gameId &&
+    active.adventure?.source.kind !== 'hack' &&
     !active.saveDirty
   const reuseActiveSave = matchesActiveSave && active.status === 'ready'
   const awaitingActiveSave = matchesActiveSave && active.status === 'loading'
@@ -127,8 +135,7 @@ export function SaveSelectionPanel({
   useEffect(() => {
     if (!adapter || !ready || reuseActiveSave || awaitingActiveSave) return
     let current = true
-    provider
-      .getSave(gameId)
+    activeStockSave(provider, gameId)
       .then((stored) => {
         if (!current) return
         const previous = gameRef.current
@@ -141,6 +148,7 @@ export function SaveSelectionPanel({
         }
         gameRef.current = loaded
         setStoredGame(loaded)
+        setStoredAdventureId(stored?.adventureId)
         previous?.dispose()
         setMessage(null)
       })
@@ -169,6 +177,7 @@ export function SaveSelectionPanel({
     event.target.value = ''
     if (!file || !adapter) return
     try {
+      const target = await captureStockSave(provider, gameId)
       const bytes = new Uint8Array(await file.arrayBuffer())
       const loaded = adapter.load(bytes)
       try {
@@ -176,7 +185,7 @@ export function SaveSelectionPanel({
       } finally {
         loaded.dispose()
       }
-      await storage.putSave(gameId, bytes)
+      await target.write(bytes)
       setActionError(null)
       setRefresh((n) => n + 1)
     } catch (cause) {
@@ -286,6 +295,9 @@ export function SaveSelectionPanel({
                 setSelection({ box: boxIndex, slot, reload })
                 onSelect(
                   {
+                    adventureId: reuseActiveSave
+                      ? active.adventure?.id
+                      : storedAdventureId,
                     box: boxIndex,
                     index: slot,
                     pk3: adapter.exportPokemonFile(pokemon),
