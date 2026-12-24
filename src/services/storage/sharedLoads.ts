@@ -182,14 +182,15 @@ export function shareStorageLoads(provider: StorageProvider): StorageProvider {
       }
       changed({ kind: 'save', gameId: id })
     },
-    saveCamp: async (generation, camp) => {
+    saveCamp: async (generation, camp, transfer) => {
       loads.invalidate(`camp:${generation}`)
       try {
-        await provider.saveCamp(generation, camp)
+        const saved = await provider.saveCamp(generation, camp, transfer)
+        changed({ kind: 'camp', generation })
+        return saved
       } finally {
         loads.invalidate(`camp:${generation}`)
       }
-      changed({ kind: 'camp', generation })
     },
   }
   // Bind untouched methods to the original provider, including private fields.

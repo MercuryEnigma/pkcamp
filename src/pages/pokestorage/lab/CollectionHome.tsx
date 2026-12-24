@@ -85,7 +85,7 @@ export function CollectionHome({
             {t('CollectionGrid.scanning')}
           </p>
         )}
-        <h3 className="pc-label">{t('CollectionHome.collections')}</h3>
+        <h3 className="pc-label">{t('common:storage.collections')}</h3>
         <ul className="pc-tiles">
           {definitions.map((definition) => {
             const result = results[definition.id]

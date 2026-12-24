@@ -11,12 +11,9 @@
   "WorldMap": {
     "pkcamp": "pkCamp",
     "pkcampAreas": "Zonas de pkCamp",
-    "arcade": "Arcade",
     "playYourAdventure": "Juega tu aventura",
     "selectAGameFirst": "Selecciona un juego primero",
-    "camp": "Campamento",
     "moveAndTradePokeMon": "Mueve e intercambia Pokémon",
-    "lab": "Laboratorio",
     "collectionsAndResearch": "Colecciones e investigación",
     "changeGame": "Cambiar de juego"
   },

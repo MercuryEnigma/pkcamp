@@ -5,7 +5,15 @@ import { PokemonDetails } from '../../pages/pokestorage/PokemonDetails'
 import { makeNode } from '../../pages/pokestorage/lab/testHelpers'
 import { natureStatEffect } from '../pkhex'
 import { initializeSpriteResolver } from '../sprites'
-import { i18n } from './index'
+import {
+  i18n,
+  canonicalTerm,
+  boxLabel,
+  displayTerm,
+  moveName,
+  itemName,
+  saveVersionLabel,
+} from './index'
 import { natureName } from './pokemonTerms'
 
 // PKHeX's Spanish text_Natures_es.txt, in nature-ID order.
@@ -76,4 +84,28 @@ it('preserves missing and unrecognized nature values', async () => {
   expect(natureName(null)).toBeNull()
   expect(natureName({ id: 99, name: 'Custom nature' })).toBe('Custom nature')
   expect(natureName({ id: 0, name: 'Custom nature' })).toBe('Custom nature')
+})
+
+it('translates standard Gen 3 data while preserving custom names and storage values', async () => {
+  await i18n.changeLanguage('es')
+  expect(boxLabel('BOX 1', 0)).toBe('Caja 1')
+  expect(boxLabel('Custom', 0)).toBe('Custom')
+  expect(displayTerm('location', 'LITTLEROOT TOWN')).toBe('Villa Raíz')
+  expect(displayTerm('location', 'Custom map')).toBe('Custom map')
+  expect(i18n.t('pokedex:tm', { number: '01' })).toBe('MT01')
+  expect(moveName(85, 'THUNDERBOLT')).toBe('Rayo')
+  expect(moveName(85, 'Arc bolt')).toBe('Arc bolt')
+  expect(itemName(13, 'Potion')).toBe('Poción')
+  expect(itemName(13, 'Camp juice')).toBe('Camp juice')
+  expect(displayTerm('ability', 'Overgrow')).toBe('Espesura')
+  expect(displayTerm('type', 'Fire')).toBe('Fuego')
+  expect(displayTerm('gender', 'Female')).toBe('Hembra')
+  expect(displayTerm('nature', 'Calm')).toBe('Serena')
+  expect(displayTerm('ribbon', 'Effort')).toBe('Esfuerzo')
+  expect(canonicalTerm('move', 'Rayo')).toBe('Thunderbolt')
+  expect(canonicalTerm('nature', 'Serena')).toBe('Calm')
+  expect(saveVersionLabel('Ruby/Sapphire')).toBe('Rubí/Zafiro')
+  await i18n.changeLanguage('en')
+  expect(moveName(85)).toBe('Thunderbolt')
+  expect(displayTerm('type', 'Fire')).toBe('Fire')
 })

@@ -323,9 +323,7 @@ export async function createPkhexWasmBackend(
     exportPokemonFile(pokemon: PokemonNode): Uint8Array {
       const bytes = originBytes.get(pokemon)
       if (!bytes) {
-        throw new Error(
-          'pkhex-wasm backend: cannot export a PokemonNode this backend did not produce — PokemonNode carries no PID/experience/met data, so valid .pkm bytes cannot be reconstructed from it. Export nodes obtained from loadSave() or loadPokemonFile().'
-        )
+        throw new Error(i18n.t('services:messages.unrecognized'))
       }
       // Fresh copy per call: callers must not be able to mutate our record.
       return bytes.slice()
@@ -333,19 +331,14 @@ export async function createPkhexWasmBackend(
 
     setBoxSlot(data, location, pokemon): void {
       const game = games.get(data)
-      if (!game)
-        throw new Error(
-          'pkhex-wasm backend: cannot edit a disposed save'
-        )
+      if (!game) throw new Error(i18n.t('services:messages.closed'))
       if (pokemon === null) {
         game.setBoxSlot(location.box, location.slot, null)
         return
       }
       const bytes = originBytes.get(pokemon)
       if (!bytes) {
-        throw new Error(
-          'pkhex-wasm backend: cannot place a PokemonNode this backend did not produce'
-        )
+        throw new Error(i18n.t('services:messages.unrecognized'))
       }
       const mon = pkhex.parsePkm(bytes)
       try {
@@ -357,10 +350,7 @@ export async function createPkhexWasmBackend(
 
     saveBytes(data: BackendSaveData): Uint8Array {
       const game = games.get(data)
-      if (!game)
-        throw new Error(
-          'pkhex-wasm backend: cannot serialize a disposed save'
-        )
+      if (!game) throw new Error(i18n.t('services:messages.closed'))
       return pkhex.saveBytes(game).slice()
     },
 

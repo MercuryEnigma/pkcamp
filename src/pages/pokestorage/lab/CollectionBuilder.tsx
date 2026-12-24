@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { i18n } from '../../../services/i18n'
+import { i18n, displayTerm, canonicalTerm } from '../../../services/i18n'
 import { useState, type ReactNode } from 'react'
 import {
   getSpeciesOptions,
@@ -16,7 +16,7 @@ import { PcCombobox } from './PcCombobox'
 
 const getSpeciesLabels = () => getSpeciesOptions().map((option) => option.label)
 const getShiny = (): readonly [ShinyRule, string][] => [
-  ['any', i18n.t('collections:CollectionBuilder.any')],
+  ['any', i18n.t('common:actions.any')],
   ['yes', i18n.t('common:pokemon.shiny')],
   ['no', i18n.t('common:pokemon.notShiny')],
 ]
@@ -98,7 +98,7 @@ function DetailsColumn({
       <Field label={t('CollectionBuilder.source')}>
         <input {...text('source')} />
       </Field>
-      <Field label={t('CollectionBuilder.details')}>
+      <Field label={t('common:actions.details')}>
         <textarea rows={2} {...text('details')} />
       </Field>
       <Field label={t('CollectionBuilder.updated')}>
@@ -126,8 +126,8 @@ function EntryFields({
     <div className="pc-entry-form">
       <Field label={t('CollectionBuilder.species')} className="pc-span-6">
         <PcCombobox
-          label={t('CollectionBuilder.species2')}
-          placeholder={t('CollectionBuilder.selectAPokeMon')}
+          label={t('common:pokemon.species')}
+          placeholder={t('common:actions.selectAPokemon')}
           value={form.species}
           options={getSpeciesLabels()}
           onChange={(value) => set({ species: value })}
@@ -157,14 +157,17 @@ function EntryFields({
           {t('CollectionBuilder.ribbonsAllRequired')}
         </span>
         <PcCombobox
-          label={t('CollectionBuilder.ribbons')}
+          label={t('common:pokemon.ribbons')}
           placeholder={t('CollectionBuilder.addARibbon')}
           value={ribbon}
-          options={GEN3_RIBBONS.filter((name) => !form.ribbons.includes(name))}
+          options={GEN3_RIBBONS.filter(
+            (name) => !form.ribbons.includes(name)
+          ).map((name) => displayTerm('ribbon', name))}
           onChange={(value) => {
             const name = GEN3_RIBBONS.find(
               (candidate) =>
-                candidate.toLowerCase() === value.trim().toLowerCase()
+                displayTerm('ribbon', candidate).toLowerCase() ===
+                value.trim().toLowerCase()
             )
             if (!name) return setRibbon(value)
             setRibbon('')
@@ -179,43 +182,45 @@ function EntryFields({
                 key={name}
                 type="button"
                 className="pc-chip"
-                aria-label={t('CollectionBuilder.remove', { name: name })}
+                aria-label={t('CollectionBuilder.remove', {
+                  name: displayTerm('ribbon', name),
+                })}
                 onClick={() =>
                   set({ ribbons: form.ribbons.filter((r) => r !== name) })
                 }
               >
-                {name} ✕
+                {displayTerm('ribbon', name)} ✕
               </button>
             ))}
           </div>
         )}
       </div>
-      <Field label={t('CollectionBuilder.nature')} className="pc-span-2">
+      <Field label={t('common:pokemon.nature')} className="pc-span-2">
         <PcCombobox
-          label={t('CollectionBuilder.nature')}
-          placeholder={t('CollectionBuilder.any')}
+          label={t('common:pokemon.nature')}
+          placeholder={t('common:actions.any')}
           value={form.nature}
-          options={NATURES}
+          options={NATURES.map((name) => displayTerm('nature', name))}
           onChange={(value) => set({ nature: value })}
         />
       </Field>
-      <Field label={t('CollectionBuilder.ability')} className="pc-span-2">
+      <Field label={t('common:pokemon.ability')} className="pc-span-2">
         <input
-          placeholder={t('CollectionBuilder.any')}
+          placeholder={t('common:actions.any')}
           value={form.ability}
           onChange={(event) => set({ ability: event.target.value })}
         />
       </Field>
-      <Field label={t('CollectionBuilder.move')} className="pc-span-2">
+      <Field label={t('common:pokemon.move')} className="pc-span-2">
         <input
-          placeholder={t('CollectionBuilder.any')}
+          placeholder={t('common:actions.any')}
           value={form.move}
           onChange={(event) => set({ move: event.target.value })}
         />
       </Field>
       <Field label={t('CollectionBuilder.ot')} className="pc-span-3">
         <input
-          placeholder={t('CollectionBuilder.any')}
+          placeholder={t('common:actions.any')}
           value={form.ot}
           onChange={(event) => set({ ot: event.target.value })}
         />
@@ -223,7 +228,7 @@ function EntryFields({
       <Field label={t('CollectionBuilder.id')} className="pc-span-3">
         <input
           inputMode="numeric"
-          placeholder={t('CollectionBuilder.any')}
+          placeholder={t('common:actions.any')}
           value={form.trainerId}
           onChange={(event) => set({ trainerId: event.target.value })}
         />
@@ -253,10 +258,10 @@ function PokemonColumn({
   return (
     <section
       className="pc-builder-col"
-      aria-label={t('CollectionBuilder.pokeMon')}
+      aria-label={t('common:pokemon.pokemon')}
     >
       <header className="pc-builder-head">
-        <h3 className="pc-label">{t('CollectionBuilder.pokeMon')}</h3>
+        <h3 className="pc-label">{t('common:pokemon.pokemon')}</h3>
         <span className="pc-count-badge">
           {t('CollectionBuilder.added', { length: entries.length })}
         </span>
@@ -282,9 +287,7 @@ function PokemonColumn({
                 </td>
                 <td className="pc-table-wide">
                   {summarizeEntry(entry) || (
-                    <span className="pc-muted">
-                      {t('CollectionBuilder.any')}
-                    </span>
+                    <span className="pc-muted">{t('common:actions.any')}</span>
                   )}
                 </td>
                 <td className="pc-table-actions">
@@ -346,6 +349,9 @@ export function CollectionBuilder({
     const editing = entries.find((entry) => entry.id === editingId)
     const entry: DraftEntry = {
       ...form,
+      nature: canonicalTerm('nature', form.nature),
+      move: canonicalTerm('move', form.move),
+      ability: canonicalTerm('ability', form.ability),
       species,
       id:
         editing && editing.species === species
@@ -378,7 +384,15 @@ export function CollectionBuilder({
           onOpen={(entry) => {
             setEditingId(entry?.id ?? null)
             setForm(
-              entry ? { ...entry, species: entry.species.label } : EMPTY_FORM
+              entry
+                ? {
+                    ...entry,
+                    species: entry.species.label,
+                    nature: displayTerm('nature', entry.nature),
+                    ability: displayTerm('ability', entry.ability),
+                    move: displayTerm('move', entry.move),
+                  }
+                : EMPTY_FORM
             )
           }}
           onRemove={(entry) =>

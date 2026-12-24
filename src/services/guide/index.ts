@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import type { Gen3GameId } from '../saveLibrary'
 import type { StorageProvider } from '../storage/types'
 import { shareStorageLoads, subscribeDataChanges } from '../storage/sharedLoads'
@@ -302,7 +303,11 @@ export class GuideService {
     }
     const header = readGen3RomHeader(rom.bytes)
     if (!header || header.gameId !== gameId)
-      throw new UnsupportedRomError(`The stored ROM does not match ${gameId}.`)
+      throw new UnsupportedRomError(
+        i18n.t('services:messages.wrongGame', {
+          game: i18n.t(`common:games.${gameId}`),
+        })
+      )
     const [romSha256, metadataFingerprint] = await Promise.all([
       digest(rom.bytes),
       options.metadata

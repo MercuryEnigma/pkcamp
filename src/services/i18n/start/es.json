@@ -1,23 +1,22 @@
 {
   "GameCartridge": {
-    "addRom": "{{value1}}: {{romStatus}}. Añadir una ROM.",
+    "addRom": "{{value1}}: {{romStatus}}. Añadir la $t(common:storage.gameRom).",
     "saveStatusLabel": "{{value1}}: {{saveStatus}}"
   },
   "StartMenu": {
     "chooseAnotherGame": "← Elegir otro juego",
     "continue": "Continuar {{value1}}",
     "addASave": "Añadir una partida de {{value1}}",
-    "uploadASaveFileOrReadItFromACartridge": "Sube un archivo de guardado o lee la partida de un cartucho con GB-Link.",
+    "uploadASaveFileOrReadItFromACartridge": "Sube una partida o léela de un cartucho con GB-Link.",
     "continueToPkcamp": "Continuar a pkCamp",
-    "replaceSaveFile": "Reemplazar archivo de guardado",
-    "uploadSaveFile": "Subir archivo de guardado",
+    "replaceSaveFile": "Reemplazar partida",
     "readFromGba": "Leer de la GBA",
     "preparing": "Preparando {{value1}}…",
     "readSave": "Leer la partida de {{value1}}",
     "theSaveReadWasCancelled": "Se ha cancelado la lectura de la partida.",
     "saveAdded": "Partida añadida.",
     "selectAGameToVisitTheCampsite": "Elige un juego",
-    "continueToTheCampsite": "Continuar sin partida",
+    "continueToTheCampsite": "Continuar sin juego",
     "madePossibleByTheseProjectsAndTheirContributors": "Créditos",
     "pkhex": "PKHeX",
     "pkhexWasm": "pkhex-wasm",
@@ -28,17 +27,13 @@
     "welcomeToPkcamp": "Te damos la bienvenida a pkCamp",
     "chooseYourSpriteSource": "Elige tu fuente de sprites",
     "signInToDropboxToUseYourSavesAcrossDevices": "Inicia sesión en Dropbox para usar tus partidas en varios dispositivos o continúa con el almacenamiento del navegador.",
-    "rom": "ROM de {{value1}}",
-    "chooseARomFileOrReadTheCartridgeWithA": "Elige un archivo ROM o lee el cartucho con GB-Link.",
-    "chooseRomFile": "Elegir archivo ROM",
+    "rom": "ROM del juego {{value1}}",
+    "chooseARomFileOrReadTheCartridgeWithA": "Elige la $t(common:storage.gameRom) o lee el cartucho con GB-Link.",
     "readRom": "Leer la ROM de {{value1}}",
-    "readingTheRom": "Leyendo la ROM",
-    "theRomReadWasCancelled": "Se ha cancelado la lectura de la ROM.",
-    "romAdded": "ROM añadida.",
-    "checking": "Comprobando…",
+    "theRomReadWasCancelled": "Se ha cancelado la lectura de la $t(common:storage.gameRom).",
+    "romAdded": "ROM del juego añadida.",
+    "trainerReady": "Partida de {{trainer}} lista",
     "saveReady": "Partida lista",
-    "newGame": "Nueva partida",
-    "romReady": "ROM lista",
-    "romNeeded": "Falta la ROM"
+    "newGame": "Nueva partida"
   }
 }

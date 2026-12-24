@@ -42,8 +42,8 @@ export function assertArcadeRomMatchesGame(
   if (identity.gameId !== expected) {
     throw new Error(
       i18n.t('services:gbaRom.thisRomBelongsToNot', {
-        gameId: identity.gameId,
-        expected: expected,
+        gameId: i18n.t(`common:games.${identity.gameId}`),
+        expected: i18n.t(`common:games.${expected}`),
       })
     )
   }

@@ -7,12 +7,10 @@
     "onePokeMonSelected": "Se ha seleccionado un Pokémon.",
     "selectOnePokeMonFromTheBoxes": "Selecciona un Pokémon de las cajas.",
     "loadingCampSites": "Cargando parcelas…",
-    "noCampingPokeMonAreStored": "El campamento está vacío.",
-    "campSite": "Parcela",
     "selectOnePokeMonFromACampSite": "Selecciona un Pokémon de una parcela.",
     "roomPosition": "Caja {{current, number}} de {{total, number}}",
     "campSitePosition": "Parcela {{current, number}} de {{total, number}}",
-    "chooseOneCamper": "Elige un Pokémon del campamento"
+    "chooseOneCamper": "Elige un Pokémon del Campamento"
   },
   "TradeSidePanel": {
     "backup": "Copia de seguridad de {{value1}}",
@@ -25,7 +23,6 @@
     "notSupportedInThisBrowser": "No es compatible con este navegador",
     "notConnected": "Sin conexión",
     "trading": "Intercambiando",
-    "connected": "Conectado",
     "gbLinkFirmwareGbaSwitchNeedsOrNewer": "Firmware de GB-Link {{value1}}: para GBA ↔ Switch se necesita la versión {{value2}} o posterior.",
     "enterUpdateMode": "Entrar en modo de actualización",
     "switchKeysRequired": "Se necesitan las claves de Switch",
@@ -42,8 +39,8 @@
     "chooseTheGameOrStorageSourceForThisSide": "Elige el juego o el almacenamiento de origen de este lado.",
     "gameOnTheGba": "Juego de la GBA",
     "chooseTheGame": "Elige el juego…",
-    "fireredLeafgreenOrEmerald": "FireRed, LeafGreen o Emerald",
-    "rubyOrSapphire": "Ruby o Sapphire",
+    "fireredLeafgreenOrEmerald": "$t(common:games.firered), $t(common:games.leafgreen) o $t(common:games.emerald)",
+    "rubyOrSapphire": "$t(common:games.ruby) o $t(common:games.sapphire)",
     "manualFirmwareSteps": "<firmwareLink>Descarga el firmware .uf2</firmwareLink>, pulsa Entrar en modo de actualización y copia el archivo en la unidad RPI-RP2 que aparecerá. Después, vuelve a conectar el dispositivo."
   },
   "tradeRules": {

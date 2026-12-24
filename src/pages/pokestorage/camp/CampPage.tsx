@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { i18n } from '../../../services/i18n'
+import { i18n, boxLabel } from '../../../services/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import type { PokemonNode, SaveSlot } from '../../../services/pkhex'
 import { activeGame } from '../../../services/activeGame'
 import type { CampPokemon } from '../../../services/storage'
 import { useAppNavigation } from '../../context/appNavigation'
 import { usePkHex } from '../../context/PkHexContext'
+import { incompatibleHack } from '../../../services/storage/adventureStore'
 import { useActiveGame } from '../../context/useActiveGame'
 import { Panel } from '../../hub/Panel'
 import { SitePage } from '../../hub/SitePage'
@@ -128,9 +129,9 @@ export function CampPage({
   const [rightSite, setRightSite] = useState(
     destination?.name === 'campSites' ? (destination.site ?? 0) : 0
   )
-  // Phones page one grid through the save, then the Camp Sites (`rightSite`).
-  const [phoneOnCamp, setPhoneOnCamp] = useState(
-    destination?.name === 'campSites'
+  // Single-panel views page one grid through the save, then the Camp Sites (`rightSite`).
+  const [viewingSite, setViewingSite] = useState(
+    mode === 'campsite' || destination?.name === 'campSites'
   )
   const [selected, setSelected] = useState<PokemonNode | null>(null)
   const [located, setLocated] = useState<Place | null>(null)
@@ -145,6 +146,11 @@ export function CampPage({
     second?: number
   } | null>(null)
   const [message, setMessage] = useState(getMessage().view)
+  const [messageLanguage, setMessageLanguage] = useState(i18n.resolvedLanguage)
+  if (messageLanguage !== i18n.resolvedLanguage) {
+    setMessageLanguage(i18n.resolvedLanguage)
+    setMessage(getMessage()[tool])
+  }
   const [saving, setSaving] = useState(false)
   const [organizer, setOrganizer] = useState<StorageOrganizer | null>(null)
   const [filterView, setFilterView] = useState<FilterView | null>(null)
@@ -169,8 +175,13 @@ export function CampPage({
   // A game without a save goes back to Start, where one can be added.
   useEffect(() => {
     if (state.status === 'ready' && gameId && !save)
-      navigate(routeHref('start', { gameId }), { replace: true, guard: false })
-  }, [gameId, navigate, save, state.status])
+      navigate(
+        incompatibleHack(state.adventure)
+          ? routeHref('hub', { gameId })
+          : routeHref('start', { gameId }),
+        { replace: true, guard: false }
+      )
+  }, [gameId, navigate, save, state.status, state.adventure])
 
   const siteNodes = useMemo(() => {
     void state.revision
@@ -242,8 +253,9 @@ export function CampPage({
   )
 
   const hasGame = gameId !== null && save !== null
-  const leftKind: Page['kind'] = phone
-    ? hasGame && !phoneOnCamp
+  const singleGrid = phone || (tool === 'view' && filterView?.side !== 'right')
+  const leftKind: Page['kind'] = singleGrid
+    ? hasGame && !viewingSite
       ? 'save'
       : 'camp'
     : hasGame
@@ -252,7 +264,7 @@ export function CampPage({
   const rightKind = hasGame && mode === 'move' ? 'save' : 'camp'
   const pageCount = boxCount + 1
   const leftIndex =
-    leftKind === 'save' ? leftPage : phone ? rightSite : leftSite
+    leftKind === 'save' ? leftPage : singleGrid ? rightSite : leftSite
   const rightIndex = rightKind === 'save' ? rightSavePage : rightSite
 
   const pageOf = (side: Side): Page => {
@@ -274,8 +286,53 @@ export function CampPage({
       return siteNodes[place.site]?.[place.slot] ?? null
     if (!save) return null
     return place.page < boxCount
-      ? save.boxes[place.page].slots[place.slot]
+      ? (save.boxes[place.page]?.slots[place.slot] ?? null)
       : (save.party[place.slot] ?? null)
+  }
+  // Resolve the PC result once, after the requested save or site is loaded.
+  const [openedMatch, setOpenedMatch] = useState(false)
+  const match = destination?.match
+  if (
+    match &&
+    !openedMatch &&
+    state.status === 'ready' &&
+    ('camp' in match
+      ? !!adapter && !!camp
+      : save &&
+        gameId === match.gameId &&
+        (!match.adventureId || state.adventure?.id === match.adventureId))
+  ) {
+    setOpenedMatch(true)
+    const matches = (node: PokemonNode | null) =>
+      node?.species === match.species &&
+      node.form === match.form &&
+      node.originalTrainerId === match.originalTrainerId &&
+      node.nickname === match.nickname
+    const place: Place =
+      'camp' in match
+        ? {
+            kind: 'camp',
+            site: match.location.site,
+            slot: match.location.index,
+          }
+        : match.location === 'party'
+          ? {
+              kind: 'save',
+              page: boxCount,
+              slot: match.partySlot ?? save!.party.findIndex(matches),
+            }
+          : {
+              kind: 'save',
+              page: match.location.box,
+              slot: match.location.slot,
+            }
+    if (place.kind === 'save') setLeftPage(place.page)
+    const node = nodeAt(place)
+    if (node && matches(node)) {
+      setLocated(place)
+      setSelected(node)
+      setSummaryOpen(phone)
+    }
   }
   const isParty = (place: Place) =>
     place.kind === 'save' && place.page >= boxCount
@@ -283,11 +340,13 @@ export function CampPage({
     const kind = side === 'left' ? leftKind : rightKind
     const index = side === 'left' ? leftIndex : rightIndex
     if (kind === 'camp') return t('CampPage.campsite', { value1: index + 1 })
-    return index < boxCount ? save!.boxes[index].name : t('CampPage.party')
+    return index < boxCount
+      ? boxLabel(save!.boxes[index].name, index)
+      : t('CampPage.party')
   }
   const step = (side: Side, delta: number) => {
     setLocated(null)
-    if (phone) {
+    if (singleGrid) {
       // One grid: Box 1…n, Party, then each Camp Site. A pending move or
       // group stays picked, so it can be dropped in another box.
       const savePages = hasGame ? pageCount : 0
@@ -295,10 +354,10 @@ export function CampPage({
       const current = leftKind === 'save' ? leftPage : savePages + rightSite
       const next = (current + delta + total) % total
       if (next < savePages) {
-        setPhoneOnCamp(false)
+        setViewingSite(false)
         setLeftPage(next)
       } else {
-        setPhoneOnCamp(true)
+        setViewingSite(true)
         setRightSite(next - savePages)
       }
       return
@@ -310,7 +369,6 @@ export function CampPage({
     if (kind === 'save')
       (side === 'left' ? setLeftPage : setRightSavePage)(next)
     else (side === 'left' ? setLeftSite : setRightSite)(next)
-    cancel()
   }
   const boxNavigationOf = (side: Side) => {
     const page = pageOf(side)
@@ -514,7 +572,7 @@ export function CampPage({
   }
 
   const goMode = (next: 'move' | 'campsite' | 'trade') => {
-    cancel()
+    if (next === 'trade') cancel()
     navigate(
       routeHref('camp', {
         gameId,
@@ -597,19 +655,17 @@ export function CampPage({
         ? { kind: 'save', page: match.page, slot: match.slot }
         : { kind: 'camp', site: match.page, slot: match.slot }
     )
-    if (phone) {
-      setPhoneOnCamp(scope === 'camp')
+    if (phone || tool === 'view') {
+      setViewingSite(scope === 'camp')
       if (scope === 'camp') setRightSite(match.page)
       else setLeftPage(match.page)
     } else if (scope === 'save') {
-      if (side === 'right' && rightKind === 'save' && tool !== 'view')
-        setRightSavePage(match.page)
+      if (side === 'right' && rightKind === 'save') setRightSavePage(match.page)
       else setLeftPage(match.page)
-    } else if (!hasGame && (side === 'left' || tool === 'view')) {
+    } else if (!hasGame && side === 'left') {
       setLeftSite(match.page)
     } else {
       if (hasGame && rightKind !== 'camp') goMode('campsite')
-      if (tool === 'view') setTool('moveOne')
       setRightSite(match.page)
     }
   }
@@ -626,7 +682,7 @@ export function CampPage({
           pageName={(page) =>
             scope === 'camp'
               ? t('CampPage.campsite', { value1: page + 1 })
-              : (save?.boxes[page]?.name ?? '')
+              : boxLabel(save?.boxes[page]?.name ?? '', page)
           }
           onJump={(match) => jumpToMatch(scope, side, match)}
           onEdit={() => setOrganizer({ kind: 'filter', scope, side, criteria })}
@@ -642,7 +698,7 @@ export function CampPage({
         label={
           page.kind === 'save'
             ? t('common:actions.save')
-            : t('CampPage.campSite')
+            : t('common:storage.campSite')
         }
         title={titleOf(side)}
         source={page.kind}
@@ -702,16 +758,14 @@ export function CampPage({
         {t('CampPage.trade')}
       </button>
       <StorageToolsMenu targets={toolTargets} />
-      {state.dirty && (
-        <button
-          type="button"
-          className="camp-upload-btn camp-upload-btn--primary"
-          disabled={saving || offline}
-          onClick={() => void saveChanges()}
-        >
-          {saving ? t('common:actions.saving') : t('common:actions.save')}
-        </button>
-      )}
+      <button
+        type="button"
+        className="camp-upload-btn camp-upload-btn--primary"
+        disabled={!state.dirty || saving || offline}
+        onClick={() => void saveChanges()}
+      >
+        {saving ? t('common:actions.saving') : t('common:actions.save')}
+      </button>
     </>
   )
   const toolSelector = (
@@ -745,7 +799,7 @@ export function CampPage({
     </div>
   )
   const details = (onClose?: () => void) => (
-    <Panel label={t('CampPage.pokeMon')} className="camp-details">
+    <Panel label={t('common:pokemon.pokemon')} className="camp-details">
       <PokemonDetailsHeader pokemon={selected} onClose={onClose} />
       {selected ? (
         <PokemonDetails
@@ -763,13 +817,23 @@ export function CampPage({
 
   if (state.status === 'idle' || (!trading && state.status === 'loading'))
     return (
-      <SitePage page={t('CampPage.camp')} gameId={gameId} onBack={onBack}>
+      <SitePage
+        page={t('common:storage.camp')}
+        gameId={gameId}
+        trainerName={state.adventure?.save?.trainer}
+        onBack={onBack}
+      >
         <p role="status">{t('common:actions.loading')}</p>
       </SitePage>
     )
   if (!trading && state.status === 'error')
     return (
-      <SitePage page={t('CampPage.camp')} gameId={gameId} onBack={onBack}>
+      <SitePage
+        page={t('common:storage.camp')}
+        gameId={gameId}
+        trainerName={state.adventure?.save?.trainer}
+        onBack={onBack}
+      >
         <p role="alert">
           {state.error?.message ?? t('CampPage.theSaveCouldNotBeLoaded')}
         </p>
@@ -778,15 +842,9 @@ export function CampPage({
 
   return (
     <SitePage
-      page={t('CampPage.camp')}
+      page={t('common:storage.camp')}
       gameId={gameId}
-      adventureName={
-        state.adventure
-          ? state.adventure.save?.trainer ||
-            state.adventure.name ||
-            t('arcade:adventures.original')
-          : undefined
-      }
+      trainerName={state.adventure?.save?.trainer}
       onBack={sorting ? () => setSortBox(null) : onBack}
       bodyClassName="camp-site-body"
     >
@@ -868,7 +926,7 @@ export function CampPage({
                   </button>
                   <p className="camp-mode-pill">
                     {mode === 'campsite'
-                      ? t('CampPage.campSite')
+                      ? t('common:storage.campSite')
                       : t('CampPage.boxes', { value1: getGameLabel(gameId!) })}
                   </p>
                   <button

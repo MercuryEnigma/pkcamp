@@ -1,55 +1,33 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { activeGame } from '../../../services/activeGame'
 import { collections } from '../../../services/collections'
 import { ROSTER, type Gen3GameId } from '../../../services/saveLibrary'
-import type { AdventureListing } from '../../../services/storage/adventureStore'
-import { usePkHex } from '../../context/PkHexContext'
+import type { Adventure } from '../../../services/storage/adventureStore'
+import { useAdventureSelection } from '../../context/useAdventureSelection'
 import { useConfirmNavigation } from '../navigationGuard'
 import { storageErrorMessage, useStorageProvider } from '../useStorage'
 import { getGameLabel } from '../gameDisplay'
+import { AdventureList } from '../AdventureList'
 import { downloadFile } from './downloadFile'
 
 const GAMES = ROSTER[3] as readonly Gen3GameId[]
 
 export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
-  const { t } = useTranslation('arcade')
+  const { t } = useTranslation(['arcade', 'common'] as const)
   const gameSelectId = useId()
-  const adventureSelectId = useId()
   const { provider, ready } = useStorageProvider()
-  const { adapter } = usePkHex()
   const confirm = useConfirmNavigation()
   const [gameId, setGameId] = useState(current ?? GAMES[0])
-  const [listing, setListing] = useState<AdventureListing | null>(null)
-  const [selection, setSelection] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const store = provider.adventures
-  const row = listing?.adventures.find(
-    (adventure) => adventure.id === selection
-  )
+  const selectionService = ready ? store?.selection(gameId) : undefined
+  const { listing, error: loadError } = useAdventureSelection(selectionService)
 
-  useEffect(() => {
-    if (!ready || !store) return
-    let live = true
-    store
-      .list(gameId)
-      .then((result) => {
-        if (!live) return
-        setListing(result)
-        setSelection(result.activeId)
-      })
-      .catch((cause) => {
-        if (live) setError(storageErrorMessage(cause))
-      })
-    return () => {
-      live = false
-    }
-  }, [gameId, ready, store])
-
-  async function apply() {
-    if (!store || !selection || busy || !confirm()) return
+  async function apply(selection: string) {
+    if (!selectionService || !selection || busy || !confirm()) return
     const snapshot = activeGame.getSnapshot()
     if (
       snapshot.dirty &&
@@ -61,17 +39,15 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
     setError(null)
     setMessage(null)
     try {
-      await store.setActive({ gameId, adventureId: selection })
+      await selectionService.select(selection)
       if (
-        adapter &&
-        snapshot.provider === provider &&
-        snapshot.gameId === gameId
-      ) {
-        await activeGame.select(gameId, provider, adapter, selection)
-      }
+        snapshot.dirty &&
+        snapshot.gameId === gameId &&
+        activeGame.getSnapshot() === snapshot
+      )
+        activeGame.discardDraft()
       if (snapshot.gameId !== gameId)
         void collections.refreshSource(provider, gameId)
-      setListing((previous) => previous && { ...previous, activeId: selection })
       setMessage(t('adventures.isActive'))
     } catch (cause) {
       setError(storageErrorMessage(cause))
@@ -80,10 +56,10 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
     }
   }
 
-  async function manage(action: 'download' | 'restore') {
+  async function manage(row: Adventure, action: 'download' | 'restore') {
     if (!store || !row || !row.save || busy) return
     const ref = { gameId, adventureId: row.id }
-    const name = row.name || t('adventures.original')
+    const name = row.save.trainer || row.name || t('adventures.original')
     if (
       action === 'restore' &&
       (!confirm() || !window.confirm(t('adventures.confirmRestore', { name })))
@@ -103,16 +79,6 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
           setMessage(t('adventures.noPrevious'))
           return
         }
-        setListing(await store.list(gameId))
-        const snapshot = activeGame.getSnapshot()
-        if (
-          adapter &&
-          snapshot.gameId === gameId &&
-          snapshot.adventure?.id === row.id &&
-          snapshot.provider === provider &&
-          !snapshot.dirty
-        )
-          await activeGame.select(gameId, provider, adapter, row.id, true)
         setMessage(t('adventures.restored'))
       }
     } catch (cause) {
@@ -124,7 +90,7 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
 
   return (
     <section className="lab-settings-module lab-adventure-settings">
-      <h3>{t('adventures.settingsTitle')}</h3>
+      <h3>{t('common:storage.adventures')}</h3>
       <p>{t('adventures.settingsNote')}</p>
       <label className="camp-settings-field" htmlFor={gameSelectId}>
         <span>{t('adventures.game')}</span>
@@ -136,7 +102,6 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
           onChange={(event) => {
             const value = GAMES.find((game) => game === event.target.value)
             if (!value) return
-            setListing(null)
             setMessage(null)
             setError(null)
             setGameId(value)
@@ -149,56 +114,62 @@ export function AdventureSettings({ current }: { current: Gen3GameId | null }) {
           ))}
         </select>
       </label>
-      <label className="camp-settings-field" htmlFor={adventureSelectId}>
-        <span>{t('adventures.adventure')}</span>
-        <select
-          className="camp-select"
-          id={adventureSelectId}
-          value={selection}
-          disabled={!listing || busy}
-          onChange={(event) => {
-            setSelection(event.target.value)
-            setMessage(null)
-          }}
+      {!listing && !error && !loadError && (
+        <p role="status">{t('adventures.loading')}</p>
+      )}
+      {listing && (
+        <section
+          className="lab-adventure-list"
+          aria-label={t('adventures.adventure')}
         >
-          {listing?.adventures.map((row) => (
-            <option key={row.id} value={row.id}>
-                {row.name || t('adventures.original')}
-                {row.save?.trainer ? ` · ${row.save.trainer}` : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        className="camp-upload-btn camp-upload-btn--primary"
-        disabled={!listing || busy || selection === listing.activeId}
-        onClick={() => void apply()}
-      >
-        {t('adventures.setActive')}
-      </button>
-      {row?.save && (
-        <div className="camp-local-actions">
-          <button
-            type="button"
-            className="camp-upload-btn"
-            disabled={busy}
-            onClick={() => void manage('download')}
-          >
-            {t('actions.downloadSav')}
-          </button>
-          <button
-            type="button"
-            className="camp-upload-btn"
-            disabled={busy}
-            onClick={() => void manage('restore')}
-          >
-            {t('adventures.restorePrevious')}
-          </button>
-        </div>
+          {!listing.adventures.some((row) => row.save) && (
+            <p>{t('adventures.empty')}</p>
+          )}
+          <AdventureList
+            game={getGameLabel(gameId)}
+            rows={listing.adventures.filter((row) => row.save)}
+            activeId={listing.activeId}
+            actions={(row, active) => (
+              <div className="lab-adventure-actions">
+                {!active && (
+                  <button
+                    type="button"
+                    className="camp-upload-btn camp-upload-btn--primary"
+                    disabled={busy}
+                    onClick={() => void apply(row.id)}
+                  >
+                    {t('adventures.setActive')}
+                  </button>
+                )}
+                {row.save && (
+                  <>
+                    <button
+                      type="button"
+                      className="camp-upload-btn"
+                      disabled={busy}
+                      onClick={() => void manage(row, 'download')}
+                    >
+                      {t('common:actions.downloadSave')}
+                    </button>
+                    <button
+                      type="button"
+                      className="camp-upload-btn"
+                      disabled={busy}
+                      onClick={() => void manage(row, 'restore')}
+                    >
+                      {t('adventures.restorePrevious')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          />
+        </section>
       )}
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
+      {(error || loadError) && (
+        <p role="alert">{error ?? storageErrorMessage(loadError)}</p>
+      )}
     </section>
   )
 }

@@ -68,7 +68,7 @@ export function TradePanel({
         value.device === 'gb-link' ? gbLinkTradeDevice : esp32TradeDevice
       if (device.state === 'trading') return t('TradeSidePanel.trading')
       return device.state === 'connected'
-        ? t('TradeSidePanel.connected')
+        ? t('common:status.connected')
         : t('TradeSidePanel.notConnected')
     }
     return (

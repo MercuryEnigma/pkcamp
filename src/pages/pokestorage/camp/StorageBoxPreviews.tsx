@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { boxLabel } from '../../../services/i18n'
 import { useTranslation } from 'react-i18next'
 import type { BoxNode } from '../../../services/pkhex'
 
@@ -19,7 +20,8 @@ export function StorageBoxPreviews({
   onSelect: (box: number) => void
 }) {
   const { t } = useTranslation(['camp', 'common'] as const)
-  return boxes.map(({ name, slots }, index) => {
+  return boxes.map(({ name: original, slots }, index) => {
+    const name = boxLabel(original, index)
     const occupied = slots.filter(Boolean).length
     const full = occupied > 0 && occupied === slots.length
     const matches = matchCounts?.[index]

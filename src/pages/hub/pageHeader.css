@@ -80,9 +80,12 @@
     display: none;
   }
   .site-page-right {
-    flex: 1 0 min-content;
-    grid-template-columns: minmax(min-content, 1fr) auto;
-    gap: 0.5rem;
+    /* Wrap the actions under longer translated titles before clipping the game. */
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.15rem 0.5rem;
     min-width: 0;
     padding-inline: 1.25rem 0.5rem;
     clip-path: polygon(0.85rem 0, 100% 0, 100% 100%, 0 100%);
@@ -91,6 +94,10 @@
     gap: 0.35rem;
   }
   .site-page-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-size: 1rem;
   }
   .site-page-actions .camp-dropbox-badge,
@@ -100,34 +107,29 @@
   }
 }
 
-.site-adventure-switch {
-  min-height: 44px;
-  max-width: 100%;
-  margin-inline-start: 0.5rem;
-  padding-inline: 0.55rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: var(--camp-surface);
+.site-page-trainer {
+  user-select: none;
   color: var(--camp-leaf-text);
-  font: inherit;
-  cursor: pointer;
-  text-overflow: ellipsis;
-  overflow: hidden;
+}
+.site-page-trainer::before {
+  content: ' · ';
 }
 
 @media (max-width: 34rem) {
-  .site-page-game:has(.site-adventure-switch) {
-    display: flex;
-    flex: 0 1 auto;
+  .site-page-game:has(.site-page-trainer) {
+    display: block;
+    flex: 0 0 auto;
+    max-width: 28vw;
     min-width: 0;
     padding: 0;
-    font-size: 0;
-  }
-  .site-adventure-switch {
-    min-width: 0;
-    max-width: 24vw;
-    margin-inline: 0;
-    align-self: center;
     font-size: 0.8rem;
+  }
+  .site-page-trainer {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .site-page-trainer::before {
+    content: none;
   }
 }

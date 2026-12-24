@@ -211,7 +211,11 @@ export function StorageCriteriaEditor({
   initial: StorageCriteria
   onApply: (criteria: StorageCriteria) => void
 }) {
-  const { t, i18n } = useTranslation(['camp', 'pokemon-details'] as const)
+  const { t, i18n } = useTranslation([
+    'camp',
+    'pokemon-details',
+    'common',
+  ] as const)
   const [draft, setDraft] = useState(initial)
   const [group, setGroup] = useState<SearchGroup>('pokemon')
   // Field labels follow the language; keeping the fields lets each picker keep its options.
@@ -241,7 +245,7 @@ export function StorageCriteriaEditor({
   const categories: [SearchGroup, string][] = [
     ['pokemon', t('StorageOrganize.pokemon')],
     ['details', t('StorageOrganize.detailedSettings')],
-    ['stats', t('pokemon-details:PokemonDetails.stats')],
+    ['stats', t('common:pokemon.stats')],
   ]
   const stats = fields.filter(({ id }) => id.includes('.'))
   const visible =

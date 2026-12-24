@@ -16,9 +16,7 @@ export class SpritePreloader {
     this.load = load
     this.concurrency = concurrency
     if (!Number.isInteger(concurrency) || concurrency < 1)
-      throw new Error(
-        'Sprite concurrency must be a positive integer.'
-      )
+      throw new Error(i18n.t('services:messages.concurrency'))
   }
 
   preload(paths: readonly string[]) {

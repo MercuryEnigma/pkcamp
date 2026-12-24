@@ -374,7 +374,7 @@ try {
     .getByRole('button', { name: 'Advanced options', exact: true })
     .click()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download SAV', exact: true }).click()
+  await page.getByRole('button', { name: 'Download save', exact: true }).click()
   const actual = await readFile(await (await download).path())
   const expected = await page.evaluate(() =>
     Array.from(window.testArcadeCore.saveBytes)

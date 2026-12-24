@@ -31,7 +31,7 @@ it('renders all five Spanish game names in the chooser, accessible labels, and s
       <GameCartridge
         gameId={gameId}
         saveStatus="Partida lista"
-        romStatus="Falta la ROM"
+        romStatus="Falta la ROM del juego"
         romReady={false}
         onSelect={() => {}}
         onRom={() => {}}
@@ -40,7 +40,7 @@ it('renders all five Spanish game names in the chooser, accessible labels, and s
     expect(cartridge).toContain(`aria-hidden="true">${name}</span>`)
     expect(cartridge).toContain(`aria-label="${name}: Partida lista"`)
     expect(cartridge).toContain(
-      `aria-label="${name}: Falta la ROM. Añadir una ROM."`
+      `aria-label="${name}: Falta la ROM del juego. Añadir la ROM del juego."`
     )
     expect(cartridge).toContain(`data-version="${id}"`)
     const header = renderToStaticMarkup(

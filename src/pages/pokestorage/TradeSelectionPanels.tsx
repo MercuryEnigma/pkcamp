@@ -1,3 +1,4 @@
+import { boxLabel } from '../../services/i18n'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import type { SaveGame } from '../../services/pkhex'
@@ -272,7 +273,7 @@ export function SaveSelectionPanel({
           current: boxIndex + 1,
           total: game.boxes.length,
         })}
-        name={box.name}
+        name={boxLabel(box.name, boxIndex)}
         label={t('TradeSelectionPanels.room')}
         onCycle={(delta) =>
           setBoxIndex(
@@ -384,11 +385,7 @@ export function CampSelectionPanel({
   }
   if (message) return <p className="camp-trade-note">{message}</p>
   if (!adapter || entries.every((entry) => entry === null)) {
-    return (
-      <p className="camp-trade-note">
-        {t('TradeSelectionPanels.noCampingPokeMonAreStored')}
-      </p>
-    )
+    return <p className="camp-trade-note">{t('common:storage.campIsEmpty')}</p>
   }
 
   const siteCount = Math.max(1, Math.ceil(entries.length / CAMP_SITE_SIZE))
@@ -405,7 +402,7 @@ export function CampSelectionPanel({
           total: siteCount,
         })}
         name={t('TradeSelectionPanels.chooseOneCamper')}
-        label={t('TradeSelectionPanels.campSite')}
+        label={t('common:storage.campSite')}
         onCycle={(delta) =>
           setSiteIndex((current) => (current + delta + siteCount) % siteCount)
         }

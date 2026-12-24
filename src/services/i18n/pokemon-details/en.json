@@ -1,20 +1,12 @@
 {
   "PokemonDetails": {
     "shinyPokeMon": "Shiny Pokémon",
-    "pokeMon": "Pokémon",
     "closeSummary": "Close summary",
     "lv": "Lv. {{level}}",
     "genderlessOrUnknown": "Genderless or unknown",
-    "originalTrainer": "Original trainer",
-    "trainerId": "Trainer ID",
     "sid": "SID",
-    "ribbons": "Ribbons",
     "noRibbons": "No ribbons",
-    "ability": "Ability",
-    "heldItem": "Held item",
     "noHeldItem": "No held item",
-    "nature": "Nature",
-    "moves": "Moves",
     "noMoves": "No moves",
     "pp": "PP {{pp}}",
     "hp": "HP",
@@ -23,7 +15,6 @@
     "spAtk": "Sp. Atk",
     "spDef": "Sp. Def",
     "speed": "Speed",
-    "stats": "Stats",
     "stat": "Stat",
     "iv": "IV",
     "ev": "EV"
@@ -33,9 +24,9 @@
     "lv": "Lv. {{level}}"
   },
   "pokemonDetailsPages": {
-    "overview": "Overview",
-    "movesTraits": "Moves & traits",
-    "stats": "Stats"
+    "overview": "$t(common:pokemon.overview)",
+    "movesTraits": "$t(common:pokemon.movesTraits)",
+    "stats": "$t(common:pokemon.stats)"
   },
   "natures": {
     "Hardy": "Hardy",

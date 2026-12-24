@@ -386,7 +386,7 @@ export function useSettingsForm({
         }
       }
       if (Object.keys(files).length === 0) {
-        setMessage(t('useSettingsForm.theGbaLodgeCampsiteIsEmpty'))
+        setMessage(t('common:storage.campIsEmpty'))
         return
       }
       const zipped = zipSync(files)

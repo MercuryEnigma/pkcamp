@@ -42,7 +42,6 @@ const exceptions = new Map([
   ['Switch', 'Console name'],
   ['Game Boy Advance', 'Console name'],
   ['GBA', 'Console abbreviation'],
-  ['ROM', 'File-format abbreviation'],
   ['PC', 'In-game device name'],
   ['A', 'Controller button'],
   ['B', 'Controller button'],
@@ -62,7 +61,7 @@ export function findHardcodedCopy(source, filename = 'screen.tsx') {
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX
+    filename.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   )
   const violations = []
   function report(node, text) {
@@ -122,6 +121,29 @@ export function findHardcodedCopy(source, filename = 'screen.tsx') {
   }
   function walk(node) {
     if (ts.isJsxText(node)) report(node, node.text)
+    // Service errors can be surfaced directly in a dialog or status row.
+    if (
+      ts.isNewExpression(node) &&
+      /^(Error|RangeError|TypeError|UnsupportedRomError)$/.test(
+        node.expression.getText(ast)
+      ) &&
+      node.arguments?.[0]
+    )
+      expression(node.arguments[0])
+    if (
+      ts.isCallExpression(node) &&
+      /^(?:window\.)?(?:alert|confirm|prompt|setError|setMessage)$/.test(
+        node.expression.getText(ast)
+      ) &&
+      node.arguments[0]
+    )
+      expression(node.arguments[0])
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      /\.(textContent|innerText|title)$/.test(node.left.getText(ast))
+    )
+      expression(node.right)
     if (
       ts.isJsxAttribute(node) &&
       (presentationAttributes.has(node.name.getText(ast)) ||
@@ -150,8 +172,10 @@ export function checkFiles(root = 'src') {
     .readdirSync(root, { recursive: true })
     .filter(
       (file) =>
-        file.endsWith('.tsx') &&
-        !/(^|\/)(vendor|generated)\/|\.(test|spec)\.tsx$/.test(file)
+        /\.tsx?$/.test(file) &&
+        !file.endsWith('.d.ts') &&
+        !file.endsWith('mockBackend.ts') &&
+        !/(^|\/)(vendor|generated)\/|\.(test|spec)\.tsx?$/.test(file)
     )
     .flatMap((file) => {
       const filename = path.join(root, file)
@@ -203,29 +227,27 @@ export function findUnusedKeys(root = 'src') {
     })(ast)
   }
   const catalogs = path.join(root, 'services/i18n')
-  return fs
-    .readdirSync(catalogs, { withFileTypes: true })
-    .filter((entry) =>
-      fs.existsSync(path.join(catalogs, entry.name, 'en.json'))
-    )
-    .flatMap(({ name: namespace }) =>
-      catalogKeys(
-        JSON.parse(
-          fs.readFileSync(path.join(catalogs, namespace, 'en.json'), 'utf8')
-        )
+  // Follow namespace-qualified i18next references in catalog strings too.
+  const keys = []
+  for (const namespace of fs.readdirSync(catalogs)) {
+    const file = path.join(catalogs, namespace, 'en.json')
+    if (!fs.existsSync(file)) continue
+    const source = fs.readFileSync(file, 'utf8')
+    for (const [, reference] of source.matchAll(/\$t\(([\w-]+:[\w.-]+)\)/g))
+      literals.add(reference)
+    for (const key of catalogKeys(JSON.parse(source)))
+      keys.push({ namespace, key })
+  }
+  return keys.flatMap(({ namespace, key }) => {
+    const full = `${namespace}:${key}`
+    const used =
+      literals.has(key) ||
+      literals.has(full) ||
+      prefixes.some(
+        (prefix) => key.startsWith(prefix) || full.startsWith(prefix)
       )
-        .filter((key) => {
-          const full = `${namespace}:${key}`
-          return (
-            !literals.has(key) &&
-            !literals.has(full) &&
-            !prefixes.some(
-              (prefix) => key.startsWith(prefix) || full.startsWith(prefix)
-            )
-          )
-        })
-        .map((key) => `${namespace}:${key}`)
-    )
+    return used ? [] : [full]
+  })
 }
 
 if (

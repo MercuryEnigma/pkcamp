@@ -28,7 +28,7 @@ describe('Arcade GBA ROM identity', () => {
     expect(identifyArcadeRom(rom('bad!'))).toBeNull()
     expect(identifyArcadeRom(rom('AGBE'))).toBeNull()
     expect(() => assertArcadeRomMatchesGame('ruby', rom('BPEE'))).toThrow(
-      'not ruby'
+      'Choose one for Ruby'
     )
     expect(() => assertArcadeRomMatchesGame('ruby', new Uint8Array(1))).toThrow(
       'not a supported Pokémon'

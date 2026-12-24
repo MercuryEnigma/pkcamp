@@ -19,9 +19,8 @@ import './siteComponents.css'
 export function SitePage({
   page,
   gameId,
-  adventureName,
+  trainerName,
   onBack,
-  onAdventures,
   onOpenSettings,
   headerInert,
   className,
@@ -30,9 +29,8 @@ export function SitePage({
 }: {
   page: string
   gameId: Gen3GameId | null
-  adventureName?: string
+  trainerName?: string | null
   onBack: () => void
-  onAdventures?: () => void
   onOpenSettings?: () => void
   headerInert?: boolean
   className?: string
@@ -50,19 +48,8 @@ export function SitePage({
         <PageHeader
           page={page}
           gameId={gameId}
-          adventureName={adventureName}
+          trainerName={trainerName}
           inert={headerInert}
-          onAdventures={
-            onAdventures ??
-            (() =>
-              navigate(
-                routeHref('lab', {
-                  gameId,
-                  mode: 'settings',
-                  tab: 'adventures',
-                })
-              ))
-          }
           onBack={onBack}
           // The badge has already confirmed leaving.
           onOpenSettings={

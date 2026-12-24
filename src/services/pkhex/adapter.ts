@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 /**
  * Public adapter boundary for reading Pokemon save files.
  *
@@ -58,11 +59,15 @@ export interface PokemonSaveAdapter {
 function assertValidIndex(
   slots: unknown[],
   index: number,
-  label: string
+  label: 'box' | 'boxSlot' | 'partySlot'
 ): void {
   if (!Number.isInteger(index) || index < 0 || index >= slots.length) {
     throw new RangeError(
-      `${label} index ${index} is out of bounds (0..${slots.length - 1})`
+      i18n.t('services:messages.bounds', {
+        label: i18n.t(`services:messages.${label}`),
+        index,
+        last: slots.length - 1,
+      })
     )
   }
 }
@@ -87,21 +92,12 @@ export function initializePokemonSaveAdapter(
       let disposed = false
 
       const requireOpen = (): void => {
-        if (disposed)
-          throw new Error('Cannot use a disposed save')
+        if (disposed) throw new Error(i18n.t('services:messages.closed'))
       }
       const slotAt = (location: BoxLocation): SaveSlot => {
-        assertValidIndex(
-          data.boxes,
-          location.box,
-          'Box'
-        )
+        assertValidIndex(data.boxes, location.box, 'box')
         const box = data.boxes[location.box]
-        assertValidIndex(
-          box.slots,
-          location.slot,
-          'Box slot'
-        )
+        assertValidIndex(box.slots, location.slot, 'boxSlot')
         return box.slots[location.slot]
       }
       const writeSlot = (location: BoxLocation, pokemon: SaveSlot): void => {
@@ -120,7 +116,7 @@ export function initializePokemonSaveAdapter(
           const destination = slotAt(to)
           if (locationKey(from) === locationKey(to)) return
           if (source === null)
-            throw new Error('Cannot move an empty box slot')
+            throw new Error(i18n.t('services:messages.empty'))
 
           writeSlot(to, source)
           writeSlot(from, destination)
@@ -128,9 +124,7 @@ export function initializePokemonSaveAdapter(
         movePokemonGroup(moves: readonly PokemonMove[]): void {
           requireOpen()
           if (moves.length === 0)
-            throw new Error(
-              'A group move must contain at least one slot'
-            )
+            throw new Error(i18n.t('services:messages.group'))
 
           const sourceKeys = new Set<string>()
           const destinationKeys = new Set<string>()
@@ -138,24 +132,24 @@ export function initializePokemonSaveAdapter(
             const fromKey = locationKey(from)
             const toKey = locationKey(to)
             if (sourceKeys.has(fromKey))
-              throw new Error(`Duplicate group-move source ${fromKey}`)
+              throw new Error(
+                i18n.t('services:messages.source', { slot: fromKey })
+              )
             if (destinationKeys.has(toKey))
-              throw new Error(`Duplicate group-move destination ${toKey}`)
+              throw new Error(
+                i18n.t('services:messages.destination', { slot: toKey })
+              )
             sourceKeys.add(fromKey)
             destinationKeys.add(toKey)
             return { from, to, pokemon: slotAt(from), destination: slotAt(to) }
           })
 
           if (!snapshot.some(({ pokemon }) => pokemon !== null)) {
-            throw new Error(
-              'Cannot move a group containing only empty slots'
-            )
+            throw new Error(i18n.t('services:messages.emptyGroup'))
           }
           for (const { to, destination } of snapshot) {
             if (destination !== null && !sourceKeys.has(locationKey(to))) {
-              throw new Error(
-                'Group move destination overlaps a Pokémon outside the selected group'
-              )
+              throw new Error(i18n.t('services:messages.overlap'))
             }
           }
 
@@ -197,7 +191,7 @@ export function initializePokemonSaveAdapter(
       slotIndex: number,
       pokemon: PokemonNode | null
     ): PartyNode {
-      assertValidIndex(party, slotIndex, 'Party slot')
+      assertValidIndex(party, slotIndex, 'partySlot')
       const next = party.slice()
       next[slotIndex] = pokemon
       return next
@@ -208,7 +202,7 @@ export function initializePokemonSaveAdapter(
       slotIndex: number,
       pokemon: PokemonNode | null
     ): BoxNode {
-      assertValidIndex(box.slots, slotIndex, 'Box slot')
+      assertValidIndex(box.slots, slotIndex, 'boxSlot')
       const slots = box.slots.slice()
       slots[slotIndex] = pokemon
       return { name: box.name, slots }

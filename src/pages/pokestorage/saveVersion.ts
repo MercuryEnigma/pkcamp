@@ -1,4 +1,4 @@
-import { i18n } from '../../services/i18n'
+import { i18n, saveVersionLabel } from '../../services/i18n'
 import type { SaveGame } from '../../services/pkhex'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import { getGameLabel } from './gameDisplay'
@@ -28,7 +28,7 @@ export function assertSaveMatchesCabin(
   if (!matches) {
     throw new Error(
       i18n.t('services:activeGame.thisIsASaveNotASave', {
-        aggregated: save.version.aggregated,
+        aggregated: saveVersionLabel(save.version.aggregated),
         value2: getGameLabel(gameId),
       })
     )

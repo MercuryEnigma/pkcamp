@@ -10,6 +10,12 @@ main app's external sprite hosts. `playerMain` validates `?game=` and opens
 adventure's ROM and save, checks the ROM with `assertArcadeRomMatchesGame`, and
 boots it with `startMgbaSession` from the emulator service.
 
+Arcade and Lab Settings share one active adventure per game and provider.
+The picker waits for selection to persist before navigation. Direct run links
+also select the adventure before loading files. Starting mGBA records play
+time and pins the ROM without changing selection. Save writes always target
+the running adventure, even if another tab selects a different one.
+
 When mGBA reports a save, the player waits for it to settle and keeps it only if
 `checkGen3Save` finds a complete newest slot. `arcadeSync` then writes one save
 at a time to the provider captured at startup, compares Camp's save with its

@@ -3,7 +3,7 @@ import {
   formatList,
   formatRelativeTime,
 } from '../../../services/i18n/format'
-import { i18n } from '../../../services/i18n'
+import { i18n, displayTerm, boxLabel } from '../../../services/i18n'
 import type { SpriteRequest } from '../../../services/sprites'
 import type { Gen3GameId, GameId } from '../../../services/saveLibrary'
 import { DEX_NAME } from '../dexNames'
@@ -119,6 +119,12 @@ function joinOr(values: string[]): string {
   return formatList(values, 'disjunction')
 }
 
+function displayConstraint(field: ConstraintField, c: Constraint): Constraint {
+  const localize = (v: Scalar) =>
+    typeof v === 'string' ? displayTerm(field, v) : v
+  return Array.isArray(c) ? c.map(localize) : localize(c)
+}
+
 const DESCRIBERS: Record<
   ConstraintField,
   (constraint: Constraint, constraints: EntryConstraints) => string
@@ -218,7 +224,7 @@ export function describeRequirements(constraints: EntryConstraints): string[] {
     const constraint = constraints[field]
     return constraint === undefined
       ? []
-      : [DESCRIBERS[field](constraint, constraints)]
+      : [DESCRIBERS[field](displayConstraint(field, constraint), constraints)]
   })
 }
 
@@ -244,7 +250,7 @@ const getFields = (): Record<
   [string, (constraint: Constraint, constraints: EntryConstraints) => string]
 > => ({
   species: [
-    i18n.t('collections:entryDisplay.species2'),
+    i18n.t('common:pokemon.species'),
     (c) =>
       joinOr(
         toList(c).map((v) =>
@@ -253,45 +259,42 @@ const getFields = (): Record<
       ),
   ],
   form: [
-    i18n.t('collections:entryDisplay.form2'),
+    i18n.t('common:pokemon.form'),
     (c, all) => joinOr(toList(c).map((v) => formLabel(singleSpecies(all), v))),
   ],
   gender: [
-    i18n.t('collections:entryDisplay.gender2'),
+    i18n.t('common:pokemon.gender'),
     (c) => joinOr(toList(c).map(String)),
   ],
-  shiny: [i18n.t('collections:entryDisplay.shiny2'), yesNo],
-  isEgg: [i18n.t('collections:entryDisplay.egg2'), yesNo],
-  level: [
-    i18n.t('collections:entryDisplay.level2'),
-    (c) => joinOr(toList(c).map(String)),
-  ],
+  shiny: [i18n.t('common:pokemon.shiny'), yesNo],
+  isEgg: [i18n.t('common:pokemon.egg'), yesNo],
+  level: [i18n.t('common:pokemon.level'), (c) => joinOr(toList(c).map(String))],
   nickname: [
-    i18n.t('collections:entryDisplay.nickname2'),
+    i18n.t('common:pokemon.nickname'),
     (c) => joinOr(toList(c).map(String)),
   ],
   ot: [
-    i18n.t('collections:entryDisplay.originalTrainer2'),
+    i18n.t('common:pokemon.originalTrainer'),
     (c) => joinOr(toList(c).map(String)),
   ],
   id: [
-    i18n.t('collections:entryDisplay.trainerId'),
+    i18n.t('common:pokemon.trainerId'),
     (c) => joinOr(toList(c).map(String)),
   ],
   item: [
-    i18n.t('collections:entryDisplay.heldItem2'),
+    i18n.t('common:pokemon.heldItem'),
     (c) => joinOr(toList(c).map(String)),
   ],
   ability: [
-    i18n.t('collections:entryDisplay.ability2'),
+    i18n.t('common:pokemon.ability'),
     (c) => joinOr(toList(c).map(String)),
   ],
   nature: [
-    i18n.t('collections:entryDisplay.nature2'),
+    i18n.t('common:pokemon.nature'),
     (c) => joinOr(toList(c).map(String)),
   ],
-  moves: [i18n.t('collections:entryDisplay.move'), anyOf],
-  ribbons: [i18n.t('collections:entryDisplay.ribbon'), anyOf],
+  moves: [i18n.t('common:pokemon.move'), anyOf],
+  ribbons: [i18n.t('common:pokemon.ribbon'), anyOf],
   all_moves: [i18n.t('collections:entryDisplay.allMoves'), allOf],
   all_ribbons: [i18n.t('collections:entryDisplay.allRibbons'), allOf],
 })
@@ -305,12 +308,13 @@ export function requirementFields(
     const describer = getFields()[field]
     if (constraint === undefined || !describer) return []
     const [label, describe] = describer
+    const displayed = displayConstraint(field, constraint)
     return [
       {
         label,
-        value: describe(constraint, constraints),
+        value: describe(displayed, constraints),
         // Each value on its own, so a long list can show just the first.
-        values: toList(constraint).map((v) => describe(v, constraints)),
+        values: toList(displayed).map((v) => describe(v, constraints)),
       },
     ]
   })
@@ -325,9 +329,7 @@ export function describeSource(source: {
   const game = getGameLabel(source.gameId as Gen3GameId) ?? source.gameId
   if (source.location === 'party')
     return i18n.t('collections:entryDisplay.party', { game: game })
-  const box =
-    source.boxName ||
-    i18n.t('collections:entryDisplay.box', { value1: source.location.box + 1 })
+  const box = boxLabel(source.boxName ?? '', source.location.box)
   return i18n.t('collections:entryDisplay.slot', {
     game: game,
     box: box,
@@ -364,7 +366,7 @@ export const getStatusFilters = (): {
   value: StatusFilter
   label: string
 }[] => [
-  { value: 'all', label: i18n.t('collections:entryDisplay.all') },
+  { value: 'all', label: i18n.t('common:actions.all') },
   { value: 'registered', label: i18n.t('collections:registered') },
   { value: 'missing', label: i18n.t('collections:entryDisplay.missing') },
   { value: 'visiting', label: i18n.t('collections:entryDisplay.visiting') },

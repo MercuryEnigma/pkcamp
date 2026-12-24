@@ -285,9 +285,7 @@ export class BrowserGbLinkTransport implements GbLinkTransport {
 
   async sendData(payload: Uint8Array): Promise<void> {
     if (payload.length > GB_LINK_MAX_PAYLOAD) {
-      throw new RangeError(
-        'A GB-Link data payload cannot exceed 64 bytes.'
-      )
+      throw new RangeError(i18n.t('services:messages.payload'))
     }
     await this.write(GB_LINK_SERIAL_CHANNEL.data, DATA_ENDPOINT, payload)
   }

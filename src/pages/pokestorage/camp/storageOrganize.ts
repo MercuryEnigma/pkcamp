@@ -1,4 +1,4 @@
-import { i18n, itemName, moveName } from '../../../services/i18n'
+import { i18n, displayTerm, itemName, moveName } from '../../../services/i18n'
 import { locale } from '../../../services/i18n/format'
 import { natureName } from '../../../services/i18n/pokemonTerms'
 import type {
@@ -83,7 +83,7 @@ function option(id: string | number, label: string): StorageOption {
 function itemLabel(pokemon: PokemonNode): string {
   if (pokemon.heldItem === 0)
     return i18n.t('pokemon-details:PokemonDetails.noHeldItem')
-  const label = itemName(pokemon.heldItem)
+  const label = itemName(pokemon.heldItem, pokemon.heldItemName)
   return label === String(pokemon.heldItem)
     ? pokemon.heldItemName || label
     : label
@@ -201,7 +201,7 @@ export function storageFields(): StorageField[] {
     staticChoices(
       'type',
       t('type'),
-      TYPE_NAMES.map((type) => option(type, type)),
+      TYPE_NAMES.map((type) => option(type, displayTerm('type', type))),
       (pokemon) => [...speciesTypes(pokemon.species)]
     ),
     staticChoices(
@@ -218,7 +218,7 @@ export function storageFields(): StorageField[] {
     ),
     choices(
       'move',
-      i18n.t('pokemon-details:PokemonDetails.moves'),
+      i18n.t('common:pokemon.moves'),
       (pokemon) =>
         pokemon.moves.flatMap((move) =>
           move ? [option(move.id, moveName(move.id, move.name))] : []
@@ -227,9 +227,11 @@ export function storageFields(): StorageField[] {
     ),
     choices(
       'ribbon',
-      i18n.t('pokemon-details:PokemonDetails.ribbons'),
+      i18n.t('common:pokemon.ribbons'),
       (pokemon) =>
-        pokemon.ribbons.map((ribbon) => option(ribbon.id, ribbon.shortName)),
+        pokemon.ribbons.map((ribbon) =>
+          option(ribbon.id, displayTerm('ribbon', ribbon.name))
+        ),
       true
     ),
     {
@@ -264,34 +266,31 @@ export function storageFields(): StorageField[] {
       ),
       (pokemon) => [pokemon.gender]
     ),
-    choices(
-      'nature',
-      i18n.t('pokemon-details:PokemonDetails.nature'),
-      (pokemon) =>
-        pokemon.nature ? [option(pokemon.nature.id, natureLabel(pokemon))] : []
+    choices('nature', i18n.t('common:pokemon.nature'), (pokemon) =>
+      pokemon.nature ? [option(pokemon.nature.id, natureLabel(pokemon))] : []
     ),
-    choices(
-      'ability',
-      i18n.t('pokemon-details:PokemonDetails.ability'),
-      (pokemon) =>
-        pokemon.ability
-          ? [option(pokemon.ability.id, pokemon.ability.name)]
-          : []
+    choices('ability', i18n.t('common:pokemon.ability'), (pokemon) =>
+      pokemon.ability
+        ? [
+            option(
+              pokemon.ability.id,
+              displayTerm('ability', pokemon.ability.name)
+            ),
+          ]
+        : []
     ),
-    choices(
-      'item',
-      i18n.t('pokemon-details:PokemonDetails.heldItem'),
-      (pokemon) => [option(pokemon.heldItem, itemLabel(pokemon))]
-    ),
+    choices('item', i18n.t('common:pokemon.heldItem'), (pokemon) => [
+      option(pokemon.heldItem, itemLabel(pokemon)),
+    ]),
     {
       id: 'trainer',
-      label: i18n.t('pokemon-details:PokemonDetails.originalTrainer'),
+      label: i18n.t('common:pokemon.originalTrainer'),
       kind: 'text',
       value: (pokemon) => pokemon.originalTrainerName,
     },
     {
       id: 'trainerId',
-      label: i18n.t('pokemon-details:PokemonDetails.trainerId'),
+      label: i18n.t('common:pokemon.trainerId'),
       kind: 'number',
       value: (pokemon) => pokemon.originalTrainerId,
     },
@@ -366,8 +365,8 @@ export interface SortRule {
 export function storageSortKeys(): SortKey[] {
   const identity = t('identity')
   const traits = t('traits')
-  const stats = i18n.t('pokemon-details:PokemonDetails.stats')
-  const trainer = i18n.t('pokemon-details:PokemonDetails.originalTrainer')
+  const stats = i18n.t('common:pokemon.stats')
+  const trainer = i18n.t('common:pokemon.originalTrainer')
   return [
     {
       id: 'dex',
@@ -429,19 +428,20 @@ export function storageSortKeys(): SortKey[] {
     },
     {
       id: 'nature',
-      label: i18n.t('pokemon-details:PokemonDetails.nature'),
+      label: i18n.t('common:pokemon.nature'),
       group: traits,
       values: (pokemon) => (pokemon.nature ? [natureLabel(pokemon)] : []),
     },
     {
       id: 'ability',
-      label: i18n.t('pokemon-details:PokemonDetails.ability'),
+      label: i18n.t('common:pokemon.ability'),
       group: traits,
-      values: (pokemon) => (pokemon.ability ? [pokemon.ability.name] : []),
+      values: (pokemon) =>
+        pokemon.ability ? [displayTerm('ability', pokemon.ability.name)] : [],
     },
     {
       id: 'item',
-      label: i18n.t('pokemon-details:PokemonDetails.heldItem'),
+      label: i18n.t('common:pokemon.heldItem'),
       group: traits,
       values: (pokemon) => [itemLabel(pokemon)],
     },
@@ -454,7 +454,7 @@ export function storageSortKeys(): SortKey[] {
     },
     {
       id: 'trainerId',
-      label: i18n.t('pokemon-details:PokemonDetails.trainerId'),
+      label: i18n.t('common:pokemon.trainerId'),
       group: trainer,
       values: (pokemon) => [pokemon.originalTrainerId],
     },

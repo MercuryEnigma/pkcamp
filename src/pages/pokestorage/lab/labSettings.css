@@ -809,3 +809,39 @@
 .lab-adventure-settings :is(.camp-select, .camp-upload-btn) {
   min-height: 44px;
 }
+
+.lab-adventure-list {
+  --camp-mode-nav: var(--pc-ready);
+  --camp-mode-nav-edge: var(--pc-ready-edge);
+  --camp-leaf-text: var(--pc-ready-text);
+  --camp-muted: var(--pc-muted);
+  --camp-border-soft: var(--pc-screen-line);
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.lab-adventure-list .adventure-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.lab-adventure-list .adventure-row :is(h3, p) {
+  margin: 0;
+}
+
+.lab-adventure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@container (max-width: 38rem) {
+  .lab-adventure-actions {
+    width: 100%;
+  }
+  .lab-adventure-actions .camp-upload-btn {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+}

@@ -276,6 +276,57 @@ describe('Camp', () => {
       .filter((name) => name.includes('.pk'))
       .sort()
 
+  it.each(['camp.json', 'index.json'])(
+    'keeps both originals when %s fails during a transfer',
+    async (failed) => {
+      const ref = { gameId: 'emerald', adventureId: 'original' } as const
+      const original = await provider.adventures.commit(ref, bytes(1), null)
+      const before = campOf([[0, 0, mon('a', 1)]])
+      await provider.saveCamp(3, before)
+      const write = store.writeIfVersion.bind(store)
+      const spy = vi
+        .spyOn(store, 'writeIfVersion')
+        .mockImplementation(async (path, ...args) => {
+          if (path.endsWith(failed)) throw new Error('offline')
+          return write(path, ...args)
+        })
+      const transfer = { ref, bytes: bytes(2), expected: original.commitId }
+      await expect(provider.saveCamp(3, emptyCamp(), transfer)).rejects.toThrow(
+        'offline'
+      )
+      spy.mockRestore()
+      expect(await provider.getCamp(3)).toEqual(before)
+      expect((await provider.adventures.getSave(ref))?.bytes).toEqual(bytes(1))
+      await provider.saveCamp(3, emptyCamp(), transfer)
+      expect(await provider.getCamp(3)).toEqual(emptyCamp())
+      expect((await provider.adventures.getSave(ref))?.bytes).toEqual(bytes(2))
+    }
+  )
+
+  it('recovers a published transfer when manifest compaction fails', async () => {
+    const ref = { gameId: 'emerald', adventureId: 'original' } as const
+    const original = await provider.adventures.commit(ref, bytes(1), null)
+    const write = store.writeIfVersion.bind(store)
+    let staged = false
+    vi.spyOn(store, 'writeIfVersion').mockImplementation(
+      async (path, ...args) => {
+        if (path.endsWith('camp.json')) {
+          if (staged) throw new Error('interrupted')
+          staged = true
+        }
+        return write(path, ...args)
+      }
+    )
+    const after = campOf([[0, 0, mon('b', 2)]])
+    await provider.saveCamp(3, after, {
+      ref,
+      expected: original.commitId,
+      bytes: bytes(2),
+    })
+    expect(await provider.getCamp(3)).toEqual(after)
+    expect((await provider.adventures.getSave(ref))?.bytes).toEqual(bytes(2))
+  })
+
   it('defaults to empty default-size Camp', async () => {
     const camp = await provider.getCamp(3)
     expect(camp.sites).toHaveLength(DEFAULT_CAMP_SITE_COUNT)

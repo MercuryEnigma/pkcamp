@@ -1,23 +1,22 @@
 {
   "GameCartridge": {
-    "addRom": "{{value1}}: {{romStatus}}. Add a ROM.",
+    "addRom": "{{value1}}: {{romStatus}}. Add a $t(common:storage.gameRom).",
     "saveStatusLabel": "{{value1}}: {{saveStatus}}"
   },
   "StartMenu": {
     "chooseAnotherGame": "← Choose another game",
     "continue": "Continue {{value1}}",
     "addASave": "Add a {{value1}} save",
-    "uploadASaveFileOrReadItFromACartridge": "Upload a save file or read it from a cartridge with a GB-Link.",
+    "uploadASaveFileOrReadItFromACartridge": "Upload a save or read it from a cartridge with a GB-Link.",
     "continueToPkcamp": "Continue to pkCamp",
-    "replaceSaveFile": "Replace save file",
-    "uploadSaveFile": "Upload save file",
+    "replaceSaveFile": "Replace save",
     "readFromGba": "Read from GBA",
     "preparing": "Preparing {{value1}}…",
     "readSave": "Read {{value1}} save",
     "theSaveReadWasCancelled": "The save read was cancelled.",
     "saveAdded": "Save added.",
     "selectAGameToVisitTheCampsite": "Choose a game",
-    "continueToTheCampsite": "Continue without a save",
+    "continueToTheCampsite": "Continue without a game",
     "madePossibleByTheseProjectsAndTheirContributors": "Credits",
     "pkhex": "PKHeX",
     "pkhexWasm": "pkhex-wasm",
@@ -28,17 +27,13 @@
     "welcomeToPkcamp": "Welcome to pkCamp",
     "chooseYourSpriteSource": "Choose your sprite source",
     "signInToDropboxToUseYourSavesAcrossDevices": "Sign in to Dropbox to use your saves across devices, or continue with browser storage.",
-    "rom": "{{value1}} ROM",
-    "chooseARomFileOrReadTheCartridgeWithA": "Choose a ROM file or read the cartridge with a GB-Link.",
-    "chooseRomFile": "Choose ROM file",
-    "readRom": "Read {{value1}} ROM",
-    "readingTheRom": "Reading the ROM",
-    "theRomReadWasCancelled": "The ROM read was cancelled.",
-    "romAdded": "ROM added.",
-    "checking": "Checking…",
+    "rom": "Game ROM for {{value1}}",
+    "chooseARomFileOrReadTheCartridgeWithA": "Choose a $t(common:storage.gameRom) or read the cartridge with a GB-Link.",
+    "readRom": "Read the $t(common:storage.gameRom) for {{value1}}",
+    "theRomReadWasCancelled": "Reading the $t(common:storage.gameRom) was cancelled.",
+    "romAdded": "Game ROM added.",
+    "trainerReady": "{{trainer}} ready",
     "saveReady": "Save ready",
-    "newGame": "New game",
-    "romReady": "ROM ready",
-    "romNeeded": "ROM needed"
+    "newGame": "New game"
   }
 }

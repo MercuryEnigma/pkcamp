@@ -60,7 +60,7 @@ export function RomBiosDumps() {
 
   return (
     <ToolPage
-      label={t('RomBiosDumps.chooseATask')}
+      label={t('common:actions.chooseATask')}
       options={getTasks()}
       value={task}
       onChange={setTask}
@@ -111,7 +111,7 @@ export function RomBiosDumps() {
             key="rom"
             title={t('rom-bios-dumps:RomBiosDumps.dumpRom')}
             steps={[getConnectStep(), getBootStep()]}
-            progressLabel={t('RomBiosDumps.readingRom')}
+            progressLabel={t('common:storage.readingRom')}
             onBusyChange={setBusy}
             describeError={getDumperror()}
             run={async (task) => {

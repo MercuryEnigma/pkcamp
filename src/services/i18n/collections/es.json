@@ -1,26 +1,17 @@
 {
   "CollectionBuilder": {
-    "any": "Cualquiera",
     "collectionDetails": "Datos de la colección",
     "name": "Nombre *",
     "description": "Descripción",
     "author": "Autor",
     "source": "Fuente",
-    "details": "Detalles",
     "updated": "Actualizado",
     "species": "Especie *",
-    "species2": "Especie",
-    "selectAPokeMon": "Selecciona un Pokémon…",
     "ribbonsAllRequired": "Cintas (todas obligatorias)",
-    "ribbons": "Cintas",
     "addARibbon": "Añadir una cinta…",
     "remove": "Quitar {{name}}",
-    "nature": "Naturaleza",
-    "ability": "Habilidad",
-    "move": "Movimiento",
     "ot": "EO",
     "id": "ID",
-    "pokeMon": "Pokémon",
     "added": "Pokémon añadidos: {{length}}",
     "addPokeMon": "+ Añadir Pokémon",
     "edit": "Editar",
@@ -34,14 +25,11 @@
     "collections": "‹ Colecciones",
     "statusFilter": "Filtro de estado",
     "entries": "Entradas",
-    "owned": "En posesión",
-    "seen": "Vistos",
     "scanning": "Analizando…",
     "noEntriesMatch": "Ninguna entrada coincide."
   },
   "CollectionHome": {
     "researchProgress": "Progreso de investigación",
-    "collections": "Colecciones",
     "registered2": "{{name}}: registrados",
     "newCollection": "+ Nueva colección",
     "availableToAdd": "Disponibles para añadir",
@@ -50,7 +38,6 @@
   },
   "CollectionView": {
     "pokeDexScreens": "Pantallas de la Pokédex",
-    "collections": "Colecciones",
     "addNewCollection": "Añadir nueva colección",
     "pokeDex": "Pokédex",
     "filter": "Filtrar{{value1}}",
@@ -65,7 +52,6 @@
     "clearHistory": "Borrar historial",
     "pokeDexCollections": "Colecciones de la Pokédex",
     "collection": "Colección",
-    "type": "Tipo",
     "actions": "Acciones",
     "loadingCollections": "Cargando colecciones…",
     "deleteAllHelp": "Elimina para siempre las colecciones subidas y todo el historial de registros. Las colecciones integradas se reconstruyen en el siguiente análisis.",
@@ -79,11 +65,8 @@
     "selectAnItem": "Selecciona un objeto…",
     "selectARibbon": "Selecciona una cinta…",
     "selectATrainer": "Selecciona un entrenador…",
-    "type": "Tipo",
-    "all": "Todos",
     "resetFilters": "Restablecer filtros",
-    "applyFilters": "Aplicar filtros",
-    "selectAPokeMon": "Selecciona un Pokémon…"
+    "applyFilters": "Aplicar filtros"
   },
   "builderDraft": {
     "any": "{{name}} (cualquiera)",
@@ -102,8 +85,6 @@
     "builtInCollectionIsInvalid": "La colección integrada {{name}} no es válida:\n{{value2}}"
   },
   "collectionTypes": {
-    "owned": "En posesión",
-    "seen": "Vistos",
     "unseen": "No vistos"
   },
   "entryDisplay": {
@@ -112,7 +93,7 @@
     "shiny": "Variocolor: {{value1}}",
     "egg": "Huevo: {{value1}}",
     "level": "Nivel: {{value1}}",
-    "nickname": "Apodo: {{value1}}",
+    "nickname": "Mote: {{value1}}",
     "originalTrainer": "Entrenador original: {{value1}}",
     "heldItem": "Objeto equipado: {{value1}}",
     "ability": "Habilidad: {{value1}}",
@@ -120,30 +101,15 @@
     "knowsAllOf": "Conoce todos estos movimientos: {{value1}}",
     "hasAllOfTheRibbons": "Tiene todas estas cintas: {{value1}}",
     "anyOf": "Cualquiera de {{value1}}",
-    "species2": "Especie",
-    "form2": "Forma",
-    "shiny2": "Variocolor",
-    "egg2": "Huevo",
-    "level2": "Nivel",
-    "nickname2": "Apodo",
-    "originalTrainer2": "Entrenador original",
-    "heldItem2": "Objeto equipado",
-    "ability2": "Habilidad",
-    "nature2": "Naturaleza",
-    "move": "Movimiento",
-    "ribbon": "Cinta",
     "allMoves": "Todos los movimientos",
     "allRibbons": "Todas las cintas",
     "party": "{{game}} · Equipo",
     "box": "Caja {{value1}}",
     "slot": "{{game}} · {{box}}, espacio {{value3}}",
     "justNow": "ahora mismo",
-    "all": "Todos",
     "missing": "Sin registrar",
     "visiting": "De visita",
-    "gender": "Género: {{value1}}",
-    "gender2": "Género",
-    "trainerId": "ID del entrenador",
+    "gender": "Sexo: {{value1}}",
     "trainerIdRequirement": "ID del entrenador: {{values}}",
     "speciesFormLabel": "{{name}} {{value2}}",
     "distinctEntryLabel": "{{label}} · {{entryId}}",
@@ -155,12 +121,6 @@
   },
   "entryFilter": {
     "name": "Nombre",
-    "type": "Tipo",
-    "move": "Movimiento",
-    "ability": "Habilidad",
-    "nature": "Naturaleza",
-    "heldItem": "Objeto equipado",
-    "ribbon": "Cinta",
     "trainerOt": "Entrenador (EO)"
   },
   "evaluateCollection": {
@@ -210,24 +170,24 @@
     "gen3-in-game-trades": {
       "name": "Intercambios en el juego de la generación 3",
       "metadata": {
-        "description": "Todos los Pokémon que se obtienen mediante intercambios con personajes de Ruby, Sapphire, Emerald, FireRed y LeafGreen, sin evolucionar. Se identifican por especie, entrenador original e ID del entrenador; se acepta el entrenador original de cualquier idioma."
+        "description": "Todos los Pokémon que se obtienen mediante intercambios con personajes de $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) y $t(common:games.leafgreen), sin evolucionar. Se identifican por especie, entrenador original e ID del entrenador; se acepta el entrenador original de cualquier idioma."
       },
       "groups": {
         "ruby-sapphire": {
-          "name": "Ruby y Sapphire"
+          "name": "$t(common:games.ruby) y $t(common:games.sapphire)"
         },
         "emerald": {
-          "name": "Emerald"
+          "name": "$t(common:games.emerald)"
         },
         "firered-leafgreen": {
-          "name": "FireRed y LeafGreen",
-          "details": "Lickitung se ofrece en ambos juegos: a cambio de Golduck en FireRed y de Slowbro en LeafGreen."
+          "name": "$t(common:games.firered) y $t(common:games.leafgreen)",
+          "details": "Lickitung se ofrece en ambos juegos: a cambio de Golduck en $t(common:games.firered) y de Slowbro en $t(common:games.leafgreen)."
         },
         "firered": {
-          "name": "FireRed"
+          "name": "$t(common:games.firered)"
         },
         "leafgreen": {
-          "name": "LeafGreen"
+          "name": "$t(common:games.leafgreen)"
         }
       }
     },

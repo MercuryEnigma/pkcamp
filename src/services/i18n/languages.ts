@@ -1,8 +1,5 @@
 export const languageStorageKey = 'pkcamp.language'
-export const availableLanguages = [
-  'en',
-  // 'es', // Temporarily disabled; keep the catalogs for further review.
-]
+export const availableLanguages = ['en', 'es']
 
 export function savedLanguage(): string {
   if (typeof window === 'undefined') return 'en'

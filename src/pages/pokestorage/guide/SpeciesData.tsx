@@ -1,3 +1,4 @@
+import { displayTerm } from '../../../services/i18n'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -100,7 +101,7 @@ export function SpeciesDataPanel({
       <h3 className="species-data-heading">
         {title ?? t('speciesData')}
         {species &&
-          ` · #${String(species.nationalDexNumber).padStart(3, '0')} ${species.name} · ${[...new Set(species.types)].join(' / ')}`}
+          ` · #${String(species.nationalDexNumber).padStart(3, '0')} ${species.name} · ${[...new Set(species.types)].map((type) => displayTerm('type', type)).join(' / ')}`}
       </h3>
       {children}
       {dataset && hasReadFailures(dataset) && (

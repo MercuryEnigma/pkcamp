@@ -11,15 +11,11 @@ import { useAppNavigation } from './context/appNavigation'
 import { resolveRoute, routeHref } from './routing'
 import { activeGame } from '../services/activeGame'
 import { collections } from '../services/collections'
-import { guide } from '../services/guide'
-import { useActiveGame } from './context/useActiveGame'
-import { usePkHex } from './context/PkHexContext'
+import { useAdventureServices } from './context/useAdventureServices'
 import type { StorageProvider } from '../services/storage'
 
 export function Campsite() {
   const startup = useHubStartup()
-  const { adapter } = usePkHex()
-  const active = useActiveGame()
   const { location, navigate } = useAppNavigation()
   const resolved = resolveRoute(location)
   const previousProvider = useRef<StorageProvider | null>(null)
@@ -83,32 +79,13 @@ export function Campsite() {
     resolved.kind === 'route' && resolved.route.page === 'camp'
       ? resolved.route.run
       : undefined
-  // Vanilla reference data follows the selected stock ROM.
-  useEffect(() => {
-    if (
-      !startup.ready ||
-      active.status !== 'ready' ||
-      active.gameId !== routeGameId
-    ) {
-      guide.clear()
-      return
-    }
-    const source = active.adventure?.source
-    void guide.select(
-      source?.kind === 'hack' ? null : routeGameId,
-      startup.provider,
-      {
-        romHash: source?.kind === 'stock' ? source.romHash : undefined,
-      }
-    )
-  }, [
-    active.adventure,
-    active.gameId,
-    active.status,
-    routeGameId,
-    startup.provider,
-    startup.ready,
-  ])
+  const loadAdventure =
+    startup.ready &&
+    !!routePage &&
+    routePage !== 'arcade' &&
+    (routePage !== 'start' || !!routeGameId)
+  useAdventureServices(startup.provider, routeGameId, loadAdventure, routeRun)
+
   useEffect(() => {
     const providerChanged =
       previousProvider.current !== null &&
@@ -127,59 +104,7 @@ export function Campsite() {
       activeGame.clear()
       return
     }
-    collections.selectProvider(startup.provider)
-    if (!adapter) return
-    void activeGame
-      .select(
-        routeGameId,
-        startup.provider,
-        adapter,
-        routeRun,
-        Boolean(
-          activeGame.getSnapshot().adventure && !activeGame.getSnapshot().dirty
-        )
-      )
-      .catch(() => {})
-  }, [
-    adapter,
-    navigate,
-    routeGameId,
-    routePage,
-    routeRun,
-    startup.provider,
-    startup.ready,
-  ])
-
-  useEffect(() => {
-    if (!startup.ready || !adapter || !routeGameId || routePage === 'arcade')
-      return
-    const refresh = () => {
-      if (
-        activeGame.getSnapshot().status !== 'ready' ||
-        activeGame.getSnapshot().dirty
-      )
-        return
-      void activeGame
-        .select(routeGameId, startup.provider, adapter, routeRun, true)
-        .catch(() => {})
-    }
-    window.addEventListener('focus', refresh)
-    const resume = () => {
-      if (document.visibilityState === 'visible') refresh()
-    }
-    document.addEventListener('visibilitychange', resume)
-    return () => {
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', resume)
-    }
-  }, [
-    adapter,
-    routeGameId,
-    routePage,
-    routeRun,
-    startup.provider,
-    startup.ready,
-  ])
+  }, [navigate, routeGameId, routePage, startup.provider, startup.ready])
 
   if (resolved.kind === 'redirect') return null
   const route = resolved.route

@@ -1,4 +1,5 @@
 import { collectionDisplay } from './collectionDisplay'
+import { displayTerm } from '../../../services/i18n'
 import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { activeGame } from '../../../services/activeGame'
@@ -243,12 +244,13 @@ export function CollectionView({
   }
   const open = (match: StoredCollectionMatch) => {
     if ('camp' in match)
-      onOpenInCamp({ name: 'campSites', site: match.location.site })
+      onOpenInCamp({ name: 'campSites', match, site: match.location.site })
     else {
       const cabin = GEN_3_GAMES.find((id) => id === match.gameId)
       if (cabin)
         onOpenInCamp({
           name: 'cabin',
+          match,
           gameId: cabin,
           adventureId: match.adventureId,
           box: match.location === 'party' ? undefined : match.location.box,
@@ -264,7 +266,7 @@ export function CollectionView({
           aria-pressed={active === 'home'}
           onClick={() => setScreen('home')}
         >
-          {t('CollectionView.collections')}
+          {t('common:storage.collections')}
         </button>
         {hydrated && active === 'builder' && (
           <button type="button" aria-pressed>
@@ -394,7 +396,7 @@ export function CollectionView({
               field,
               label: t('CollectionView.activeFilter', {
                 value1: getFilterFields().find(([name]) => name === field)?.[1],
-                text: text,
+                text: displayTerm(field, text),
               }),
             }))}
             onClearFilter={(field) =>

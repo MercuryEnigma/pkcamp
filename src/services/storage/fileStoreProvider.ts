@@ -1,11 +1,12 @@
 import { i18n } from '../i18n'
 import type { GameId, Generation } from '../saveLibrary'
-import type { FileStore } from './fileStore'
-import { AdventureStore } from './adventureStore'
+import type { FileStore, StoredFile } from './fileStore'
+import { AdventureConflict, AdventureStore } from './adventureStore'
 import {
   CAMP_SITE_SIZE,
   DEFAULT_CAMP_SITE_COUNT,
   type Camp,
+  type CampTransfer,
   type CampPokemon,
   type StorageProvider,
   type LabSettings,
@@ -59,6 +60,11 @@ interface CampManifestEntry {
 }
 
 interface CampManifest {
+  pending?: {
+    gameId: CampTransfer['ref']['gameId']
+    id: string
+    sites: CampManifest['sites']
+  }
   version: number
   sites: (CampManifestEntry | null)[][]
 }
@@ -241,7 +247,7 @@ export class FileStoreProvider implements StorageProvider {
     }
   ) {
     this.store = store
-    this.adventures = new AdventureStore(store, options.now)
+    this.adventures = new AdventureStore(store, options.now, options.id)
     this.id = options.id
     this.providerLabel = () => options.label
     this.now = options.now ?? (() => new Date())
@@ -403,13 +409,20 @@ export class FileStoreProvider implements StorageProvider {
   }
 
   private async readCampManifest(
-    generation: Generation
+    generation: Generation,
+    file?: StoredFile | null
   ): Promise<CampManifest | null> {
-    const file = await this.store.read(
-      `${campFolder(generation)}/${CAMP_MANIFEST}`
-    )
+    const fence = file !== undefined
+    if (!fence)
+      file = await this.store.read(`${campFolder(generation)}/${CAMP_MANIFEST}`)
     if (!file) return null
     const manifest = decodeJson(file.bytes) as CampManifest
+    const pending = manifest.pending
+    if (
+      pending &&
+      (await this.adventures.campCommitted(pending.gameId, pending.id, fence))
+    )
+      manifest.sites = pending.sites
     if (manifest.version !== CAMP_MANIFEST_VERSION) {
       throw new Error(
         i18n.t(
@@ -470,9 +483,11 @@ export class FileStoreProvider implements StorageProvider {
     return { sites }
   }
 
-  async saveCamp(generation: Generation, camp: Camp): Promise<void> {
+  async saveCamp(generation: Generation, camp: Camp, transfer?: CampTransfer) {
     validateCamp(camp)
-    const previous = await this.readCampManifest(generation)
+    const path = `${campFolder(generation)}/${CAMP_MANIFEST}`
+    const file = await this.store.readVersioned(path)
+    const previous = await this.readCampManifest(generation, file)
     const previousHashes = new Map(
       (previous?.sites.flat() ?? [])
         .filter((entry): entry is CampManifestEntry => entry !== null)
@@ -510,6 +525,13 @@ export class FileStoreProvider implements StorageProvider {
     )
     for (const entry of sites.flat()) {
       if (!entry) continue
+      // Transfers must never overwrite a file still referenced by the old layout.
+      if (
+        transfer &&
+        previousHashes.has(entry.id) &&
+        previousHashes.get(entry.id) !== entry.sha256
+      )
+        throw new AdventureConflict()
       kept.add(entry.id)
       if (
         previousHashes.get(entry.id) === entry.sha256 &&
@@ -523,18 +545,65 @@ export class FileStoreProvider implements StorageProvider {
       )
     }
     const manifest: CampManifest = { version: CAMP_MANIFEST_VERSION, sites }
-    await this.store.write(
-      `${campFolder(generation)}/${CAMP_MANIFEST}`,
-      encodeJson(manifest)
-    )
-
-    for (const entry of await this.store.list(campFolder(generation))) {
-      if (entry.name === CAMP_MANIFEST) continue
-      const id = entry.name.replace(/\.pk\d+$/, '')
-      if (!kept.has(id)) {
-        await this.store.delete(`${campFolder(generation)}/${entry.name}`)
+    const cleanup = async () => {
+      for (const id of previousHashes.keys()) {
+        if (!kept.has(id))
+          await this.store.delete(campFilePath(generation, id)).catch(() => {})
       }
     }
+    const write = async (value: CampManifest) => {
+      if (
+        !(await this.store.writeIfVersion(
+          path,
+          encodeJson(value),
+          file?.version ?? null
+        ))
+      )
+        throw new AdventureConflict()
+    }
+    if (transfer) {
+      // Both layouts remain readable until a single index CAS publishes
+      // the save and selects the new layout. No rollback writes required.
+      const id = crypto.randomUUID()
+      const saved = await this.adventures.commit(
+        transfer.ref,
+        transfer.bytes,
+        transfer.expected,
+        id,
+        undefined,
+        true,
+        () =>
+          write({
+            version: CAMP_MANIFEST_VERSION,
+            sites:
+              previous?.sites ??
+              Array.from({ length: DEFAULT_CAMP_SITE_COUNT }, () =>
+                Array(CAMP_SITE_SIZE).fill(null)
+              ),
+            pending: { gameId: transfer.ref.gameId, id, sites },
+          })
+      )
+      // Compaction is optional. Never report a committed transfer as failed.
+      try {
+        const staged = await this.store.readVersioned(path)
+        if (
+          !staged ||
+          (decodeJson(staged.bytes) as CampManifest).pending?.id !== id ||
+          !(await this.store.writeIfVersion(
+            path,
+            encodeJson(manifest),
+            staged.version
+          ))
+        )
+          return saved
+      } catch {
+        return saved
+      }
+      await cleanup()
+      return saved
+    }
+    await write(manifest)
+    await cleanup()
   }
 
   async getCollectionResult(

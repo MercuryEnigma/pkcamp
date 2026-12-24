@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   AdventureConflict,
+  incompatibleHack,
+  latestAdventureSave,
   AdventureStore,
   ORIGINAL_ADVENTURE,
 } from './adventureStore'
@@ -15,6 +17,34 @@ const stock = { kind: 'stock' } as const
 const bytes = (value: number) => new Uint8Array([value])
 
 describe('adventure saves', () => {
+  it('uses the newest saved OT even when another adventure is active or played later', async () => {
+    let now = new Date('2026-07-01T12:00:00Z')
+    const store = new AdventureStore(new MemoryFileStore(), () => now)
+    const latest = async () =>
+      latestAdventureSave((await store.list(gameId)).adventures)
+    expect(await latest()).toBeNull()
+    const id = await store.create(gameId, 'Hack', {
+      kind: 'hack',
+      slug: 'test',
+      outputHash: 'a'.repeat(64),
+      inspectable: false,
+    })
+    const hack = { gameId, adventureId: id } as const
+    await store.commit(original, bytes(1), null, undefined, 'MAY')
+    const first = await store.commit(hack, bytes(2), null, undefined, 'RED')
+    expect((await latest())?.trainer).toBe('RED')
+    now = new Date('2026-07-02T12:00:00Z')
+    await store.setActive(original)
+    await store.markPlayed(original)
+    expect((await latest())?.trainer).toBe('RED')
+    expect(incompatibleHack(await store.active(gameId))).toBe(false)
+    await store.setActive(hack)
+    await store.markPlayed(hack)
+    expect(incompatibleHack(await store.active(gameId))).toBe(true)
+    await store.commit(hack, bytes(3), first.commitId, undefined, null)
+    expect((await latest())?.trainer).toBeNull()
+  })
+
   it('adopts the original once, retains daily previous saves, and sees later legacy writes', async () => {
     const fileStore = new MemoryFileStore()
     let today = new Date(2026, 6, 2, 14)
@@ -26,7 +56,8 @@ describe('adventure saves', () => {
     const additional = await store.create(gameId, 'Second journey', stock)
     const second = { gameId, adventureId: additional } as const
     await store.commit(second, bytes(8), null)
-    await store.setActive(second, true)
+    await store.setActive(second)
+    await store.markPlayed(second)
     expect((await store.list(gameId)).activeId).toBe(additional)
     expect(await store.previous(original)).toEqual(bytes(1))
     expect(await store.previous(second)).toBeNull()

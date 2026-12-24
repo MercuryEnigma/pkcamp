@@ -38,3 +38,14 @@ export function natureName(nature: NamedRef | null): string | null {
   if (!name || name !== nature.name) return nature.name
   return i18n.t(`pokemon-details:natures.${name}`)
 }
+
+/** Translate backend version names for display without changing save identity. */
+export function saveVersionLabel(version: string) {
+  return version.replace(
+    /\b(Ruby|Sapphire|Emerald|FireRed|LeafGreen)\b/g,
+    (name) => {
+      const game = name.toLowerCase() as import('../saveLibrary').Gen3GameId
+      return i18n.t(`common:games.${game}`)
+    }
+  )
+}

@@ -76,7 +76,7 @@ export function PokeTransporter() {
             >
               {backups[side]
                 ? t('PokeTransporter.backUpAgain')
-                : t('PokeTransporter.backUp')}
+                : t('common:actions.backUp')}
             </button>
             {backups[side] && (
               <button

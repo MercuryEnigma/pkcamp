@@ -1,3 +1,4 @@
+import { i18n } from '../../services/i18n'
 import { createContext, useContext } from 'react'
 
 export interface AppLocation {
@@ -20,6 +21,6 @@ export const AppNavigationContext = createContext<AppNavigation | null>(null)
 
 export function useAppNavigation(): AppNavigation {
   const value = useContext(AppNavigationContext)
-  if (!value) throw new Error('useAppNavigation requires NavigationProvider')
+  if (!value) throw new Error(i18n.t('services:messages.navigation'))
   return value
 }

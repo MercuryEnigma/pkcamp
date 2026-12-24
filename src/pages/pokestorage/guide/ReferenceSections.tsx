@@ -1,3 +1,4 @@
+import { displayTerm } from '../../../services/i18n'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -168,7 +169,7 @@ export function GuideOverview({
             columns={[t('slot'), t('ability')]}
             rows={species.abilities.map((ability, index) => ({
               key: `${ability}-${index}`,
-              cells: [index + 1, ability],
+              cells: [index + 1, displayTerm('ability', ability)],
             }))}
             empty={t('noAbilities')}
           />
@@ -258,7 +259,9 @@ export function GuideLearnsets({
           ? species.learnsets.tmHm.map((move) => ({
               move: moveName(move.nationalMoveId, move.romName),
               detail: move.machine
-                ? `${move.machine.kind.toUpperCase()}${String(move.machine.number).padStart(2, '0')}`
+                ? t(move.machine.kind, {
+                    number: String(move.machine.number).padStart(2, '0'),
+                  })
                 : '—',
             }))
           : species.learnsets.tutor.map((move) => ({
@@ -429,7 +432,7 @@ export function GuideLocations({
             rows={visible.map((encounter, index) => ({
               key: `${encounter.mapId}-${encounter.method}-${index}`,
               cells: [
-                encounter.mapName || t('unknownArea'),
+                displayTerm('location', encounter.mapName) || t('unknownArea'),
                 <EncounterDetails
                   key="details"
                   encounter={encounter}

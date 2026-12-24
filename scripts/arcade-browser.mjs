@@ -46,7 +46,7 @@ export async function optionalBoot(page) {
     .locator('input[type=file][accept=".gba"]')
     .setInputFiles(process.env.ARCADE_ROM)
   await page
-    .getByRole('button', { name: 'Insert ROM', exact: true })
+    .getByRole('button', { name: 'Choose game ROM', exact: true })
     .waitFor({ state: 'hidden' })
   if (process.env.ARCADE_SAVE) {
     const imported = page.waitForEvent('console', {

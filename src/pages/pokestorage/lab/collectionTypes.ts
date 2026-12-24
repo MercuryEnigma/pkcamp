@@ -69,6 +69,7 @@ export interface ScannedPokemon {
         gameId: Gen3GameId
         adventureId?: string
         location: PokemonLocation
+        partySlot?: number
         boxName?: string
       }
     | { camp: true; location: CampPosition }
@@ -96,8 +97,8 @@ export function registeredCount(result: { owned: number; seen: number }) {
 }
 
 export const getStatusLabel = (): Record<EntryStatus, string> => ({
-  owned: i18n.t('collections:collectionTypes.owned'),
-  seen: i18n.t('collections:collectionTypes.seen'),
+  owned: i18n.t('common:storage.owned'),
+  seen: i18n.t('common:storage.seen'),
   unseen: i18n.t('collections:collectionTypes.unseen'),
 })
 

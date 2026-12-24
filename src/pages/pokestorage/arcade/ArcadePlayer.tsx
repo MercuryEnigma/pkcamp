@@ -66,7 +66,7 @@ import { useSkinLibrary } from './skins/delta/useSkinLibrary'
 import { routeHref } from '../../routing'
 import './arcadePlayer.css'
 import { PokedexGuide } from './PokedexGuide'
-import { guide } from '../../../services/guide'
+import { useAdventureServices } from '../../context/useAdventureServices'
 
 /** How long a shortcut's confirmation shows under the screen. */
 const FLASH_MS = 1500
@@ -100,22 +100,24 @@ export function ArcadePlayer({
   const gameName = t('ArcadePlayer.pokeMon', { value1: getGameLabel(gameId) })
   const { provider, ready } = useStorageProvider()
   const [adventure, setAdventure] = useState<Adventure | null>(null)
-  const adventureName =
-    adventure?.save?.trainer || adventure?.name || t('adventures.original')
   const fileBase = adventure?.name || `Pokemon ${GAME_LABEL[gameId]}`
   const hack = adventure?.source.kind === 'hack'
   const commitRef = useRef<string | null>(null)
   const saveOperations = useRef(new WeakMap<SessionSave, string>())
   const autoStarted = useRef(false)
-  useEffect(() => {
-    if (ready && adventure)
-      void guide.select(hack ? null : gameId, provider, {
-        romHash:
-          adventure.source.kind === 'stock'
-            ? adventure.source.romHash
-            : undefined,
-      })
-  }, [adventure, gameId, hack, provider, ready])
+  const currentRun = useAdventureServices(
+    provider,
+    gameId,
+    ready && !!adventure,
+    run
+  )
+  const trainer = (currentRun ?? adventure)?.save?.trainer?.trim()
+  const adventureName = trainer || adventure?.name || t('adventures.original')
+  const opened = useRef<{
+    provider: StorageProvider
+    run: string
+    gameId: Gen3GameId
+  } | null>(null)
   useSpriteStartup()
   useSavedTheme()
   const screenRef = useRef<HTMLDivElement>(null)
@@ -299,6 +301,17 @@ export function ArcadePlayer({
         if (!cancelled) window.location.replace(routeHref('arcade', { gameId }))
         return
       }
+      if (cancelled) return
+      // Direct run links skip the picker. Select before asking for a missing ROM.
+      if (
+        opened.current?.provider !== provider ||
+        opened.current.run !== run ||
+        opened.current.gameId !== gameId
+      ) {
+        await store.selection(gameId).select(run)
+        opened.current = { provider, run, gameId }
+      }
+      if (cancelled) return
       const [bytes, storedSave] = await Promise.all([
         row.source.kind === 'hack'
           ? getPatchedRom(row.source)
@@ -624,7 +637,7 @@ export function ArcadePlayer({
             adventure?.source.kind === 'stock' && !adventure.source.romHash
               ? await store.putRom({ bytes: rom, extension: 'gba' })
               : undefined
-          await store.setActive({ gameId, adventureId: run }, true, romHash)
+          await store.markPlayed({ gameId, adventureId: run }, romHash)
         })().catch((cause) => setError(storageErrorMessage(cause)))
       }
     } catch (cause) {
@@ -677,9 +690,10 @@ export function ArcadePlayer({
   /** Where leaving goes once any unsaved progress is dealt with. */
   const exitTargetRef = useRef<string | null>(null)
   const navigateAway = () => {
+    provider.adventures?.dropPending({ gameId, adventureId: run })
     leavingRef.current = true
     window.location.assign(
-      exitTargetRef.current ?? routeHref('arcade', { gameId })
+      exitTargetRef.current ?? routeHref('hub', { gameId })
     )
   }
 
@@ -840,7 +854,7 @@ export function ArcadePlayer({
       : busy
         ? t('common:status.starting')
         : gameId && !rom
-          ? t('arcade:ArcadePlayer.romNeeded')
+          ? t('common:storage.romNeeded')
           : running
             ? paused
               ? t('arcade:actions.paused')
@@ -901,16 +915,13 @@ export function ArcadePlayer({
 
   return (
     <SitePage
-      page={t('ArcadePlayer.arcade')}
+      page={t('common:storage.arcade')}
       gameId={gameId}
-      adventureName={adventureName}
+      trainerName={trainer}
       className="arcade-player"
       bodyClassName="arcade-player-body"
       headerInert={mode !== null}
       onBack={() => leave()}
-      onAdventures={() =>
-        leave(routeHref('lab', { gameId, mode: 'settings', tab: 'adventures' }))
-      }
       onOpenSettings={() =>
         leave(routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }))
       }
@@ -936,7 +947,7 @@ export function ArcadePlayer({
               disabled={filesLocked}
               onClick={() => romInputRef.current?.click()}
             >
-              {t(hack ? 'adventures.relink' : 'actions.insertRom')}
+              {t(hack ? 'adventures.relink' : 'common:actions.chooseGameRom')}
             </button>
           </p>
         )}

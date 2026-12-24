@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import type { ExtractOptions, PokedexDataset } from './types'
 import { UnsupportedRomError } from './types'
 import { readGen3RomHeader } from './rom'
@@ -31,9 +32,7 @@ export async function extractDirect(
         : new Uint8Array(await rom.arrayBuffer())
   const header = readGen3RomHeader(bytes)
   if (!header)
-    throw new UnsupportedRomError(
-      'The ROM header is not a supported Gen III Pokémon game.'
-    )
+    throw new UnsupportedRomError(i18n.t('services:messages.unsupported'))
   const romSha256 = await digest(bytes)
   const metadataFingerprint = options.metadata
     ? await digest(utf8.encode(options.metadata))
@@ -97,11 +96,14 @@ export async function extract(
       if (event.data.dataset) resolve(event.data.dataset)
       else if (event.data.unsupported)
         reject(new UnsupportedRomError(event.data.error))
-      else reject(new Error(event.data.error ?? 'Pokédex extraction failed.'))
+      else
+        reject(
+          new Error(event.data.error ?? i18n.t('services:messages.extract'))
+        )
     }
     worker.onerror = (event) => {
       cleanup()
-      reject(new Error(event.message || 'Pokédex worker failed.'))
+      reject(new Error(event.message || i18n.t('services:messages.worker')))
     }
     worker.postMessage({ bytes: bytes.buffer, options }, [bytes.buffer])
   })

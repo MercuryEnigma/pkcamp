@@ -1,11 +1,11 @@
 {
   "gbaRom": {
-    "thisIsNotASupportedPokeMonRubySapphireEmerald": "This is not a supported Pokémon Ruby, Sapphire, Emerald, FireRed, or LeafGreen GBA ROM.",
-    "thisRomBelongsToNot": "This ROM belongs to {{gameId}}, not {{expected}}."
+    "thisIsNotASupportedPokeMonRubySapphireEmerald": "This is not a supported Pokémon $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered), or $t(common:games.leafgreen) GBA ROM.",
+    "thisRomBelongsToNot": "This $t(common:storage.gameRom) is for {{gameId}}. Choose one for {{expected}}."
   },
   "mgbaRuntime": {
     "mgbaIsAlreadyBoundToAnotherScreenReloadThePlayer": "mGBA is already bound to another screen. Reload the player.",
-    "mgbaCouldNotLoadThisRom": "mGBA could not load this ROM."
+    "mgbaCouldNotLoadThisRom": "mGBA could not load this $t(common:storage.gameRom)."
   },
   "gbLinkWords": {
     "theGbLinkStoppedAnsweringIsTheLinkCableConnected": "The GB-Link stopped answering. Is the link cable connected?"
@@ -46,7 +46,7 @@
     "backingUpTheCartridgeSaveFirst2": "Backing up the cartridge save first… {{value1}}%",
     "sendingTheBackup": "Sending the backup…",
     "writingToTheCartridgeKeepTheGbaOnUntilThis": "Writing to the cartridge. Keep the GBA on until this finishes.",
-    "readingTheRom": "Reading the ROM…",
+    "readingTheRom": "$t(common:storage.readingRom)…",
     "readingTheBios": "Reading the BIOS…"
   },
   "gbaGift": {
@@ -91,7 +91,7 @@
     "eachCampSiteHoldsExactlyPokeMon": "Each Camp Site holds exactly {{CAMP_SITE_SIZE}} Pokémon.",
     "invalidCampPokeMonId": "Invalid Camp Pokémon id {{id}}.",
     "duplicateCampPokeMonId": "Duplicate Camp Pokémon id {{id}}.",
-    "invalidRomFileExtension": "Invalid ROM file extension \"{{extension}}\".",
+    "invalidRomFileExtension": "Invalid game ROM file extension \"{{extension}}\".",
     "campSitesWereSavedByANewerVersionOfPkcamp": "Camp Sites were saved by a newer version of pkCamp (format {{version}}).",
     "theCampSitesFileIsDamagedAndCannotBeRead": "The Camp Sites file is damaged and cannot be read.",
     "missingPokemonFile": "Camp Pokémon file {{id}} is missing."
@@ -222,9 +222,7 @@
     "list": "list {{value1}}",
     "theAppFolder": "the app folder"
   },
-  "storage": {
-    "thisBrowser": "This browser"
-  },
+  "storage": {},
   "activeGame": {
     "thisIsASaveNotASave": "This is a {{aggregated}} save, not a {{value2}} save.",
     "theCampPositionIsOutOfBounds": "The Camp position is out of bounds.",
@@ -251,5 +249,31 @@
   "mysteryGift": {
     "unknownMysteryGift": "Unknown Mystery Gift: {{id}}",
     "theMysteryGiftGroupStopped": "The Mystery Gift group stopped."
+  },
+  "messages": {
+    "transfer": "The transfer could not be confirmed.",
+    "unavailable": "The saved adventure is unavailable.",
+    "game": "Unknown gameId: {{gameId}}",
+    "closed": "Cannot use a disposed save",
+    "empty": "Cannot move an empty box slot",
+    "group": "A group move must contain at least one slot",
+    "source": "Duplicate group-move source {{slot}}",
+    "destination": "Duplicate group-move destination {{slot}}",
+    "emptyGroup": "Cannot move a group containing only empty slots",
+    "overlap": "Group move destination overlaps a Pokémon outside the selected group",
+    "bounds": "{{label}} index {{index}} is out of bounds (0..{{last}})",
+    "box": "Box",
+    "boxSlot": "Box slot",
+    "partySlot": "Party slot",
+    "anchors": "ROM table metadata is missing required Pokédex anchors.",
+    "layout": "No verified table layout is registered for {{title}} revision {{revision}}.",
+    "concurrency": "Sprite concurrency must be a positive integer.",
+    "wrongGame": "The stored game ROM does not match {{game}}.",
+    "unsupported": "The game ROM header does not match a supported Gen 3 Pokémon game.",
+    "extract": "Pokédex extraction failed.",
+    "worker": "Pokédex worker failed.",
+    "navigation": "Navigation is unavailable.",
+    "unrecognized": "PKHeX did not produce this Pokémon. Reload it from a save or Pokémon file.",
+    "payload": "GB-Link can send up to 64 bytes at a time."
   }
 }

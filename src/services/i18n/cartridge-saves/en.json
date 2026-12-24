@@ -8,9 +8,8 @@
     "theCartridgeSaveWasOverwritten": "The cartridge save was overwritten."
   },
   "CartridgeSaves": {
-    "backUp": "Back up",
     "restore": "Restore",
-    "isASaveRestoreSupportsRubySapphireEmeraldFireredAnd": "{{name}} is a {{aggregated}} save. Restore supports Ruby, Sapphire, Emerald, FireRed and LeafGreen.",
+    "isASaveRestoreSupportsRubySapphireEmeraldFireredAnd": "{{name}} is a {{aggregated}} save. Restore supports $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) and $t(common:games.leafgreen).",
     "isnTASaveFilePkhexCanRead": "{{name}} isn’t a save file PKHeX can read.",
     "backUpACartridgeSave": "Back up a cartridge save",
     "downloaded": "Downloaded {{name}}.",
@@ -19,9 +18,8 @@
     "overwriteTheSaveOnTheCartridgeWith": "Overwrite the save on the {{label}} cartridge with {{name}}?",
     "ifTheFirstStepFinishedItsPreviousSaveIsThat": "If the backup step finished, the cartridge’s old save is in that game’s Cabin.",
     "restoredToTheCartridgeItsPreviousSaveIsTheCabin": "Restored {{name}} to the {{label}} cartridge. Its previous save is the {{label3}} Cabin’s hardware backup.",
-    "chooseATask": "Choose a task",
     "downloadTheSaveFromAGbaCartridgeTheGameIs": "Download the save from a GBA cartridge. The game is detected from the cartridge.",
-    "chooseARubySapphireEmeraldFireredOrLeafgreenSavFile": "Choose a Ruby, Sapphire, Emerald, FireRed or LeafGreen .sav file. The cartridge must match the file. A Ruby or Sapphire save fits either cartridge.",
+    "chooseARubySapphireEmeraldFireredOrLeafgreenSavFile": "Choose a $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) or $t(common:games.leafgreen) .sav file. The cartridge must match the file. A $t(common:games.ruby) or $t(common:games.sapphire) save fits either cartridge.",
     "saveFile": "Save file",
     "saveToolsAreStillLoading": "Save tools are still loading…",
     "isAPokeMonSave": "{{name}} is a Pokémon {{label}} save.",

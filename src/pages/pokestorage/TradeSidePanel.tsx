@@ -184,7 +184,7 @@ function DevicePanel({
       ? t('TradeSidePanel.notConnected')
       : device.state === 'trading'
         ? t('TradeSidePanel.trading')
-        : t('TradeSidePanel.connected')
+        : t('common:status.connected')
 
   // Firmware and key setup steps, shown below either layout.
   const setup = (
@@ -299,7 +299,7 @@ function DevicePanel({
               ? t('TradeSidePanel.notConnected')
               : device.state === 'trading'
                 ? t('TradeSidePanel.trading')
-                : t('TradeSidePanel.connected')}
+                : t('common:status.connected')}
           </span>
           <div className="camp-local-actions">
             <button

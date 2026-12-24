@@ -49,7 +49,7 @@ export function CabinPicker({ form }: { form: SettingsForm }) {
             {t('common:storage.cabin', { value1: getGameLabel(gameId) })}
           </option>
         ))}
-        <option value="campsites">{t('SettingsSections.campsites')}</option>
+        <option value="campsites">{t('common:storage.campSites')}</option>
       </select>
     </label>
   )
@@ -79,7 +79,7 @@ export function BackupStatusCard({
         <h3>{t('SettingsSections.lastBackup')}</h3>
         <p>
           {form.backups === null
-            ? t('SettingsSections.checking')
+            ? t('common:status.checking')
             : hasSave && status?.updatedAt
               ? formatBackupDate(status.updatedAt)
               : t('SettingsSections.noBackupOnFile')}
@@ -506,7 +506,7 @@ export function SpriteSourcePicker({ form }: { form: SettingsForm }) {
 type StorageState = 'connected' | 'connecting' | 'unreachable' | 'local'
 
 const getStorageStateLabel = (): Record<StorageState, string> => ({
-  connected: i18n.t('settings:SettingsSections.stateConnected'),
+  connected: i18n.t('common:status.connected'),
   connecting: i18n.t('settings:SettingsSections.stateConnecting'),
   unreachable: i18n.t('settings:SettingsSections.stateUnreachable'),
   local: i18n.t('settings:SettingsSections.stateLocal'),
@@ -543,7 +543,7 @@ export function DataStorageControls({ form }: { form: SettingsForm }) {
           <strong>
             {showsDropbox
               ? t('SettingsSections.dropboxName')
-              : t('SettingsSections.thisBrowser')}
+              : t('common:storage.thisBrowser')}
           </strong>
           <span
             className={`lab-storage-state lab-storage-state--${state}`}

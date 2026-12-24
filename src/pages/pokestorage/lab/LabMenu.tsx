@@ -8,6 +8,9 @@ import './labMenu.css'
  * proportions in the design (see `labMenu.css`). */
 export function LabMenu({
   gameId,
+  trainerName,
+  blocked,
+  loading,
   onBack,
   onSelectCollections,
   onSelectTransporter,
@@ -15,7 +18,10 @@ export function LabMenu({
   onSelectSettings,
   onSelectNews,
 }: {
+  blocked: boolean
+  loading: boolean
   gameId: Gen3GameId | null
+  trainerName?: string | null
   onBack: () => void
   onSelectCollections: () => void
   onSelectTransporter: () => void
@@ -23,15 +29,27 @@ export function LabMenu({
   onSelectSettings: () => void
   onSelectNews: () => void
 }) {
-  const { t } = useTranslation(['lab', 'common'] as const)
+  const { t } = useTranslation(['lab', 'common', 'arcade'] as const)
 
   return (
-    <SitePage page={t('LabMenu.lab')} gameId={gameId} onBack={onBack}>
-      <nav className="site-tiles lab-menu" aria-label={t('LabMenu.lab')}>
+    <SitePage
+      page={t('common:storage.lab')}
+      gameId={gameId}
+      trainerName={trainerName}
+      onBack={onBack}
+    >
+      <nav className="site-tiles lab-menu" aria-label={t('common:storage.lab')}>
         <SiteCard
           className="lab-menu-pc"
           title={t('LabMenu.pc')}
-          description={t('LabMenu.pokeDexCollectionsAndResearchProgress')}
+          disabled={blocked || loading}
+          description={
+            loading
+              ? t('arcade:adventures.preparing')
+              : blocked
+                ? t('arcade:adventures.incompatible')
+                : t('LabMenu.pokeDexCollectionsAndResearchProgress')
+          }
           onClick={onSelectCollections}
         />
         <SiteCard

@@ -1,11 +1,11 @@
 {
   "gbaRom": {
-    "thisIsNotASupportedPokeMonRubySapphireEmerald": "Esta ROM de GBA no corresponde a una versión compatible de Pokémon Ruby, Sapphire, Emerald, FireRed o LeafGreen.",
-    "thisRomBelongsToNot": "Esta ROM corresponde a {{gameId}}, no a {{expected}}."
+    "thisIsNotASupportedPokeMonRubySapphireEmerald": "Esta ROM de GBA no corresponde a una versión compatible de Pokémon $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) o $t(common:games.leafgreen).",
+    "thisRomBelongsToNot": "Esta $t(common:storage.gameRom) corresponde a {{gameId}}. Elige la de {{expected}}."
   },
   "mgbaRuntime": {
     "mgbaIsAlreadyBoundToAnotherScreenReloadThePlayer": "mGBA ya está vinculado a otra pantalla. Recarga el reproductor.",
-    "mgbaCouldNotLoadThisRom": "mGBA no ha podido cargar esta ROM."
+    "mgbaCouldNotLoadThisRom": "mGBA no ha podido cargar esta $t(common:storage.gameRom)."
   },
   "gbLinkWords": {
     "theGbLinkStoppedAnsweringIsTheLinkCableConnected": "GB-Link ha dejado de responder. ¿Está conectado el cable Game Link?"
@@ -57,8 +57,8 @@
     "thisGbLinkHas": "; este GB-Link tiene la versión {{firmware}}"
   },
   "gifts": {
-    "alteringCave": "Altering Cave",
-    "changesTheWildPokeMonInAlteringCaveEachDelivery": "Cambia los Pokémon salvajes de Altering Cave. Cada entrega avanza al siguiente.",
+    "alteringCave": "Cueva Cambiante",
+    "changesTheWildPokeMonInAlteringCaveEachDelivery": "Cambia los Pokémon salvajes de Cueva Cambiante. Cada entrega avanza al siguiente.",
     "fastForward4": "Velocidad ×4",
     "pressRToRunTheGameUpToFourTimes": "Pulsa R para ejecutar el juego hasta cuatro veces más rápido y vuelve a pulsar R para jugar a velocidad normal.",
     "pokeMonFollow": "Pokémon acompañante",
@@ -222,9 +222,7 @@
     "list": "listar {{value1}}",
     "theAppFolder": "la carpeta de la aplicación"
   },
-  "storage": {
-    "thisBrowser": "Este navegador"
-  },
+  "storage": {},
   "activeGame": {
     "thisIsASaveNotASave": "Esta es una partida de {{aggregated}}, no de {{value2}}.",
     "theCampPositionIsOutOfBounds": "La posición del campamento está fuera de los límites.",
@@ -251,5 +249,31 @@
   "mysteryGift": {
     "unknownMysteryGift": "Regalo misterioso desconocido: {{id}}",
     "theMysteryGiftGroupStopped": "El grupo de Regalo Misterioso se ha detenido."
+  },
+  "messages": {
+    "transfer": "No se ha confirmado la transferencia.",
+    "unavailable": "No se puede acceder a la partida guardada de la aventura activa.",
+    "game": "Juego desconocido: {{gameId}}",
+    "closed": "Esta partida ya se ha cerrado.",
+    "empty": "No se puede mover un espacio vacío de una caja.",
+    "group": "Selecciona al menos un espacio para mover el grupo.",
+    "source": "Espacio de origen repetido: {{slot}}",
+    "destination": "Espacio de destino repetido: {{slot}}",
+    "emptyGroup": "No se puede mover un grupo de espacios vacíos.",
+    "overlap": "Ya hay un Pokémon ajeno al grupo seleccionado en el destino.",
+    "bounds": "Índice de {{label}} fuera de rango: {{index}} (0–{{last}})",
+    "box": "caja",
+    "boxSlot": "espacio de la caja",
+    "partySlot": "posición del equipo",
+    "anchors": "Faltan referencias de la Pokédex en los datos de la ROM.",
+    "layout": "No hay una estructura de datos verificada para {{title}}, revisión {{revision}}.",
+    "concurrency": "El número de sprites que se cargan a la vez debe ser un entero positivo.",
+    "wrongGame": "La ROM guardada no corresponde a {{game}}.",
+    "unsupported": "La cabecera de la ROM no corresponde a un juego de Pokémon de tercera generación compatible.",
+    "extract": "No se han podido extraer los datos de la Pokédex.",
+    "worker": "No se han podido procesar los datos de la Pokédex.",
+    "navigation": "La navegación no está disponible.",
+    "unrecognized": "PKHeX no ha generado los datos de este Pokémon. Vuelve a cargarlo desde una partida o un archivo de Pokémon.",
+    "payload": "GB-Link puede enviar hasta 64 bytes a la vez."
   }
 }

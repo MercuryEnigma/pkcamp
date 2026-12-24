@@ -4,10 +4,12 @@ import './researchTools.css'
 
 /** A menu of the three cartridge and console tools. */
 export function ResearchTools({
+  hack,
   onOpenGifts,
   onOpenSaves,
   onOpenDumps,
 }: {
+  hack: boolean
   onOpenGifts: () => void
   onOpenSaves: () => void
   onOpenDumps: () => void
@@ -15,18 +17,17 @@ export function ResearchTools({
   const { t } = useTranslation(['lab', 'common'] as const)
 
   return (
-    <nav
-      className="research-tools"
-      aria-label={t('tools.researchTools')}
-    >
+    <nav className="research-tools" aria-label={t('tools.researchTools')}>
       <SiteCard
         title={t('tools.mysteryGifts')}
         description={t('ResearchTools.sendWonderCardsToAGbaOrTheSwitch')}
+        disabled={hack}
         onClick={onOpenGifts}
       />
       <SiteCard
         title={t('tools.cartridgeSaves')}
         description={t('ResearchTools.backUpAndRestoreGbaCartridgeSaves')}
+        disabled={hack}
         onClick={onOpenSaves}
       />
       <SiteCard

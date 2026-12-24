@@ -199,8 +199,8 @@ export function CollectionGrid({
                     role="img"
                     aria-label={
                       status === 'owned'
-                        ? t('CollectionGrid.owned')
-                        : t('CollectionGrid.seen')
+                        ? t('common:storage.owned')
+                        : t('common:storage.seen')
                     }
                   />
                 )}

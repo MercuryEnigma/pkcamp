@@ -10,7 +10,7 @@ export interface PkhexRuntimeSnapshot {
 
 type AdapterFactory = () => Promise<PokemonSaveAdapter>
 
-/** One lazy PKHeX runtime shared by every non-Arcade page and service. */
+/** One lazy PKHeX runtime shared by all consumers in this document. */
 export class PkhexRuntime {
   private readonly createAdapter: AdapterFactory
   private snapshot: PkhexRuntimeSnapshot = {

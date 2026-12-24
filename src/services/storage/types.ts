@@ -1,3 +1,4 @@
+import type { AdventureRef, AdventureSave } from './adventureStore'
 import type { GameId, Generation } from '../saveLibrary'
 
 /** Pokémon spaces in one Camp Site, matching a main-series box. */
@@ -16,6 +17,12 @@ export interface CampPokemon {
 
 /** Exactly `CAMP_SITE_SIZE` positions, with null for an empty space. */
 export type CampSite = (CampPokemon | null)[]
+
+export interface CampTransfer {
+  ref: AdventureRef
+  bytes: Uint8Array
+  expected: string | null
+}
 
 /**
  * A generation's Camping Pokémon, addressed like main-series boxes: a
@@ -72,6 +79,7 @@ export type StoredCollectionMatch = (
       gameId: GameId
       adventureId?: string
       location: 'party' | { box: number; slot: number }
+      partySlot?: number
       boxName?: string
     }
   | {
@@ -181,7 +189,11 @@ export interface StorageProvider {
   /** A generation's Camp; a new generation has the default site count. */
   getCamp(generation: Generation): Promise<Camp>
   /** Replaces a generation's whole Camp. */
-  saveCamp(generation: Generation, camp: Camp): Promise<void>
+  saveCamp(
+    generation: Generation,
+    camp: Camp,
+    transfer?: CampTransfer
+  ): Promise<void | AdventureSave>
 
   /** A collection's last stored result, or null if it has never been scanned. */
   getCollectionResult(

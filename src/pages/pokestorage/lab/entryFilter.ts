@@ -1,4 +1,4 @@
-import { i18n } from '../../../services/i18n'
+import { i18n, displayTerm } from '../../../services/i18n'
 import type { StoredCollectionMatch } from '../../../services/storage'
 import type { EntryConstraints, ConstraintField } from './collectionTypes'
 import { requirementFields, speciesName } from './entryDisplay'
@@ -18,12 +18,12 @@ export const getFilterFields = (): readonly (readonly [
   string,
 ])[] => [
   ['name', i18n.t('collections:entryFilter.name')],
-  ['type', i18n.t('collections:entryFilter.type')],
-  ['move', i18n.t('collections:entryFilter.move')],
-  ['ability', i18n.t('collections:entryFilter.ability')],
-  ['nature', i18n.t('collections:entryFilter.nature')],
-  ['item', i18n.t('collections:entryFilter.heldItem')],
-  ['ribbon', i18n.t('collections:entryFilter.ribbon')],
+  ['type', i18n.t('common:pokemon.type')],
+  ['move', i18n.t('common:pokemon.move')],
+  ['ability', i18n.t('common:pokemon.ability')],
+  ['nature', i18n.t('common:pokemon.nature')],
+  ['item', i18n.t('common:pokemon.heldItem')],
+  ['ribbon', i18n.t('common:pokemon.ribbon')],
   ['ot', i18n.t('collections:entryFilter.trainerOt')],
 ]
 
@@ -80,7 +80,11 @@ export function entryMatchesFilter(
   const needle = filter.text.trim().toLowerCase()
   if (!needle) return true
   const has = (values: readonly string[]) =>
-    values.some((value) => value.toLowerCase().includes(needle))
+    values.some(
+      (value) =>
+        value.toLowerCase().includes(needle) ||
+        displayTerm(filter.field, value).toLowerCase().includes(needle)
+    )
   if (filter.field === 'name')
     return (
       has([entry.label]) ||
@@ -95,6 +99,9 @@ export function entryMatchesFilter(
       .map((field) => [field, entry.constraints[field]])
   )
   return (
+    Object.values(constraints).some((value) =>
+      has((Array.isArray(value) ? value : [value]).map(String))
+    ) ||
     requirementFields(constraints).some((field) => has(field.values)) ||
     entry.matches.some((match) => has(matchValues(filter.field, match)))
   )
@@ -139,15 +146,17 @@ export function filterOptions(
           for (const value of matchValues(field, match))
             if (value) sets[field].add(value)
   }
-  const sorted = (set: Set<string>) =>
-    [...set].sort((a, b) => a.localeCompare(b))
+  const sorted = (set: Set<string>, field: string) =>
+    [...set]
+      .map((value) => displayTerm(field, value))
+      .sort((a, b) => a.localeCompare(b))
   return {
-    name: sorted(sets.name),
-    move: sorted(sets.move),
-    ability: sorted(sets.ability),
-    nature: sorted(sets.nature),
-    item: sorted(sets.item),
-    ribbon: sorted(sets.ribbon),
-    ot: sorted(sets.ot),
+    name: sorted(sets.name, 'name'),
+    move: sorted(sets.move, 'move'),
+    ability: sorted(sets.ability, 'ability'),
+    nature: sorted(sets.nature, 'nature'),
+    item: sorted(sets.item, 'item'),
+    ribbon: sorted(sets.ribbon, 'ribbon'),
+    ot: sorted(sets.ot, 'ot'),
   }
 }

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { natureName } from '../../services/i18n/pokemonTerms'
-import { i18n } from '../../services/i18n'
+import { i18n, displayTerm, moveName, itemName } from '../../services/i18n'
 import {
   natureStatEffect,
   type PokemonNode,
@@ -77,7 +77,7 @@ export function PokemonDetailsHeader({
       <h2 className="camp-details-view-name">
         {pokemon
           ? pokemon.nickname || speciesName(pokemon.species)
-          : t('PokemonDetails.pokeMon')}
+          : t('common:pokemon.pokemon')}
       </h2>
       <span className="camp-details-view-level">
         {pokemon && (
@@ -89,7 +89,7 @@ export function PokemonDetailsHeader({
               aria-label={
                 pokemon.gender === 'Genderless'
                   ? t('PokemonDetails.genderlessOrUnknown')
-                  : pokemon.gender
+                  : displayTerm('gender', pokemon.gender)
               }
             >
               {GENDER_SYMBOL[pokemon.gender]}
@@ -153,7 +153,7 @@ function Overview({ pokemon }: { pokemon: PokemonNode }) {
       <div className="camp-details-pair camp-details-pair--three">
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.originalTrainer')}
+            {t('common:pokemon.originalTrainer')}
           </span>
           <span className="camp-details-value">
             {pokemon.originalTrainerName || NOT_YET_AVAILABLE}
@@ -161,7 +161,7 @@ function Overview({ pokemon }: { pokemon: PokemonNode }) {
         </div>
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.trainerId')}
+            {t('common:pokemon.trainerId')}
           </span>
           <span className="camp-details-value">
             {pokemon.originalTrainerId}
@@ -178,7 +178,7 @@ function Overview({ pokemon }: { pokemon: PokemonNode }) {
       <div className="camp-details-section camp-details-ribbons">
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.ribbons')}
+            {t('common:pokemon.ribbons')}
           </span>
           {pokemon.ribbons.length === 0 ? (
             <span className="camp-details-value">
@@ -191,8 +191,8 @@ function Overview({ pokemon }: { pokemon: PokemonNode }) {
                   <img
                     className="camp-details-ribbon-icon"
                     src={`${import.meta.env.BASE_URL}ribbons/${ribbon.iconFile}`}
-                    alt={ribbon.shortName}
-                    title={ribbon.shortName}
+                    alt={displayTerm('ribbon', ribbon.name)}
+                    title={displayTerm('ribbon', ribbon.name)}
                     onError={(e) => {
                       e.currentTarget.style.display = 'none'
                     }}
@@ -215,23 +215,27 @@ function MovesAndTraits({ pokemon }: { pokemon: PokemonNode }) {
       <div className="camp-details-pair camp-details-pair--three">
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.ability')}
+            {t('common:pokemon.ability')}
           </span>
           <span className="camp-details-value">
-            {pokemon.ability?.name ?? NOT_YET_AVAILABLE}
+            {pokemon.ability
+              ? displayTerm('ability', pokemon.ability.name)
+              : NOT_YET_AVAILABLE}
           </span>
         </div>
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.heldItem')}
+            {t('common:pokemon.heldItem')}
           </span>
           <span className="camp-details-value">
-            {pokemon.heldItemName || t('PokemonDetails.noHeldItem')}
+            {pokemon.heldItem
+              ? itemName(pokemon.heldItem, pokemon.heldItemName)
+              : t('PokemonDetails.noHeldItem')}
           </span>
         </div>
         <div className="camp-details-field">
           <span className="camp-details-label">
-            {t('PokemonDetails.nature')}
+            {t('common:pokemon.nature')}
           </span>
           <span className="camp-details-value">
             {natureName(pokemon.nature) ?? NOT_YET_AVAILABLE}
@@ -240,7 +244,7 @@ function MovesAndTraits({ pokemon }: { pokemon: PokemonNode }) {
       </div>
       <div className="camp-details-section camp-details-moves">
         <p className="camp-details-section-title">
-          {t('PokemonDetails.moves')}
+          {t('common:pokemon.moves')}
         </p>
         {pokemon.moves.every((move) => move === null) ? (
           <span>{t('PokemonDetails.noMoves')}</span>
@@ -249,7 +253,9 @@ function MovesAndTraits({ pokemon }: { pokemon: PokemonNode }) {
             {pokemon.moves.map((move, index) =>
               move ? (
                 <li key={index}>
-                  <span className="camp-details-move-name">{move.name}</span>
+                  <span className="camp-details-move-name">
+                    {moveName(move.id, move.name)}
+                  </span>
                   <span className="camp-details-move-pp">
                     {t('PokemonDetails.pp', { pp: move.pp })}
                   </span>
@@ -313,7 +319,7 @@ function StatsAndTraining({ pokemon }: { pokemon: PokemonNode }) {
 
   return (
     <div className="camp-details-section camp-details-stats-section">
-      <p className="camp-details-section-title">{t('PokemonDetails.stats')}</p>
+      <p className="camp-details-section-title">{t('common:pokemon.stats')}</p>
       <div className="camp-details-stats">
         <div className="camp-details-stats-header">
           <span />

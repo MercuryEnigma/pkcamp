@@ -223,7 +223,7 @@ export function ArcadeMenu({
             className="arcade-menu-item"
             onClick={exitFromMenu}
           >
-            {t('adventures.backToAdventures')}
+            {t('actions.exitArcade')}
           </button>
         </div>
         <button
@@ -298,7 +298,7 @@ export function ArcadeMenu({
                 }
                 onClick={downloadSave}
               >
-                {t('actions.downloadSav')}
+                {t('common:actions.downloadSave')}
               </button>
               {canImportSave && (
                 <button
@@ -307,7 +307,7 @@ export function ArcadeMenu({
                   aria-describedby="arcade-upload-note"
                   onClick={() => chooseSave()}
                 >
-                  {t('ArcadeMenu.uploadNewSav')}
+                  {t('common:actions.uploadSave')}
                 </button>
               )}
             </div>
@@ -334,14 +334,16 @@ export function ArcadeMenu({
                 aria-describedby={rom ? undefined : 'arcade-no-rom-note'}
                 onClick={() => downloadRom()}
               >
-                {t('ArcadeMenu.downloadRom')}
+                {t('common:actions.downloadGameRom')}
               </button>
               <button
                 type="button"
                 disabled={filesLocked}
                 onClick={() => chooseRom()}
               >
-                {rom ? t('ArcadeMenu.replaceRom') : t('actions.insertRom')}
+                {rom
+                  ? t('common:actions.replaceGameRom')
+                  : t('common:actions.chooseGameRom')}
               </button>
             </div>
             {!rom && (

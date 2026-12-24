@@ -34,6 +34,9 @@ describe('translated catalogs', () => {
     for (const [namespace, translations] of Object.entries(catalogs)) {
       it(`${language}/${namespace} preserves English placeholder names`, () => {
         const source = strings(english[namespace as keyof typeof english])
+        expect(Object.keys(strings(translations)).sort()).toEqual(
+          Object.keys(source).sort()
+        )
         for (const [key, value] of Object.entries(strings(translations))) {
           expect(
             source[key],
@@ -55,6 +58,57 @@ describe('translated catalogs', () => {
       })
     }
   }
+
+  it('uses shared labels for storage, actions and Pokémon across screens', () => {
+    const common = strings(english.common)
+    // Catch both a copied template and its literal button text.
+    const shared = new Map(
+      Object.entries(common)
+        .filter(([key]) => /^(actions|storage|pokemon)\./.test(key))
+        .flatMap(([key, value]) => {
+          const label = value.replace(
+            /\$t\(common:([\w.-]+)\)/g,
+            (_, term: string) => common[term]
+          )
+          return [
+            [label, key],
+            [value, key],
+          ] as const
+        })
+    )
+    for (const [namespace, catalog] of Object.entries(english)) {
+      if (namespace === 'common') continue
+      for (const [key, value] of Object.entries(strings(catalog))) {
+        const duplicate = shared.get(value)
+        if (duplicate)
+          throw new Error(`${namespace}:${key} duplicates common:${duplicate}`)
+      }
+    }
+  })
+
+  it.each(['en', 'es'] as const)(
+    'resolves shared terminology in %s',
+    async (language) => {
+      await i18n.changeLanguage(language)
+      expect(i18n.t('common:actions.chooseGameRom')).toBe(
+        language === 'en' ? 'Choose game ROM' : 'Elegir ROM del juego'
+      )
+      expect(i18n.t('arcade:adventures.hack')).toBe(
+        language === 'en' ? 'Play a ROM hack' : 'Jugar un hack de ROM'
+      )
+      expect(i18n.t('lab:PokemonView.ownedCount', { length: 3 })).toBe(
+        language === 'en' ? 'Owned (3)' : 'En posesión (3)'
+      )
+      expect(i18n.t('common:storage.romReady')).toBe(
+        language === 'en' ? 'Game ROM ready' : 'ROM del juego lista'
+      )
+      const all = strings(resources[language])
+      for (const [key, value] of Object.entries(all)) {
+        for (const [, ref] of value.matchAll(/\$t\(([\w-]+:[\w.-]+)\)/g))
+          expect(all[ref.replace(':', '.')], key).toBeDefined()
+      }
+    }
+  )
 
   it('renders the actual Pokémon level in Spanish Camp view mode', async () => {
     await i18n.changeLanguage('es')

@@ -1,11 +1,18 @@
 # Active game service
 
-`activeGame` (an `ActiveGameService`) owns the selected game's save and the Gen 3
-Camp Sites for one app lifetime. Route glue calls `select(gameId, provider,
-adapter)`; repeated calls share the pending load, and a different game or
-provider discards stale results. With no game it still loads the Camp Sites.
-Pages read the in-memory copy through `getSnapshot`/`subscribe` (`useActiveGame`)
-instead of fetching from storage.
+Each provider's AdventureStore owns one AdventureSelection per base game.
+The persisted index determines the active ID. The Arcade picker, Lab settings
+and menus subscribe to that same listing. Commits invalidate pending reads,
+then notify other documents over BroadcastChannel using only the game ID.
+Each document reloads its own provider on notification or resume.
+
+The Hub shell and isolated Arcade player bind the selection to PKHeX, Guide
+and Collections through useAdventureServices. Guide follows the stock ROM
+hash and clears for hacks. The activeGame service owns the editable save
+and Camp Sites. It skips PKHeX parsing for incompatible hacks. Collections
+subscribes to activeGame and scans after the committed data is available.
+A running emulator or explicit PC match stays pinned to its adventure ID.
+A selection change waits for a dirty Camp draft to be resolved.
 
 Edits (`movePokemon`, `moveCampPokemon`, `moveSavePokemonToCamp`, group moves,
 imports, Camp resizing) change a working copy and mark the snapshot dirty.
@@ -17,7 +24,9 @@ Each committed change is published to `subscribeChanges` listeners, such as
 
 ```mermaid
 flowchart LR
-  Route["Campsite route glue"] --> Select["select(gameId, provider, adapter)"]
+  Route["AdventureSelection"] --> Services["useAdventureServices"]
+  Services --> Guide["Guide"]
+  Services --> Select["activeGame.select with PKHeX adapter"]
   Select --> Storage["storage<br/>getSave · getCamp"]
   Select --> Snapshot["committed + draft snapshot"]
   Camp["CampPage"] --> Edits["move · import · resize"] --> Snapshot

@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import { activeGame } from '../../services/activeGame'
-import { guide } from '../../services/guide'
 import { device } from '../../services/device'
 import { assertArcadeRomMatchesGame } from '../../services/emulator/gbaRom'
 import { ROSTER, type Gen3GameId } from '../../services/saveLibrary'
+import { latestAdventureSave } from '../../services/storage/adventureStore'
 import type { StorageProvider } from '../../services/storage'
 import { dropboxAccount } from '../../services/storage/dropbox'
 import { SPRITE_SOURCES } from '../../services/sprites/catalog'
@@ -24,7 +24,7 @@ import { GameCartridge } from './GameCartridge'
 import { useHubStartup } from './useHubStartup'
 
 const GAMES = ROSTER[3] as readonly Gen3GameId[]
-type GameFiles = { rom: boolean; save: boolean }
+type GameFiles = { rom: boolean; save: boolean; trainer?: string | null }
 
 export function StartMenu({
   startup,
@@ -47,6 +47,10 @@ export function StartMenu({
   const romDialog = useRef<HTMLDialogElement>(null)
   const saveInput = useRef<HTMLInputElement>(null)
   const romInput = useRef<HTMLInputElement>(null)
+  const readyLabel = ({ trainer }: GameFiles) =>
+    trainer
+      ? t('StartMenu.trainerReady', { trainer })
+      : t('StartMenu.saveReady')
   const pendingAction = useRef<(() => void) | null>(null)
   const active = useActiveGame()
   const { navigate } = useAppNavigation()
@@ -77,37 +81,53 @@ export function StartMenu({
   useEffect(() => {
     if (!startup.ready) return
     let cancelled = false
-    Promise.all(
-      GAMES.map(async (id) => {
-        const [rom, save] = await Promise.all([
-          startup.provider.hasRom(id),
-          startup.provider.adventures
-            ? startup.provider.adventures
-                .active(id)
-                .then((row) => row.save !== null)
-            : startup.provider.hasSave(id),
-        ])
-        return [id, { rom, save }] as const
-      })
-    )
-      .then((entries) => {
-        if (!cancelled)
-          setChecked({
-            provider: startup.provider,
-            files: Object.fromEntries(entries),
-            error: null,
-          })
-      })
-      .catch((cause) => {
-        if (!cancelled)
-          setChecked({
-            provider: startup.provider,
-            files: {},
-            error: storageErrorMessage(cause),
-          })
-      })
+    const provider = startup.provider
+    const update = (id: Gen3GameId, files: GameFiles) => {
+      if (cancelled) return
+      setChecked((previous) => ({
+        provider,
+        files: {
+          ...(previous?.provider === provider ? previous.files : {}),
+          [id]: files,
+        },
+        error: previous?.provider === provider ? previous.error : null,
+      }))
+    }
+    const failed = (cause: unknown) => {
+      if (!cancelled)
+        setChecked((previous) => ({
+          provider,
+          files: previous?.provider === provider ? previous.files : {},
+          error: storageErrorMessage(cause),
+        }))
+    }
+    const unsubscribe = GAMES.map((id) => {
+      const selection = provider.adventures?.selection(id)
+      const rom = provider.hasRom(id)
+      if (!selection) {
+        void Promise.all([rom, provider.hasSave(id)]).then(
+          ([rom, save]) => update(id, { rom, save }),
+          failed
+        )
+        return
+      }
+      let hasRom: boolean | undefined
+      const read = () => {
+        const { listing, error } = selection.getSnapshot()
+        if (error) return failed(error)
+        if (!listing || hasRom === undefined) return
+        const latest = latestAdventureSave(listing.adventures)
+        update(id, { rom: hasRom, save: !!latest, trainer: latest?.trainer })
+      }
+      void rom.then((value) => {
+        hasRom = value
+        read()
+      }, failed)
+      return selection.subscribe(read)
+    })
     return () => {
       cancelled = true
+      for (const release of unsubscribe) release?.()
     }
   }, [refresh, startup.provider, startup.ready])
 
@@ -150,7 +170,6 @@ export function StartMenu({
   const choose = (id: Gen3GameId) => {
     const hasSave = current?.files[id]?.save
     afterSetup(() => {
-      void guide.select(id, startup.provider)
       if (hasSave) onOpenGame(id)
       else onChooseGame(id)
     })
@@ -208,7 +227,7 @@ export function StartMenu({
             </h1>
             <p>
               {files?.save
-                ? t('StartMenu.saveReady')
+                ? readyLabel(files)
                 : t('StartMenu.uploadASaveFileOrReadItFromACartridge')}
             </p>
             {files?.save && (
@@ -226,7 +245,7 @@ export function StartMenu({
               >
                 {files?.save
                   ? t('StartMenu.replaceSaveFile')
-                  : t('StartMenu.uploadSaveFile')}
+                  : t('common:actions.uploadSave')}
               </button>
               <button
                 onClick={() =>
@@ -323,17 +342,17 @@ export function StartMenu({
                     onRom={files && !files.rom ? () => openRom(id) : undefined}
                     saveStatus={
                       !files
-                        ? t('start:StartMenu.checking')
+                        ? t('common:status.checking')
                         : files.save
-                          ? t('start:StartMenu.saveReady')
+                          ? readyLabel(files)
                           : t('start:StartMenu.newGame')
                     }
                     romStatus={
                       !files
                         ? ''
                         : files.rom
-                          ? t('start:StartMenu.romReady')
-                          : t('start:StartMenu.romNeeded')
+                          ? t('common:storage.romReady')
+                          : t('common:storage.romNeeded')
                     }
                     romReady={files?.rom === true}
                   />
@@ -446,12 +465,12 @@ export function StartMenu({
         <h2>
           {romGameId
             ? t('StartMenu.rom', { value1: getGameLabel(romGameId) })
-            : 'ROM'}
+            : t('common:storage.gameRom')}
         </h2>
         <p>{t('StartMenu.chooseARomFileOrReadTheCartridgeWithA')}</p>
         <div className="hub-dialog-actions hub-dialog-actions--start">
           <button onClick={() => romInput.current?.click()} disabled={busy}>
-            {t('StartMenu.chooseRomFile')}
+            {t('common:actions.chooseGameRom')}
           </button>
           <button
             onClick={() => setDeviceTask(deviceTask === 'rom' ? null : 'rom')}
@@ -494,7 +513,7 @@ export function StartMenu({
                 value1: getGameLabel(romGameId),
               }),
             ]}
-            progressLabel={t('StartMenu.readingTheRom')}
+            progressLabel={t('common:storage.readingRom')}
             startLabel={t('common:actions.continue')}
             onClose={() => setDeviceTask(null)}
             describeError={(cause, cancelled) =>

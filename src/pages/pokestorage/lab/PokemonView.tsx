@@ -25,12 +25,12 @@ import {
 /** Requirements that identify the entry; the rest are moves and traits. */
 const getIdentityFields = () =>
   new Set([
-    i18n.t('lab:PokemonView.species'),
-    i18n.t('lab:PokemonView.form'),
-    i18n.t('lab:PokemonView.gender'),
-    i18n.t('lab:PokemonView.shiny'),
-    i18n.t('lab:PokemonView.egg'),
-    i18n.t('lab:PokemonView.level'),
+    i18n.t('common:pokemon.species'),
+    i18n.t('common:pokemon.form'),
+    i18n.t('common:pokemon.gender'),
+    i18n.t('common:pokemon.shiny'),
+    i18n.t('common:pokemon.egg'),
+    i18n.t('common:pokemon.level'),
   ])
 
 /**
@@ -180,7 +180,7 @@ export function PokemonView({
               >
                 {tab === 'collection'
                   ? t('PokemonView.collectionAndMatches')
-                  : t('PokemonView.romReference')}
+                  : t('common:pokemon.speciesData')}
               </button>
             ))}
           </div>
@@ -192,7 +192,7 @@ export function PokemonView({
         id={`${tabsId}-panel`}
         aria-labelledby={`${tabsId}-${view}`}
       >
-        <SpeciesHero display={display} label={t('PokemonView.pokeMon')}>
+        <SpeciesHero display={display} label={t('common:pokemon.pokemon')}>
           {registered && !viewingDifferentSpecies && (
             <span className="pc-stamp">{t('PokemonView.registered')}</span>
           )}
@@ -220,9 +220,7 @@ export function PokemonView({
               className="pc-entry-section"
               aria-label={t('PokemonView.requirements')}
             >
-              <h3 className="pc-label">
-                {t('PokemonView.requirements')}
-              </h3>
+              <h3 className="pc-label">{t('PokemonView.requirements')}</h3>
               <dl>
                 {identity.map((field) => (
                   <div key={field.label}>
@@ -233,7 +231,9 @@ export function PokemonView({
               </dl>
               {traits.length > 0 && (
                 <>
-                  <h3 className="pc-label">{t('PokemonView.movesTraits')}</h3>
+                  <h3 className="pc-label">
+                    {t('common:pokemon.movesTraits')}
+                  </h3>
                   <dl>
                     {traits.map((field) => (
                       <div key={field.label}>
@@ -252,7 +252,7 @@ export function PokemonView({
             >
               <div className="pc-found-heading">
                 <h3 className="pc-label">
-                  {t('PokemonView.currentlyFound', { length: matches.length })}
+                  {t('PokemonView.ownedCount', { length: matches.length })}
                 </h3>
                 {matches.length > 0 && (
                   <div className="pc-found-nav">
@@ -341,10 +341,7 @@ export function PokemonView({
                       disabled={!selectedMatchOpenable}
                       onClick={() => onOpenInCamp(selectedMatch)}
                     >
-                      {'camp' in selectedMatch
-                        ? t('PokemonView.openSite')
-                        : t('PokemonView.openCabin')}{' '}
-                      →
+                      {t('common:actions.viewInCamp')} →
                     </button>
                   </li>
                 )}

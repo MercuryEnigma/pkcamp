@@ -1,4 +1,4 @@
-import { i18n } from '../../../services/i18n'
+import { i18n, displayTerm } from '../../../services/i18n'
 import { DEX_NAME } from '../dexNames'
 import type { CollectionDefinition, EntryConstraints } from './collectionTypes'
 import { speciesName } from './entryDisplay'
@@ -196,14 +196,22 @@ export function summarizeEntry(entry: DraftEntry): string {
         ? i18n.t('common:pokemon.notShiny')
         : '',
     ...entry.ribbons.map((ribbon) =>
-      i18n.t('collections:builderDraft.ribbon', { ribbon: ribbon })
+      i18n.t('collections:builderDraft.ribbon', {
+        ribbon: displayTerm('ribbon', ribbon),
+      })
     ),
     entry.nature &&
-      i18n.t('collections:builderDraft.nature', { nature: entry.nature }),
+      i18n.t('collections:builderDraft.nature', {
+        nature: displayTerm('nature', entry.nature),
+      }),
     entry.ability &&
-      i18n.t('collections:builderDraft.ability', { ability: entry.ability }),
+      i18n.t('collections:builderDraft.ability', {
+        ability: displayTerm('ability', entry.ability),
+      }),
     entry.move &&
-      i18n.t('collections:builderDraft.knows', { move: entry.move }),
+      i18n.t('collections:builderDraft.knows', {
+        move: displayTerm('move', entry.move),
+      }),
     entry.ot && i18n.t('collections:builderDraft.ot', { ot: entry.ot }),
     entry.trainerId &&
       i18n.t('collections:builderDraft.id', { trainerId: entry.trainerId }),

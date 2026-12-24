@@ -32,7 +32,7 @@ const getTabs = (): ReadonlyArray<{
   { id: 'appearance', label: i18n.t('settings:LabSettings.appearance') },
   { id: 'storage', label: i18n.t('settings:LabSettings.data') },
   { id: 'hardware', label: i18n.t('settings:LabSettings.hardware') },
-  { id: 'adventures', label: i18n.t('arcade:adventures.settings') },
+  { id: 'adventures', label: i18n.t('common:storage.adventures') },
   {
     id: 'arcade-controls',
     label: i18n.t('settings:LabSettings.arcadeControls'),

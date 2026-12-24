@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import type { ExtractOptions, PokedexDataset, PokedexWarning } from './types'
 import {
   POKEDEX_EXTRACTOR_VERSION,
@@ -384,8 +385,7 @@ const vanillaParser: Gen3RomParser = {
   },
   async parse(bytes, header, romSha256, metadataFingerprint, options) {
     const anchors = tablesFor(bytes, header, options.metadata)
-    if (!anchors)
-      throw new Error('ROM table metadata is missing required Pokédex anchors.')
+    if (!anchors) throw new Error(i18n.t('services:messages.anchors'))
     const names = Array.from({ length: 412 }, (_, id) =>
       tableName(bytes, anchors.names, id, 11)
     )
@@ -652,7 +652,10 @@ export async function extractKnownRom(
   )
   if (!parser) {
     throw new UnsupportedRomError(
-      `No verified table layout is registered for ${header.title} revision ${header.revision}.`
+      i18n.t('services:messages.layout', {
+        title: header.title,
+        revision: header.revision,
+      })
     )
   }
   const dataset = await parser.parse(

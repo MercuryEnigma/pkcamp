@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { assertArcadeRomMatchesGame } from '../../../services/emulator/gbaRom'
-import {
-  ORIGINAL_ADVENTURE,
-  type AdventureListing,
-} from '../../../services/storage/adventureStore'
 import { importHackRom } from '../../../services/hackdex/hackdex'
+import { useAdventureSelection } from '../../context/useAdventureSelection'
 import { Dialog } from '../../hub/Dialog'
 import { Panel } from '../../hub/Panel'
 import { SiteCard } from '../../hub/SiteCard'
@@ -18,20 +15,30 @@ import {
   useStorageProvider,
 } from '../useStorage'
 import { mostRecentlyPlayed, resolveTrainer } from './adventureRouting'
+import { AdventureList } from '../AdventureList'
 import './adventures.css'
 
 type Step = 'list' | 'new' | 'stock' | 'hacks'
 export function ArcadePicker({ route }: { route: ArcadeRoute }) {
-  const { t, i18n } = useTranslation(['arcade', 'common'])
+  const { t } = useTranslation(['arcade', 'common'])
   const { gameId } = route
   const { provider, ready } = useStorageProvider()
   const store = provider.adventures
   useSavedTheme()
-  const [listing, setListing] = useState<AdventureListing | null>(null)
+  const selection = ready ? store?.selection(gameId) : undefined
+  const { listing, active, error: loadError } = useAdventureSelection(selection)
   const [hasRom, setHasRom] = useState(false)
   const [step, setStep] = useState<Step>(route.hack ? 'hacks' : 'list')
-  const [notice, setNotice] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const notice =
+    listing &&
+    route.trainer &&
+    !route.hack &&
+    !resolveTrainer(listing.adventures, route.trainer)
+      ? t('adventures.trainerNotFound')
+      : null
+  const [actionError, setError] = useState<string | null>(null)
+  const error =
+    actionError ?? (loadError ? storageErrorMessage(loadError) : null)
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
   const task = useRef<AbortController | null>(null)
@@ -39,43 +46,24 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
   const processed = useRef(false)
   const pickerUrl = routeHref('arcade', { gameId })
   const launch = useCallback(
-    (id: string) =>
-      window.location.assign(routeHref('arcade', { gameId, run: id })),
-    [gameId]
+    async (id: string, signal: AbortSignal) => {
+      if (!selection) return
+      signal.throwIfAborted()
+      await selection.select(id)
+      signal.throwIfAborted()
+      window.location.replace(routeHref('arcade', { gameId, run: id }))
+    },
+    [gameId, selection]
   )
   const game = getGameLabel(gameId)
 
   useEffect(() => {
     if (!ready || !store) return
     let live = true
-    Promise.all([store.list(gameId), provider.hasRom(gameId)])
-      .then(([result, rom]) => {
-        if (!live) return
-        setListing(result)
-        setHasRom(rom)
-        if (processed.current || (!route.trainer && !route.hack)) return
-        processed.current = true
-        const scope = route.hack
-          ? result.adventures.filter(
-              ({ source }) =>
-                source.kind === 'hack' && source.slug === route.hack
-            )
-          : result.adventures
-        const trainer = route.trainer && resolveTrainer(scope, route.trainer)
-        if (trainer) {
-          launch(trainer.id)
-          return
-        }
-        if (route.trainer) {
-          window.history.replaceState(
-            null,
-            '',
-            routeHref('arcade', { gameId, hack: route.hack })
-          )
-          if (!route.hack) setNotice(t('adventures.trainerNotFound'))
-        }
-        const existing = route.hack && mostRecentlyPlayed(scope)[0]
-        if (existing) launch(existing.id)
+    provider
+      .hasRom(gameId)
+      .then((rom) => {
+        if (live) setHasRom(rom)
       })
       .catch((cause) => {
         if (live) setError(storageErrorMessage(cause))
@@ -83,17 +71,33 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
     return () => {
       live = false
     }
-  }, [
-    gameId,
-    provider,
-    ready,
-    retry,
-    store,
-    launch,
-    route.hack,
-    route.trainer,
-    t,
-  ])
+  }, [provider, gameId, ready, store, retry])
+
+  useEffect(() => {
+    if (!listing) return
+    if (processed.current || (!route.trainer && !route.hack)) return
+    processed.current = true
+    const saved = listing.adventures.filter((row) => row.save)
+    const scope = route.hack
+      ? saved.filter(
+          ({ source }) => source.kind === 'hack' && source.slug === route.hack
+        )
+      : saved
+    const trainer = route.trainer && resolveTrainer(scope, route.trainer)
+    if (trainer) {
+      perform((signal) => launch(trainer.id, signal))
+      return
+    }
+    if (route.trainer) {
+      window.history.replaceState(
+        null,
+        '',
+        routeHref('arcade', { gameId, hack: route.hack })
+      )
+    }
+    const existing = route.hack && mostRecentlyPlayed(scope)[0]
+    if (existing) perform((signal) => launch(existing.id, signal))
+  }, [listing, gameId, launch, route.hack, route.trainer, t])
 
   useEffect(() => () => task.current?.abort(), [provider])
 
@@ -130,7 +134,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       const romHash = await store.putRom(rom)
       if (file && !hasRom) await provider.putRom(gameId, rom)
       signal.throwIfAborted()
-      launch(await store.create(gameId, '', { kind: 'stock', romHash }))
+      await launch(store.begin(gameId, '', { kind: 'stock', romHash }), signal)
     })
   }
 
@@ -147,7 +151,14 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
     perform(async (signal) => {
       const source = await importHackRom(file)
       signal.throwIfAborted()
-      launch(await store.create(gameId, source.title, source, true))
+      await launch(
+        hacks.find(
+          (row) =>
+            row.source.kind === 'hack' &&
+            row.source.outputHash === source.outputHash
+        )?.id ?? store.begin(gameId, source.title, source),
+        signal
+      )
     })
   }
 
@@ -160,15 +171,10 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       window.history.replaceState(null, '', pickerUrl)
   }
 
-  const rows = mostRecentlyPlayed(listing?.adventures ?? []).filter(
-    (row) =>
-      row.id !== ORIGINAL_ADVENTURE ||
-      row.save ||
-      row.lastPlayedAt ||
-      (hasRom && listing?.adventures.length === 1)
+  const rows = (listing?.adventures ?? []).filter((row) => row.save)
+  const hacks = mostRecentlyPlayed(
+    rows.filter((row) => row.source.kind === 'hack')
   )
-  const hacks = rows.filter((row) => row.source.kind === 'hack')
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' })
   const title =
     step === 'stock'
       ? t('adventures.stock', { game })
@@ -178,8 +184,9 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
 
   return (
     <SitePage
-      page={t('ArcadePlayer.arcade')}
+      page={t('common:storage.arcade')}
       gameId={gameId}
+      trainerName={active?.save?.trainer}
       bodyClassName="adventure-body"
       onBack={() => window.location.assign(routeHref('hub', { gameId }))}
     >
@@ -208,67 +215,38 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                 className="camp-upload-btn adventure-retry"
                 onClick={() => {
                   setError(null)
+                  void selection?.refresh()
                   setRetry((value) => value + 1)
                 }}
               >
-                {t('adventures.tryAgain')}
+                {t('common:actions.retry')}
               </button>
             )}
           </>
         )}
         {!listing && !error && <p role="status">{t('adventures.loading')}</p>}
         {listing && !rows.length && <p>{t('adventures.empty')}</p>}
-        {[...rows]
-          .sort(
-            (a, b) =>
-              Number(b.id === listing?.activeId) -
-              Number(a.id === listing?.activeId)
-          )
-          .map((row) => {
-            const trainer =
-              row.save?.trainer || row.name || t('adventures.newTrainer')
-            const gameTitle =
-              row.source.kind === 'hack'
-                ? row.source.title || row.name || row.source.slug
-                : game
-            const played = row.lastPlayedAt ?? row.save?.savedAt
-            const active = row.id === listing?.activeId
-            return (
-              <div className="adventure-row" key={row.id} data-active={active}>
-                <div>
-                  <h3>
-                    {trainer}
-                    {active && (
-                      <>
-                        {' '}
-                        <span>{t('adventures.active')}</span>
-                      </>
-                    )}
-                  </h3>
-                  <p>
-                    {gameTitle} ·{' '}
-                    {played
-                      ? t('adventures.lastPlayed', {
-                          date: date.format(new Date(played)),
-                        })
-                      : t('adventures.noSave')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className={
-                    active
-                      ? 'camp-upload-btn camp-upload-btn--primary'
-                      : 'camp-upload-btn'
-                  }
-                  disabled={busy}
-                  onClick={() => launch(row.id)}
-                >
-                  {t(row.save ? 'adventures.resume' : 'adventures.play')}
-                </button>
-              </div>
-            )
-          })}
+        {listing && (
+          <AdventureList
+            rows={rows}
+            activeId={listing.activeId}
+            game={game}
+            actions={(row, active) => (
+              <button
+                type="button"
+                className={
+                  active
+                    ? 'camp-upload-btn camp-upload-btn--primary'
+                    : 'camp-upload-btn'
+                }
+                disabled={busy}
+                onClick={() => perform((signal) => launch(row.id, signal))}
+              >
+                {t(row.save ? 'adventures.resume' : 'adventures.play')}
+              </button>
+            )}
+          />
+        )}
         {listing?.legacyRecovery && (
           <button
             type="button"
@@ -277,7 +255,6 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
             onClick={() =>
               perform(async () => {
                 await store?.recoverLegacy(gameId, t('adventures.recovered'))
-                setRetry((value) => value + 1)
               })
             }
           >
@@ -302,7 +279,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                   setStep('new')
                 }}
               >
-                {t('adventures.back')}
+                {t('common:actions.back')}
               </button>
             )}
             <button
@@ -310,7 +287,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
               className="camp-upload-btn"
               onClick={busy ? () => task.current?.abort() : backToList}
             >
-              {t('adventures.cancel')}
+              {t('common:actions.cancel')}
             </button>
           </>
         }
@@ -353,7 +330,9 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                   hasRom ? createStock() : fileInput.current?.click()
                 }
               >
-                {t(hasRom ? 'adventures.start' : 'adventures.chooseRom')}
+                {t(
+                  hasRom ? 'adventures.start' : 'common:actions.chooseGameRom'
+                )}
               </button>
             )}
             {busy && <p role="status">{t('adventures.openingGame')}</p>}
@@ -397,7 +376,9 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                       type="button"
                       className="camp-upload-btn"
                       disabled={busy}
-                      onClick={() => launch(row.id)}
+                      onClick={() =>
+                        perform((signal) => launch(row.id, signal))
+                      }
                     >
                       {t(row.save ? 'adventures.resume' : 'adventures.play')}
                     </button>

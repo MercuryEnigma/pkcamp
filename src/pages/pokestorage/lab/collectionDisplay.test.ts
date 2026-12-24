@@ -7,6 +7,7 @@ import { entryMatchesFilter } from './entryFilter'
 afterEach(async () => {
   await i18n.changeLanguage('en')
   i18n.removeResourceBundle('de', 'collections')
+  i18n.removeResourceBundle('de', 'common')
 })
 
 it('localizes built-in display copy without changing definitions or persisted constraints', async () => {
@@ -51,14 +52,9 @@ it('preserves uploaded text, even when a supplied object uses a built-in id', as
 })
 
 it('keeps requirement matching independent of translated labels', async () => {
-  i18n.addResource('de', 'collections', 'entryDisplay.move', 'Attacke')
-  i18n.addResource(
-    'de',
-    'collections',
-    'entryFilter.move',
-    'Andere Beschriftung'
-  )
+  i18n.addResource('de', 'common', 'pokemon.move', 'Attacke')
   await i18n.changeLanguage('de')
+  expect(i18n.t('common:pokemon.move')).toBe('Attacke')
   expect(
     entryMatchesFilter(
       { field: 'move', text: 'Surf' },

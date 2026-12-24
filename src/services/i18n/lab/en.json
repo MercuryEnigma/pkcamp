@@ -1,6 +1,5 @@
 {
   "LabMenu": {
-    "lab": "Lab",
     "pc": "PC",
     "pokeDexCollectionsAndResearchProgress": "Pokédex collections and research progress",
     "moveGen12PokeMonIntoGen3": "Move Gen 1–2 Pokémon into Gen 3",
@@ -8,26 +7,14 @@
     "backupsAppearanceDataAndHardware": "Backups, appearance, data and hardware"
   },
   "PokemonView": {
-    "species": "Species",
-    "form": "Form",
-    "gender": "Gender",
-    "shiny": "Shiny",
-    "egg": "Egg",
-    "level": "Level",
-    "pokeMon": "Pokémon",
     "registered": "Registered",
     "requirements": "Requirements",
-    "movesTraits": "Moves & traits",
     "yourMatches": "Your matches",
-    "currentlyFound": "Currently found ({{length}})",
     "youDonTHaveThisPokeMonYet": "You don’t have this Pokémon yet.",
     "lv": " Lv. {{level}}",
     "campSiteSlot": "Camp Site {{value1}} · Slot {{value2}}",
     "ot": "OT {{originalTrainerName}} · {{originalTrainerId}}",
     "thisMatchBelongsToAnotherGame": "This match belongs to another game.",
-    "openSite": "Open Site",
-    "openCabin": "Open Cabin",
-    "romReference": "Species Data",
     "hp": "HP",
     "attackShort": "Atk",
     "defenseShort": "Def",
@@ -38,7 +25,8 @@
     "collectionAndMatches": "My Pokémon",
     "previousMatch": "Previous Pokémon",
     "nextMatch": "Next Pokémon",
-    "matchPosition": "{{current}} / {{total}}"
+    "matchPosition": "{{current}} / {{total}}",
+    "ownedCount": "$t(common:storage.owned) ({{length}})"
   },
   "ResearchTools": {
     "sendWonderCardsToAGbaOrTheSwitch": "Send Wonder Cards to a GBA or the Switch.",
@@ -67,7 +55,7 @@
     "researchTools": "Research Tools",
     "mysteryGifts": "Mystery Gifts",
     "cartridgeSaves": "Cartridge Saves",
-    "romBiosDumps": "ROM / BIOS Dumps",
+    "romBiosDumps": "Game ROM and BIOS dumps",
     "patchNotes": "Patch Notes"
   }
 }

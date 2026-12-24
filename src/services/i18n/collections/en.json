@@ -1,26 +1,17 @@
 {
   "CollectionBuilder": {
-    "any": "Any",
     "collectionDetails": "Collection details",
     "name": "Name *",
     "description": "Description",
     "author": "Author",
     "source": "Source",
-    "details": "Details",
     "updated": "Updated",
     "species": "Species *",
-    "species2": "Species",
-    "selectAPokeMon": "Select a Pokémon…",
     "ribbonsAllRequired": "Ribbons (all required)",
-    "ribbons": "Ribbons",
     "addARibbon": "Add a ribbon…",
     "remove": "Remove {{name}}",
-    "nature": "Nature",
-    "ability": "Ability",
-    "move": "Move",
     "ot": "OT",
     "id": "ID",
-    "pokeMon": "Pokémon",
     "added": "{{length}} added",
     "addPokeMon": "+ Add Pokémon",
     "edit": "Edit",
@@ -34,14 +25,11 @@
     "collections": "‹ Collections",
     "statusFilter": "Status filter",
     "entries": "Entries",
-    "owned": "Owned",
-    "seen": "Seen",
     "scanning": "Scanning…",
     "noEntriesMatch": "No entries match."
   },
   "CollectionHome": {
     "researchProgress": "Research progress",
-    "collections": "Collections",
     "registered2": "{{name}} registered",
     "newCollection": "+ New collection",
     "availableToAdd": "Available to add",
@@ -50,7 +38,6 @@
   },
   "CollectionView": {
     "pokeDexScreens": "Pokédex screens",
-    "collections": "Collections",
     "addNewCollection": "Add new collection",
     "pokeDex": "Pokédex",
     "filter": "Filter{{value1}}",
@@ -65,7 +52,6 @@
     "clearHistory": "Clear history",
     "pokeDexCollections": "Pokédex Collections",
     "collection": "Collection",
-    "type": "Type",
     "actions": "Actions",
     "loadingCollections": "Loading collections…",
     "deleteAllHelp": "Permanently removes uploaded collection history.",
@@ -79,11 +65,8 @@
     "selectAnItem": "Select an item…",
     "selectARibbon": "Select a ribbon…",
     "selectATrainer": "Select a trainer…",
-    "type": "Type",
-    "all": "All",
     "resetFilters": "Reset filters",
-    "applyFilters": "Apply filters",
-    "selectAPokeMon": "Select a Pokémon…"
+    "applyFilters": "Apply filters"
   },
   "builderDraft": {
     "any": "{{name}} (any)",
@@ -102,8 +85,6 @@
     "builtInCollectionIsInvalid": "Built-in collection {{name}} is invalid:\n{{value2}}"
   },
   "collectionTypes": {
-    "owned": "Owned",
-    "seen": "Seen",
     "unseen": "Unseen"
   },
   "entryDisplay": {
@@ -120,30 +101,15 @@
     "knowsAllOf": "Knows all of: {{value1}}",
     "hasAllOfTheRibbons": "Has all of the ribbons: {{value1}}",
     "anyOf": "Any of {{value1}}",
-    "species2": "Species",
-    "form2": "Form",
-    "shiny2": "Shiny",
-    "egg2": "Egg",
-    "level2": "Level",
-    "nickname2": "Nickname",
-    "originalTrainer2": "Original trainer",
-    "heldItem2": "Held item",
-    "ability2": "Ability",
-    "nature2": "Nature",
-    "move": "Move",
-    "ribbon": "Ribbon",
     "allMoves": "All moves",
     "allRibbons": "All ribbons",
     "party": "{{game}} · Party",
     "box": "Box {{value1}}",
     "slot": "{{game}} · {{box}} slot {{value3}}",
     "justNow": "just now",
-    "all": "All",
     "missing": "Missing",
     "visiting": "Visiting",
     "gender": "Gender: {{value1}}",
-    "gender2": "Gender",
-    "trainerId": "Trainer ID",
     "trainerIdRequirement": "Trainer ID: {{values}}",
     "speciesFormLabel": "{{name}} {{value2}}",
     "distinctEntryLabel": "{{label}} · {{entryId}}",
@@ -155,12 +121,6 @@
   },
   "entryFilter": {
     "name": "Name",
-    "type": "Type",
-    "move": "Move",
-    "ability": "Ability",
-    "nature": "Nature",
-    "heldItem": "Held item",
-    "ribbon": "Ribbon",
     "trainerOt": "Trainer (OT)"
   },
   "evaluateCollection": {
@@ -210,24 +170,24 @@
     "gen3-in-game-trades": {
       "name": "Gen 3 In-Game Trades",
       "metadata": {
-        "description": "Every in-game trade Pokémon from Ruby, Sapphire, Emerald, FireRed, and LeafGreen, still unevolved. Matched by species, OT, and TID; any language’s OT counts."
+        "description": "Every in-game trade Pokémon from $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered), and $t(common:games.leafgreen), still unevolved. Matched by species, OT, and TID; any language’s OT counts."
       },
       "groups": {
         "ruby-sapphire": {
-          "name": "Ruby & Sapphire"
+          "name": "$t(common:games.ruby) & $t(common:games.sapphire)"
         },
         "emerald": {
-          "name": "Emerald"
+          "name": "$t(common:games.emerald)"
         },
         "firered-leafgreen": {
-          "name": "FireRed & LeafGreen",
-          "details": "Lickitung is offered in both games, for Golduck in FireRed and Slowbro in LeafGreen."
+          "name": "$t(common:games.firered) & $t(common:games.leafgreen)",
+          "details": "Lickitung is offered in both games, for Golduck in $t(common:games.firered) and Slowbro in $t(common:games.leafgreen)."
         },
         "firered": {
-          "name": "FireRed"
+          "name": "$t(common:games.firered)"
         },
         "leafgreen": {
-          "name": "LeafGreen"
+          "name": "$t(common:games.leafgreen)"
         }
       }
     },

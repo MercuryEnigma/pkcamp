@@ -8,9 +8,8 @@
     "theCartridgeSaveWasOverwritten": "Se ha sobrescrito la partida del cartucho."
   },
   "CartridgeSaves": {
-    "backUp": "Crear copia de seguridad",
     "restore": "Restaurar",
-    "isASaveRestoreSupportsRubySapphireEmeraldFireredAnd": "{{name}} es una partida de {{aggregated}}. La restauración es compatible con Ruby, Sapphire, Emerald, FireRed y LeafGreen.",
+    "isASaveRestoreSupportsRubySapphireEmeraldFireredAnd": "{{name}} es una partida de {{aggregated}}. La restauración es compatible con $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) y $t(common:games.leafgreen).",
     "isnTASaveFilePkhexCanRead": "{{name}} no es un archivo de guardado que PKHeX pueda leer.",
     "backUpACartridgeSave": "Crear copia de seguridad de una partida del cartucho",
     "downloaded": "Se ha descargado {{name}}.",
@@ -19,9 +18,8 @@
     "overwriteTheSaveOnTheCartridgeWith": "¿Sobrescribir la partida del cartucho de {{label}} con {{name}}?",
     "ifTheFirstStepFinishedItsPreviousSaveIsThat": "Si se ha completado la copia de seguridad, la partida anterior del cartucho está en la cabaña de ese juego.",
     "restoredToTheCartridgeItsPreviousSaveIsTheCabin": "Se ha restaurado {{name}} en el cartucho de {{label}}. Su partida anterior se conserva como copia de seguridad del cartucho en la cabaña de {{label3}}.",
-    "chooseATask": "Elige una tarea",
     "downloadTheSaveFromAGbaCartridgeTheGameIs": "Descarga la partida de un cartucho de GBA. El juego se detecta a partir del cartucho.",
-    "chooseARubySapphireEmeraldFireredOrLeafgreenSavFile": "Elige un archivo .sav de Ruby, Sapphire, Emerald, FireRed o LeafGreen. El cartucho debe corresponder al archivo. Una partida de Ruby o Sapphire sirve para cualquiera de los dos cartuchos.",
+    "chooseARubySapphireEmeraldFireredOrLeafgreenSavFile": "Elige un archivo .sav de $t(common:games.ruby), $t(common:games.sapphire), $t(common:games.emerald), $t(common:games.firered) o $t(common:games.leafgreen). El cartucho debe corresponder al archivo. Una partida de $t(common:games.ruby) o $t(common:games.sapphire) sirve para cualquiera de los dos cartuchos.",
     "saveFile": "Archivo de guardado",
     "saveToolsAreStillLoading": "Las herramientas de guardado aún se están cargando…",
     "isAPokeMonSave": "{{name}} es una partida de Pokémon {{label}}.",

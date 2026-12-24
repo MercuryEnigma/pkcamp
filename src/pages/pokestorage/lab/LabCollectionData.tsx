@@ -94,7 +94,7 @@ export function LabCollectionData({ offline }: { offline: boolean }) {
                 <tr>
                   <th scope="col">{t('LabCollectionData.collection')}</th>
                   <th scope="col" className="lab-data-type">
-                    {t('LabCollectionData.type')}
+                    {t('common:pokemon.type')}
                   </th>
                   <th scope="col">{t('registered')}</th>
                   <th scope="col">

@@ -108,9 +108,12 @@ function scanSave(
   adventureId?: string
 ): ScannedPokemon[] {
   const pokemon: ScannedPokemon[] = []
-  for (const node of save.party) {
+  for (const [partySlot, node] of save.party.entries()) {
     if (node)
-      pokemon.push({ node, source: { gameId, adventureId, location: 'party' } })
+      pokemon.push({
+        node,
+        source: { gameId, adventureId, partySlot, location: 'party' },
+      })
   }
   save.boxes.forEach((box, boxIndex) => {
     box.slots.forEach((node, slot) => {

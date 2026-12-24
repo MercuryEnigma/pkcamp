@@ -3,16 +3,14 @@
     "loadingBackup": "Loading backup…",
     "pkhexFailedToLoad": "PKHeX failed to load: {{message}}",
     "noBackupIsStoredYet": "No {{value1}} backup is stored yet.",
-    "room": "Room",
+    "room": "Box",
     "onePokeMonSelected": "One Pokémon selected.",
     "selectOnePokeMonFromTheBoxes": "Select one Pokémon from the boxes.",
     "loadingCampSites": "Loading Camp Sites…",
-    "noCampingPokeMonAreStored": "Camp is empty.",
-    "campSite": "Camp Site",
     "selectOnePokeMonFromACampSite": "Select one Pokémon from a Camp Site.",
-    "roomPosition": "Room {{current, number}} of {{total, number}}",
+    "roomPosition": "Box {{current, number}} of {{total, number}}",
     "campSitePosition": "Camp Site {{current, number}} of {{total, number}}",
-    "chooseOneCamper": "Choose one camper"
+    "chooseOneCamper": "Choose a Pokémon from Camp"
   },
   "TradeSidePanel": {
     "backup": "{{value1}} backup",
@@ -25,7 +23,6 @@
     "notSupportedInThisBrowser": "Not supported in this browser",
     "notConnected": "Not connected",
     "trading": "Trading",
-    "connected": "Connected",
     "gbLinkFirmwareGbaSwitchNeedsOrNewer": "GB-Link firmware {{value1}} — GBA ↔ Switch needs {{value2}} or newer.",
     "enterUpdateMode": "Enter update mode",
     "switchKeysRequired": "Switch keys required",
@@ -42,8 +39,8 @@
     "chooseTheGameOrStorageSourceForThisSide": "Choose the game or storage source for this side.",
     "gameOnTheGba": "Game on the GBA",
     "chooseTheGame": "Choose the game…",
-    "fireredLeafgreenOrEmerald": "FireRed, LeafGreen or Emerald",
-    "rubyOrSapphire": "Ruby or Sapphire",
+    "fireredLeafgreenOrEmerald": "$t(common:games.firered), $t(common:games.leafgreen) or $t(common:games.emerald)",
+    "rubyOrSapphire": "$t(common:games.ruby) or $t(common:games.sapphire)",
     "manualFirmwareSteps": "<firmwareLink>Download the .uf2 firmware</firmwareLink>, press Enter update mode, then copy the file to the RPI-RP2 drive that appears. Reconnect afterwards."
   },
   "tradeRules": {

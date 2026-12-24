@@ -56,7 +56,7 @@ export const localStorageProvider: StorageProvider = shareStorageLoads(
   new FileStoreProvider(localFileStore, {
     id: 'local',
     get label() {
-      return i18n.t('services:storage.thisBrowser')
+      return i18n.t('common:storage.thisBrowser')
     },
   })
 )

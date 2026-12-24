@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PokemonSaveAdapter, SaveGame } from '../pkhex'
 import type { StorageProvider, StoredSave } from '../storage'
+import { AdventureStore, incompatibleHack } from '../storage/adventureStore'
+import { MemoryFileStore } from '../storage/fileStore'
 import { ActiveGameService } from './index'
 
 function deferred<T>() {
@@ -45,6 +47,48 @@ function provider(
 }
 
 describe('ActiveGameService', () => {
+  it('reloads the selected stock save after Arcade leaves a hack, even without a ROM or emulator boot', async () => {
+    const files = new MemoryFileStore()
+    const arcade = new AdventureStore(files)
+    const storage = { ...provider(), adventures: new AdventureStore(files) }
+    const gameId = 'emerald'
+    const stock = { gameId, adventureId: 'original' } as const
+    const hack = {
+      gameId,
+      adventureId: await arcade.create(gameId, 'Demo', {
+        kind: 'hack',
+        slug: 'demo',
+        outputHash: 'a'.repeat(64),
+        inspectable: false,
+      }),
+    } as const
+    const bytes = new Uint8Array([1, 2, 3])
+    await arcade.commit(stock, bytes, null, undefined, 'MAY')
+    await arcade.commit(hack, new Uint8Array([4]), null, undefined, 'RED')
+    const service = new ActiveGameService()
+    const loaded = save('emerald')
+    const adapter = {
+      load: vi.fn(() => loaded),
+    } as unknown as PokemonSaveAdapter
+
+    await arcade.setActive(hack)
+    await service.select(gameId, storage, adapter)
+    expect(incompatibleHack(service.getSnapshot().adventure)).toBe(true)
+    expect(adapter.load).not.toHaveBeenCalled()
+
+    await arcade.setActive(stock)
+    await arcade.markPlayed(hack)
+    await service.select(gameId, storage, adapter, undefined, true)
+    expect(service.getSnapshot().adventure?.id).toBe(stock.adventureId)
+    expect(incompatibleHack(service.getSnapshot().adventure)).toBe(false)
+    expect(service.getSnapshot().save).toBe(loaded)
+    expect(adapter.load).toHaveBeenCalledWith(bytes)
+    expect((await storage.adventures.list(gameId)).activeId).toBe(
+      stock.adventureId
+    )
+    expect((await arcade.get(stock))?.lastPlayedAt).toBeNull()
+  })
+
   it('loads a selected save and Camp once for concurrent consumers', async () => {
     const stored: StoredSave = {
       bytes: new TextEncoder().encode('ruby'),
@@ -231,12 +275,12 @@ describe('ActiveGameService', () => {
     expect(load).toHaveBeenCalledTimes(3)
   })
 
-  it('commits save and Camp independently and keeps failed work dirty', async () => {
+  it('refuses to split a transfer on a provider without adventure support', async () => {
     const storage = provider(async () => ({
       bytes: new TextEncoder().encode('ruby'),
       updatedAt: new Date(),
     }))
-    vi.mocked(storage.saveCamp).mockRejectedValueOnce(new Error('camp offline'))
+
     const service = new ActiveGameService()
     await service.select('ruby', storage, {
       load: () => save('ruby'),
@@ -246,10 +290,12 @@ describe('ActiveGameService', () => {
 
     const result = await service.commitDraft()
 
-    expect(result.save.status).toBe('saved')
+    expect(result.save.status).toBe('failed')
+    expect(storage.putSave).not.toHaveBeenCalled()
+    expect(storage.saveCamp).not.toHaveBeenCalled()
     expect(result.camp).toMatchObject({ status: 'failed' })
     expect(service.getSnapshot()).toMatchObject({
-      saveDirty: false,
+      saveDirty: true,
       campDirty: true,
       dirty: true,
     })

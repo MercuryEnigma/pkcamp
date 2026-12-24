@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next'
-import { i18n } from '../../../services/i18n'
+import { i18n, saveVersionLabel } from '../../../services/i18n'
 import { formatList } from '../../../services/i18n/format'
 import { useState } from 'react'
 import type { Gen3GameId } from '../../../services/saveLibrary'
@@ -31,7 +31,7 @@ interface RestoreFile {
 
 const getTasks = () =>
   [
-    ['read', i18n.t('cartridge-saves:CartridgeSaves.backUp')],
+    ['read', i18n.t('common:actions.backUp')],
     ['write', i18n.t('cartridge-saves:CartridgeSaves.restore')],
   ] as const
 
@@ -70,7 +70,10 @@ export function CartridgeSaves() {
           setFileError(
             t(
               'CartridgeSaves.isASaveRestoreSupportsRubySapphireEmeraldFireredAnd',
-              { name: file.name, aggregated: loaded.version.aggregated }
+              {
+                name: file.name,
+                aggregated: saveVersionLabel(loaded.version.aggregated),
+              }
             )
           )
           return
@@ -117,10 +120,7 @@ export function CartridgeSaves() {
       title={t('CartridgeSaves.restore2', { name: restore.name })}
       steps={[
         getConnectStep(),
-        t(
-          'common:hardware.insertAndBoot',
-          { value1: restoreLabel }
-        ),
+        t('common:hardware.insertAndBoot', { value1: restoreLabel }),
       ]}
       note={t(
         'cartridge-saves:CartridgeSaves.theCartridgeSCurrentSaveIsStoredFirstAsIts'
@@ -167,7 +167,7 @@ export function CartridgeSaves() {
 
   return (
     <ToolPage
-      label={t('CartridgeSaves.chooseATask')}
+      label={t('common:actions.chooseATask')}
       options={getTasks()}
       value={task}
       onChange={setTask}

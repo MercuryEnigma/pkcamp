@@ -1,3 +1,4 @@
+import { AdventureSelection } from './adventureSelection'
 import { i18n } from '../i18n'
 import { readGen3TrainerName } from '../emulator/gen3SaveSlots'
 import type { Gen3GameId } from '../saveLibrary'
@@ -47,6 +48,7 @@ interface AdventureRecord {
 }
 
 interface AdventureIndex {
+  campTransfer?: string
   version: 1
   activeId: string
   order: number
@@ -59,6 +61,23 @@ export interface Adventure {
   source: AdventureSource
   lastPlayedAt: string | null
   save: SaveCommit | null
+}
+
+export function incompatibleHack(adventure: Adventure | null) {
+  return adventure?.source.kind === 'hack' && !adventure.source.inspectable
+}
+
+export function latestAdventureSave(rows: readonly Adventure[]) {
+  return rows.reduce<Adventure['save']>((latest, { save }) => {
+    if (!save) return latest
+    if (
+      !latest ||
+      save.savedAt > latest.savedAt ||
+      (save.savedAt === latest.savedAt && save.order > latest.order)
+    )
+      return save
+    return latest
+  }, null)
 }
 
 export interface AdventureListing {
@@ -178,10 +197,23 @@ function decodeIndex(bytes: Uint8Array): AdventureIndex {
 }
 
 export class AdventureStore {
+  private readonly selections = new Map<Gen3GameId, AdventureSelection>()
+
+  selection(gameId: Gen3GameId) {
+    let selection = this.selections.get(gameId)
+    if (!selection) {
+      selection = new AdventureSelection(this, gameId)
+      this.selections.set(gameId, selection)
+    }
+    return selection
+  }
+
   private readonly store: FileStore
   private readonly now: () => Date
 
-  constructor(store: FileStore, now = () => new Date()) {
+  private readonly draftKey: string
+  constructor(store: FileStore, now = () => new Date(), scope = 'local') {
+    this.draftKey = 'pkcamp:arcade:draft:' + scope
     this.store = store
     this.now = now
   }
@@ -229,17 +261,34 @@ export class AdventureStore {
     return null
   }
 
+  /** A subsequent Camp writer must fence any unfinished index write before
+   * replacing its prepared manifest. A reader just checks the commit marker. */
+  async campCommitted(gameId: Gen3GameId, id: string, fence: boolean) {
+    if (!fence) return (await this.readIndex(gameId)).index.campTransfer === id
+    return this.update(gameId, (index) => {
+      if (index.campTransfer === id) return { value: true, changed: false }
+      index.campTransfer = 'cancelled-' + id
+      return { value: false, changed: true }
+    })
+  }
+
   async list(gameId: Gen3GameId): Promise<AdventureListing> {
     const [{ index }, legacy] = await Promise.all([
       this.readIndex(gameId),
       this.readLegacy(gameId),
     ])
     const fingerprint = index.records.original.legacyFingerprint
+    const adventures = Object.values(index.records).map((record) =>
+      view(record, record.id === ORIGINAL_ADVENTURE ? legacy : null)
+    )
+    // Older versions could select an empty run even with a usable save.
+    const selected = adventures.find((row) => row.id === index.activeId)
+    const latest = selected?.save ?? latestAdventureSave(adventures)
     return {
-      activeId: index.activeId,
-      adventures: Object.values(index.records).map((record) =>
-        view(record, record.id === ORIGINAL_ADVENTURE ? legacy : null)
-      ),
+      activeId: latest
+        ? adventures.find((row) => row.save === latest)!.id
+        : ORIGINAL_ADVENTURE,
+      adventures,
       legacyRecovery: Boolean(
         legacy &&
         fingerprint !== undefined &&
@@ -249,13 +298,8 @@ export class AdventureStore {
   }
 
   async active(gameId: Gen3GameId): Promise<Adventure> {
-    const { index } = await this.readIndex(gameId)
-    const record = index.records[index.activeId]
-    const legacy =
-      record.id === ORIGINAL_ADVENTURE && record.legacyFingerprint === undefined
-        ? await this.readLegacy(gameId)
-        : null
-    return view(record, legacy)
+    const { activeId, adventures } = await this.list(gameId)
+    return adventures.find((row) => row.id === activeId)!
   }
 
   async get(ref: AdventureRef): Promise<Adventure | null> {
@@ -264,7 +308,7 @@ export class AdventureStore {
       !ADVENTURE_ID.test(ref.adventureId) ||
       !Object.hasOwn(index.records, ref.adventureId)
     )
-      return null
+      return this.pending(ref)
     const record = index.records[ref.adventureId]
     if (!record) return null
     const legacy =
@@ -334,17 +378,47 @@ export class AdventureStore {
     for (let attempt = 0; attempt < 8; attempt++) {
       const { index, version } = await this.readIndex(gameId)
       const result = await edit(index)
+      if (!result.changed) return result.value
       if (
-        !result.changed ||
-        (await this.store.writeIfVersion(
+        await this.store.writeIfVersion(
           indexPath(gameId),
           new TextEncoder().encode(JSON.stringify(index)),
           version
-        ))
-      )
+        )
+      ) {
+        this.selection(gameId).committed()
         return result.value
+      }
     }
     throw new AdventureConflict()
+  }
+
+  /** A new run survives the picker → player document change in this tab.
+   * Its first real save creates and selects the adventure in one index write. */
+  begin(gameId: Gen3GameId, name: string, source: AdventureSource) {
+    const id = crypto.randomUUID()
+    const row: Adventure = { id, name, source, lastPlayedAt: null, save: null }
+    sessionStorage.setItem(this.draftKey, JSON.stringify({ gameId, row }))
+    return id
+  }
+
+  pending({ gameId, adventureId }: AdventureRef): Adventure | null {
+    try {
+      const raw = sessionStorage.getItem(this.draftKey)
+      if (!raw) return null
+      const draft = JSON.parse(raw)
+      return draft.gameId === gameId &&
+        draft.row.id === adventureId &&
+        ADVENTURE_ID.test(adventureId)
+        ? draft.row
+        : null
+    } catch {
+      return null
+    }
+  }
+
+  dropPending(ref: AdventureRef) {
+    if (this.pending(ref)) sessionStorage.removeItem(this.draftKey)
   }
 
   async create(
@@ -380,18 +454,30 @@ export class AdventureStore {
     })
   }
 
-  async setActive(
-    ref: AdventureRef,
-    played = false,
-    romHash?: string
-  ): Promise<void> {
+  /** The picker and Lab both persist selection before leaving their screen. */
+  async setActive(ref: AdventureRef): Promise<void> {
+    if (this.pending(ref)) return
+    await this.update(ref.gameId, (index) => {
+      if (
+        !ADVENTURE_ID.test(ref.adventureId) ||
+        !Object.hasOwn(index.records, ref.adventureId)
+      )
+        throw new Error(i18n.t('arcade:adventures.invalidRun'))
+      const changed = index.activeId !== ref.adventureId
+      index.activeId = ref.adventureId
+      return { value: undefined, changed }
+    })
+  }
+
+  /** A slow boot in another tab must never change the selected adventure. */
+  async markPlayed(ref: AdventureRef, romHash?: string): Promise<void> {
+    if (this.pending(ref)) return
     await this.update(ref.gameId, (index) => {
       const record = Object.hasOwn(index.records, ref.adventureId)
         ? index.records[ref.adventureId]
         : null
       if (!record) throw new Error(i18n.t('arcade:adventures.invalidRun'))
-      index.activeId = ref.adventureId
-      if (played) record.lastPlayedAt = this.now().toISOString()
+      record.lastPlayedAt = this.now().toISOString()
       if (romHash && record.source.kind === 'stock' && !record.source.romHash)
         record.source.romHash = romHash
       return { value: undefined, changed: true }
@@ -434,7 +520,8 @@ export class AdventureStore {
     expected: string | null,
     operationId?: string,
     trainer = readGen3TrainerName(bytes),
-    retainCurrent = false
+    retainCurrent = false,
+    prepareCamp?: () => Promise<void>
   ): Promise<AdventureSave> {
     const date = this.now()
     const id =
@@ -447,10 +534,22 @@ export class AdventureStore {
         )
       ).slice(0, 56)}`
     await this.stage(ref, bytes, id, date)
+    let prepared = false
     const result = await this.update<{
       commit: SaveCommit
       superseded?: string
     }>(ref.gameId, async (index) => {
+      const draft = this.pending(ref)
+      if (draft && !Object.hasOwn(index.records, ref.adventureId)) {
+        index.records[ref.adventureId] = {
+          id: ref.adventureId,
+          name: draft.name,
+          source: draft.source,
+          lastPlayedAt: date.toISOString(),
+          days: {},
+        }
+        index.activeId = ref.adventureId
+      }
       const record = Object.hasOwn(index.records, ref.adventureId)
         ? index.records[ref.adventureId]
         : null
@@ -471,6 +570,13 @@ export class AdventureStore {
       ) {
         record.legacyFingerprint = legacy?.fingerprint ?? null
         if (legacy) await this.adoptLegacy(ref, record, legacy, `${id}-legacy`)
+      }
+      if (prepareCamp) {
+        // Never replay a prepared transfer against another index version.
+        if (prepared) throw new AdventureConflict()
+        await prepareCamp()
+        prepared = true
+        index.campTransfer = id
       }
       const previousDay = newestDay(record)
       const day = [previousDay ?? '', localDay(date)].sort()[1]
@@ -495,6 +601,7 @@ export class AdventureStore {
         changed: true,
       }
     })
+    this.dropPending(ref)
     if (result.superseded)
       await this.store
         .delete(snapshotPath(ref, result.superseded))

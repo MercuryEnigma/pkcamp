@@ -11,16 +11,14 @@ import './pageHeader.css'
 export function PageHeader({
   page,
   gameId,
-  adventureName,
-  onAdventures,
+  trainerName,
   onBack,
   onOpenSettings,
   inert,
 }: {
   page: string
   gameId: Gen3GameId | null
-  adventureName?: string
-  onAdventures?: () => void
+  trainerName?: string | null
   onBack: () => void
   /** Opens Lab Settings → storage, after the Dropbox badge confirmed leaving. */
   onOpenSettings: () => void
@@ -43,14 +41,8 @@ export function PageHeader({
       </button>
       <span className="site-page-game">
         {gameId ? getGameLabel(gameId) : ''}
-        {adventureName && onAdventures && (
-          <button
-            className="site-adventure-switch"
-            type="button"
-            onClick={onAdventures}
-          >
-            {adventureName} ▾
-          </button>
+        {gameId && trainerName?.trim() && (
+          <span className="site-page-trainer">{trainerName.trim()}</span>
         )}
       </span>
       <div className="site-page-right">

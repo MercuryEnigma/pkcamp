@@ -57,7 +57,7 @@ export const getBindingName = (): Readonly<Record<Bindable, string>> => ({
   b: 'B',
   l: 'L',
   r: 'R',
-  start: i18n.t('common:actions.start'),
+  start: i18n.t('arcade:keyBindings.start'),
   select: i18n.t('arcade:keyBindings.select'),
   menu: i18n.t('arcade:keyBindings.menu'),
   mute: i18n.t('arcade:keyBindings.muteSound'),

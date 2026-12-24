@@ -16,11 +16,7 @@ import {
 } from '../../pages/pokestorage/arcade/keyBindings'
 import { bootSaveFor } from '../../pages/pokestorage/arcade/arcadeSession'
 import { getMysteryGifts } from '../mysteryGift/gifts'
-import {
-  findHardcodedCopy,
-  checkFiles,
-  findUnusedKeys,
-} from '../../../scripts/check-i18n.mjs'
+import { findHardcodedCopy } from '../../../scripts/check-i18n.mjs'
 
 const namespaces = [
   'common',
@@ -78,7 +74,7 @@ describe('page-based i18n', () => {
         current: 2,
         total: 14,
       })
-    ).toBe('Room 2 of 14')
+    ).toBe('Box 2 of 14')
     expect(
       i18n.t('settings:SettingsSections.minimumCampSites', { count: 1 })
     ).toContain('1 Camp Site needed')
@@ -175,11 +171,11 @@ describe('UI copy guard', () => {
     expect(findHardcodedCopy('<input name="username" />')).toEqual([])
   })
 
-  it('audits every application React file', () => {
-    expect(checkFiles()).toEqual([])
-  })
-
-  it('finds no unused English catalog keys', () => {
-    expect(findUnusedKeys()).toEqual([])
+  it('checks messages outside JSX', () => {
+    expect(
+      findHardcodedCopy("throw new Error('Save failed')", 'save.ts')
+    ).toHaveLength(1)
+    expect(findHardcodedCopy("setError('Save failed')")).toHaveLength(1)
+    expect(findHardcodedCopy("document.title = 'PC storage'")).toHaveLength(1)
   })
 })

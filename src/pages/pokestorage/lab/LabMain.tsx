@@ -1,4 +1,5 @@
-import { useActiveGame } from '../../context/useActiveGame'
+import { incompatibleHack } from '../../../services/storage/adventureStore'
+import { useSelectedAdventure } from '../../context/useAdventureSelection'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import { useEffect, useState } from 'react'
@@ -84,7 +85,6 @@ export function LabMain({
 
   const { location, navigate } = useAppNavigation()
   const { provider } = useStorageProvider()
-  const { adventure } = useActiveGame()
   const resolved = resolveRoute(location)
   const [route, setRoute] = useState<LabRoute>({
     page: 'lab',
@@ -102,6 +102,9 @@ export function LabMain({
   )
     setRoute(resolved.route)
   const { gameId, mode, tab } = route
+  const { adventure, loading } = useSelectedAdventure(gameId)
+  const hack = adventure?.source.kind === 'hack'
+  const blocked = incompatibleHack(adventure)
   const go = (next: LabMode | null) =>
     navigate(routeHref('lab', { gameId, mode: next }))
   const inResearch = RESEARCH_MODES.has(mode)
@@ -119,6 +122,9 @@ export function LabMain({
       <div hidden={hidden}>
         {mode === null ? (
           <LabMenu
+            trainerName={adventure?.save?.trainer}
+            blocked={blocked}
+            loading={loading}
             gameId={gameId}
             onBack={onBack}
             onSelectCollections={() => go('collection')}
@@ -131,13 +137,7 @@ export function LabMain({
           <SitePage
             page={getTitle()[mode]}
             gameId={gameId}
-            adventureName={
-              adventure
-                ? adventure.save?.trainer ||
-                  adventure.name ||
-                  t('arcade:adventures.original')
-                : undefined
-            }
+            trainerName={adventure?.save?.trainer}
             onBack={() => go(PARENT[mode])}
           >
             {renderMode(mode)}
@@ -149,13 +149,17 @@ export function LabMain({
 
   function renderMode(current: LabMode) {
     if (
-      adventure?.source.kind === 'hack' &&
-      ['gifts', 'saves', 'transporter'].includes(current)
+      (blocked && current === 'collection') ||
+      (hack && ['gifts', 'saves'].includes(current))
     ) {
       return (
         <UnsupportedToolPanel
           label={getTitle()[current]}
-          message={t('arcade:adventures.stockRequired')}
+          message={
+            blocked
+              ? t('arcade:adventures.incompatible')
+              : t('arcade:adventures.stockRequired')
+          }
         />
       )
     }
@@ -186,6 +190,7 @@ export function LabMain({
       case 'tools':
         return (
           <ResearchTools
+            hack={hack}
             onOpenGifts={() => go('gifts')}
             onOpenSaves={() => go('saves')}
             onOpenDumps={() => go('dumps')}

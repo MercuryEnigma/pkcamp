@@ -1,5 +1,9 @@
-import { i18n } from '../i18n'
-import type { Adventure, AdventureSave } from '../storage/adventureStore'
+import { i18n, saveVersionLabel } from '../i18n'
+import {
+  incompatibleHack,
+  type Adventure,
+  type AdventureSave,
+} from '../storage/adventureStore'
 import {
   activeStockSave,
   writeActiveStockSave,
@@ -100,14 +104,6 @@ const EXPECTED_VERSION: Readonly<
   leafgreen: 'LeafGreen',
 }
 
-const GAME_LABEL: Readonly<Record<Gen3GameId, string>> = {
-  ruby: 'Pokémon Ruby',
-  sapphire: 'Pokémon Sapphire',
-  emerald: 'Pokémon Emerald',
-  firered: 'Pokémon FireRed',
-  leafgreen: 'Pokémon LeafGreen',
-}
-
 function cloneCamp(camp: Camp): Camp {
   return structuredClone(camp)
 }
@@ -128,8 +124,10 @@ function assertSaveMatchesGame(
   ) {
     throw new Error(
       i18n.t('services:activeGame.thisIsASaveNotASave', {
-        aggregated: save.version.aggregated,
-        value2: GAME_LABEL[gameId],
+        aggregated: saveVersionLabel(save.version.aggregated),
+        value2: i18n.t('arcade:ArcadePlayer.pokeMon', {
+          value1: i18n.t(`common:games.${gameId}`),
+        }),
       })
     )
   }
@@ -230,10 +228,9 @@ export class ActiveGameService {
         ? await store.get({ gameId, adventureId })
         : await store.active(gameId)
       if (!adventure) throw new Error(i18n.t('arcade:adventures.invalidRun'))
-      const stored =
-        adventure.source.kind === 'stock' || adventure.source.inspectable
-          ? await store.getSave({ gameId, adventureId: adventure.id })
-          : null
+      const stored = !incompatibleHack(adventure)
+        ? await store.getSave({ gameId, adventureId: adventure.id })
+        : null
       return { adventure, stored }
     }
     const pending = Promise.all([load(), provider.getCamp(3)])
@@ -500,7 +497,7 @@ export class ActiveGameService {
     })
   }
 
-  /** Writes dirty resources independently; a failed part remains dirty. */
+  /** Publish both sides of a transfer together. */
   async commitDraft(): Promise<ActiveGameCommitResult> {
     const current = this.requireReady()
     const selectionVersion = this.loadVersion
@@ -511,6 +508,49 @@ export class ActiveGameService {
       : null
     const camp =
       current.campDirty && current.camp ? cloneCamp(current.camp) : null
+    if (current.saveDirty && current.campDirty) {
+      try {
+        if (
+          !saveBytes ||
+          !camp ||
+          !current.gameId ||
+          !current.provider.adventures ||
+          current.adventure?.source.kind !== 'stock'
+        )
+          throw new Error(i18n.t('arcade:adventures.stockRequired'))
+        const saved = await current.provider.saveCamp(3, camp, {
+          ref: { gameId: current.gameId, adventureId: current.adventure.id },
+          bytes: saveBytes,
+          expected: current.saveCommitId,
+        })
+        if (!saved) throw new Error(i18n.t('services:messages.transfer'))
+        if (selectionVersion === this.loadVersion) {
+          this.committedCamp = camp
+          const saveDirty = saveEditVersion !== this.saveEditVersion
+          const campDirty = campEditVersion !== this.campEditVersion
+          this.publish({
+            ...this.snapshot,
+            saveBytes: saved.bytes,
+            saveCommitId: saved.commitId,
+            saveUpdatedAt: saved.updatedAt,
+            saveDirty,
+            campDirty,
+            dirty: saveDirty || campDirty,
+            revision: this.snapshot.revision + 1,
+            error: null,
+          })
+          this.emitChange('save', current.provider, current.gameId)
+          this.emitChange('camp', current.provider, current.gameId)
+        }
+        return { save: { status: 'saved' }, camp: { status: 'saved' } }
+      } catch (cause) {
+        const error = errorFrom(cause)
+        return {
+          save: { status: 'failed', error },
+          camp: { status: 'failed', error },
+        }
+      }
+    }
     const [save, campResult] = await Promise.all([
       this.commitSavePart(
         current,
@@ -635,7 +675,7 @@ export class ActiveGameService {
   readCommitted<T>(reader: (view: CommittedActiveGameView) => T): T {
     const current = this.requireReady()
     if (!this.adapter || !this.committedCamp)
-      throw new Error('The committed active game is unavailable.')
+      throw new Error(i18n.t('services:messages.unavailable'))
     const save =
       current.adventure?.source.kind !== 'hack' && current.saveBytes
         ? this.adapter.load(current.saveBytes)

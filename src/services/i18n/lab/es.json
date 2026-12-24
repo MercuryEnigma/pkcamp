@@ -1,6 +1,5 @@
 {
   "LabMenu": {
-    "lab": "Laboratorio",
     "pc": "PC",
     "pokeDexCollectionsAndResearchProgress": "Colecciones de la Pokédex y progreso de investigación",
     "moveGen12PokeMonIntoGen3": "Transfiere Pokémon de las generaciones 1 y 2 a la generación 3",
@@ -8,26 +7,14 @@
     "backupsAppearanceDataAndHardware": "Copias de seguridad, apariencia, datos y dispositivos"
   },
   "PokemonView": {
-    "species": "Especie",
-    "form": "Forma",
-    "gender": "Género",
-    "shiny": "Variocolor",
-    "egg": "Huevo",
-    "level": "Nivel",
-    "pokeMon": "Pokémon",
     "registered": "Registrado",
     "requirements": "Requisitos",
-    "movesTraits": "Movimientos y rasgos",
     "yourMatches": "Tus coincidencias",
-    "currentlyFound": "Encontrados actualmente ({{length}})",
     "youDonTHaveThisPokeMonYet": "Aún no tienes este Pokémon.",
     "lv": " Nv. {{level}}",
     "campSiteSlot": "Parcela {{value1}} · Espacio {{value2}}",
     "ot": "EO {{originalTrainerName}} · {{originalTrainerId}}",
     "thisMatchBelongsToAnotherGame": "Esta coincidencia pertenece a otro juego.",
-    "openSite": "Abrir parcela",
-    "openCabin": "Abrir cabaña",
-    "romReference": "Datos de la especie",
     "hp": "PS",
     "attackShort": "Atq",
     "defenseShort": "Def",
@@ -38,7 +25,8 @@
     "collectionAndMatches": "Mis Pokémon",
     "previousMatch": "Pokémon anterior",
     "nextMatch": "Pokémon siguiente",
-    "matchPosition": "{{current}} / {{total}}"
+    "matchPosition": "{{current}} / {{total}}",
+    "ownedCount": "$t(common:storage.owned) ({{length}})"
   },
   "ResearchTools": {
     "sendWonderCardsToAGbaOrTheSwitch": "Envía tarjetas misteriosas a una GBA o a la Switch.",
@@ -67,7 +55,7 @@
     "researchTools": "Herramientas de investigación",
     "mysteryGifts": "Regalos misteriosos",
     "cartridgeSaves": "Partidas de cartuchos",
-    "romBiosDumps": "Extracción de ROM / BIOS",
+    "romBiosDumps": "Extracción de la ROM y la BIOS",
     "patchNotes": "Notas de actualización"
   }
 }

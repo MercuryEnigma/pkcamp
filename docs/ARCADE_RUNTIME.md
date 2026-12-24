@@ -81,7 +81,7 @@ then lived outside the repository; `scripts/verify-arcade-*.mjs` replaces them.
 - **Restart.** Save to Cabin → Reset → Stop → Reload Cabin save read the
   131,088-byte save as bootable, and Play booted it again.
 - **Documents.** The player stored the ROM. Back returned to `?zone=arcade`,
-  whose chooser then showed Ruby "ROM ready" from the same local storage. The
+  whose chooser then showed Ruby "Game ROM ready" from the same local storage. The
   main app had no service-worker controller and `crossOriginIsolated=false`.
   Direct entry with no or an unknown `?game=` shows "No game chosen" and a
   link to the chooser.

@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import type { Generation, GameId } from './types'
 
 /**
@@ -58,5 +59,5 @@ export function generationOf(gameId: GameId): Generation {
     }
   }
   // Unreachable for any valid GameId; kept defensive for runtime safety.
-  throw new Error(`Unknown gameId: ${gameId}`)
+  throw new Error(i18n.t('services:messages.game', { gameId }))
 }

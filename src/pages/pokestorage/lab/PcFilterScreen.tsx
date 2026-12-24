@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { i18n } from '../../../services/i18n'
+import { i18n, displayTerm, canonicalTerm } from '../../../services/i18n'
 import { useState, type CSSProperties } from 'react'
 import {
   getFilterFields,
@@ -10,7 +10,7 @@ import { PcCombobox } from './PcCombobox'
 import { TYPE_COLORS, TYPE_NAMES } from './gen3Data'
 
 const getPlaceholder = (): Record<EntryFilterField, string> => ({
-  name: i18n.t('collections:PcFilterScreen.selectAPokeMon'),
+  name: i18n.t('common:actions.selectAPokemon'),
   type: '',
   move: i18n.t('collections:PcFilterScreen.selectAMove'),
   ability: i18n.t('collections:PcFilterScreen.selectAnAbility'),
@@ -45,7 +45,14 @@ export function PcFilterScreen({
       className="pc-screen-body pc-filter-screen"
       onSubmit={(event) => {
         event.preventDefault()
-        onApply(draft)
+        onApply(
+          Object.fromEntries(
+            Object.entries(draft).map(([field, text]) => [
+              field,
+              canonicalTerm(field, text),
+            ])
+          )
+        )
       }}
     >
       <div className="pc-filter-fields">
@@ -56,7 +63,7 @@ export function PcFilterScreen({
               <div
                 className="pc-type-chips"
                 role="group"
-                aria-label={t('PcFilterScreen.type')}
+                aria-label={t('common:pokemon.type')}
               >
                 {['', ...TYPE_NAMES].map((type) => (
                   <button
@@ -73,7 +80,7 @@ export function PcFilterScreen({
                     }
                     onClick={() => set('type', type)}
                   >
-                    {type || t('PcFilterScreen.all')}
+                    {displayTerm('type', type) || t('common:actions.all')}
                   </button>
                 ))}
               </div>
@@ -81,7 +88,7 @@ export function PcFilterScreen({
               <PcCombobox
                 label={label}
                 placeholder={getPlaceholder()[field]}
-                value={draft[field] ?? ''}
+                value={displayTerm(field, draft[field] ?? '')}
                 options={options[field]}
                 onChange={(text) => set(field, text)}
                 openUp={index >= 4}

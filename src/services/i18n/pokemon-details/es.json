@@ -1,20 +1,12 @@
 {
   "PokemonDetails": {
     "shinyPokeMon": "Pokémon variocolor",
-    "pokeMon": "Pokémon",
     "closeSummary": "Cerrar resumen",
     "lv": "Nv. {{level}}",
-    "genderlessOrUnknown": "Sin género o desconocido",
-    "originalTrainer": "Entrenador original",
-    "trainerId": "ID del entrenador",
+    "genderlessOrUnknown": "Sin sexo o desconocido",
     "sid": "SID",
-    "ribbons": "Cintas",
     "noRibbons": "Sin cintas",
-    "ability": "Habilidad",
-    "heldItem": "Objeto equipado",
     "noHeldItem": "Sin objeto equipado",
-    "nature": "Naturaleza",
-    "moves": "Movimientos",
     "noMoves": "Sin movimientos",
     "pp": "PP {{pp}}",
     "hp": "PS",
@@ -23,7 +15,6 @@
     "spAtk": "At. Esp.",
     "spDef": "Def. Esp.",
     "speed": "Velocidad",
-    "stats": "Estadísticas",
     "stat": "Estadística",
     "iv": "IV",
     "ev": "EV"
@@ -33,9 +24,9 @@
     "lv": "Nv. {{level}}"
   },
   "pokemonDetailsPages": {
-    "overview": "Resumen",
-    "movesTraits": "Movimientos y rasgos",
-    "stats": "Estadísticas"
+    "overview": "$t(common:pokemon.overview)",
+    "movesTraits": "$t(common:pokemon.movesTraits)",
+    "stats": "$t(common:pokemon.stats)"
   },
   "natures": {
     "Hardy": "Fuerte",

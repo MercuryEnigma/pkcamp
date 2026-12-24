@@ -60,12 +60,12 @@ export function PlayerDialogs({
             <div className="arcade-menu-row">
               {decision.retry && (
                 <button type="button" onClick={retrySave}>
-                  {t('PlayerDialogs.tryAgain')}
+                  {t('common:actions.retry')}
                 </button>
               )}
               {decision.download && (
                 <button type="button" onClick={downloadSave}>
-                  {t('actions.downloadSav')}
+                  {t('common:actions.downloadSave')}
                 </button>
               )}
             </div>
@@ -76,9 +76,7 @@ export function PlayerDialogs({
               className="arcade-menu-item arcade-menu-item--primary"
               onClick={() => exitRef.current?.close()}
             >
-              {running
-                ? t('actions.keepPlaying')
-                : t('PlayerDialogs.stayHere')}
+              {running ? t('actions.keepPlaying') : t('PlayerDialogs.stayHere')}
             </button>
             <button
               type="button"
