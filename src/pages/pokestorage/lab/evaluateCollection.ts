@@ -102,6 +102,17 @@ export const FIELD_MATCHERS: Record<ConstraintField, FieldMatcher> = {
   nickname: { check: text, test: (n, v) => n.nickname === v },
   ot: { check: text, test: (n, v) => n.originalTrainerName === v },
   id: { check: integer(0), test: (n, v) => n.originalTrainerId === v },
+  metLocation: { check: integer(0, 255), test: (n, v) => n.metLocation === v },
+  metLevel: { check: integer(0, 127), test: (n, v) => n.metLevel === v },
+  pid: { check: integer(0, 0xffffffff), test: (n, v) => n.pid === v },
+  sid: {
+    check: integer(0, 65535),
+    test: (n, v) => n.originalTrainerSecretId === v,
+  },
+  origin: {
+    check: text,
+    test: (n, v) => typeof v === 'string' && n.originGame === lower(v),
+  },
   item: {
     check: idOrName,
     test: (n, v) =>

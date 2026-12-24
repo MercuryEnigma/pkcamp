@@ -42,7 +42,6 @@
     "idIsABuiltInCollectionAndCannotBeReplaced": "id: «{{id}}» es una colección integrada y no se puede reemplazar",
     "replaceTheUploadedCollection": "¿Reemplazar la colección subida «{{id}}»?",
     "wasNotSaved": "No se ha guardado {{name}}: {{value2}}",
-    "removeAndItsSavedHistoryThisCannotBeUndone": "¿Eliminar «{{name}}» y su historial guardado? Esta acción no se puede deshacer.",
     "notRemoved": "No se ha eliminado: {{value1}}",
     "clearTheSavedHistoryOfEntriesNoLongerInA": "¿Borrar el historial guardado de «{{name}}»? Las entradas que ya no estén en una cabaña o parcela volverán a figurar como «Sin registrar».",
     "notCleared": "No se ha borrado: {{value1}}",

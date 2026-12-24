@@ -9,6 +9,9 @@ import type {
   StatSpread,
 } from '../../../services/pkhex'
 import { GAME_LABEL, getGameLabel } from '../gameDisplay'
+import type { CollectionDefinition } from '../lab/collectionTypes'
+import { collectionDisplay } from '../lab/collectionDisplay'
+import { satisfies } from '../lab/evaluateCollection'
 import { speciesName } from '../lab/entryDisplay'
 import { speciesTypes, TYPE_NAMES } from '../lab/gen3Data'
 
@@ -181,8 +184,23 @@ function statsFields(): NumericField[] {
   ]
 }
 
-export function storageFields(): StorageField[] {
+export function storageFields(
+  definitions: readonly CollectionDefinition[] = []
+): StorageField[] {
+  const rules = definitions.map((d) => ({
+    id: d.id,
+    entries: Object.values(d.pokemon),
+  }))
   return [
+    staticChoices(
+      'collections',
+      i18n.t('common:storage.collections'),
+      definitions.map((d) => option(d.id, collectionDisplay(d).name)),
+      (mon) =>
+        rules
+          .filter((rule) => rule.entries.some((entry) => satisfies(mon, entry)))
+          .map((rule) => rule.id)
+    ),
     choices('species', t('species'), (pokemon) => [
       option(
         pokemon.species,
@@ -305,8 +323,16 @@ export function filledCriteria(criteria: StorageCriteria): StorageCriteria {
   )
 }
 
-export function storageMatches(criteria: StorageCriteria) {
-  const fields = new Map(storageFields().map((field) => [field.id, field]))
+export function storageMatches(
+  criteria: StorageCriteria,
+  definitions: readonly CollectionDefinition[] = []
+) {
+  const selected = criteria.find((row) => row.field === 'collections')?.values
+  const fields = new Map(
+    storageFields(definitions.filter((d) => selected?.includes(d.id))).map(
+      (field) => [field.id, field]
+    )
+  )
   const checks = filledCriteria(criteria).map(({ field: id, values, max }) => {
     const field = fields.get(id)
     if (!field) return () => true
@@ -578,9 +604,12 @@ export function storageSelectionLabel(
 
 export function storageCriteriaSummary(
   criteria: StorageCriteria,
-  pokemon: readonly PokemonNode[]
+  pokemon: readonly PokemonNode[],
+  definitions: readonly CollectionDefinition[] = []
 ): string {
-  const fields = new Map(storageFields().map((field) => [field.id, field]))
+  const fields = new Map(
+    storageFields(definitions).map((field) => [field.id, field])
+  )
   const species = criteria.find((criterion) => criterion.field === 'species')
     ?.values[0]
   return criteria

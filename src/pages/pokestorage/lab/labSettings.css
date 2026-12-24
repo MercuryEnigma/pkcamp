@@ -508,6 +508,18 @@
   color: var(--camp-muted);
   font-size: 0.8rem;
 }
+.lab-data-table tr[data-removed] :is(th, td:not(.lab-data-action)) {
+  color: var(--camp-muted);
+}
+.lab-data-table tr[data-removed] th {
+  text-decoration: line-through;
+}
+.lab-data-pending {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
 .lab-danger-zone {
   display: flex;
   grid-column: 1 / -1;

@@ -5,12 +5,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { activeGame } from '../../../services/activeGame'
 import { pkhexRuntime } from '../../../services/pkhex'
 import { collections } from '../../../services/collections'
-import type { StoredCollectionMatch } from '../../../services/storage'
+import type {
+  StoredCollectionMatch,
+  StoredCollectionResult,
+} from '../../../services/storage'
 import { usePkHex } from '../../context/PkHexContext'
 import { useActiveGame } from '../../context/useActiveGame'
-import { useCollections } from '../../context/useCollections'
 import type { CampDestination } from '../PokeStorageMain'
-import { useSpriteResolver } from '../useStorage'
+import {
+  CollectionEditsContext,
+  useCollectionEdits,
+} from '../useCollectionEdits'
+import { useDiscardOnLeave, useNavigationGuard } from '../navigationGuard'
+import { useSpriteResolver, useStorageOffline } from '../useStorage'
 import { BUILT_IN_COLLECTIONS } from './builtInCollections'
 import type { CollectionDefinition } from './collectionTypes'
 import { isRegistered, registeredCount } from './collectionTypes'
@@ -20,6 +27,7 @@ import { CollectionGrid } from './CollectionGrid'
 import { CollectionHome } from './CollectionHome'
 import {
   collectionEntryLabel,
+  displayTraits,
   entryDexNumber,
   type StatusFilter,
 } from './entryDisplay'
@@ -56,6 +64,13 @@ function entryIds(definition: CollectionDefinition): string[] {
 
 type Screen = 'home' | 'grid' | 'entry' | 'filters' | 'builder'
 
+/** The entry screen's collection and results, as the player last saw them. */
+interface HeldEntry {
+  entryId: string
+  definition: CollectionDefinition
+  result: StoredCollectionResult | null
+}
+
 /**
  * The Pokédex terminal: the collection directory, one collection's grid, an
  * entry's detail, the filters and the new-collection builder, as screens of
@@ -72,14 +87,30 @@ export function CollectionView({
   /** Bumped each time the player comes back from Camp. */
   campReturns: number
 }) {
-  const { t } = useTranslation(['collections', 'common'] as const)
+  const { t } = useTranslation(['collections', 'common', 'camp'] as const)
 
-  const state = useCollections()
+  // The PC shows committed collections with its own unsaved edits applied.
+  const edits = useCollectionEdits()
+  const state = edits.view
+  const offline = useStorageOffline()
+  const [saveError, setSaveError] = useState(false)
+  useNavigationGuard(
+    edits.dirty,
+    t('camp:CampPage.youHaveUnsavedChangesLeaveWithoutSavingThem')
+  )
+  const save = async () => {
+    setSaveError(false)
+    try {
+      await edits.save()
+    } catch {
+      setSaveError(true)
+    }
+  }
   const activeSave = useActiveGame()
   const { gameId } = activeSave
   const { adapter, error: adapterError, loading: adapterLoading } = usePkHex()
   const sourceError = adapterError ?? activeSave.error
-  const { errors: uploadErrors, upload } = useLabData(state)
+  const { errors: uploadErrors, upload } = useLabData(state, edits.edits)
   const hydrated = state.definitions.length > 0
   const scanning =
     state.status === 'scanning' ||
@@ -106,15 +137,44 @@ export function CollectionView({
   const patch = (change: Parameters<typeof collections.updateWorkspace>[1]) =>
     collections.updateWorkspace(definition.id, change)
 
+  // An entry the player removes while viewing it (un-starring it in
+  // Favorites) stays on screen until they leave it, so the same star can put
+  // it back. A selection left over from another collection shows nothing.
+  const [held, setHeld] = useState<HeldEntry | null>(null)
+  const viewing = screen === 'entry' && selectedId !== null
+  const live = viewing && !!definition.pokemon[selectedId]
+  if (
+    live &&
+    (held?.entryId !== selectedId ||
+      held.definition !== definition ||
+      held.result !== result)
+  )
+    setHeld({ entryId: selectedId, definition, result })
+  else if (!viewing && held) setHeld(null)
+  const release = useCallback(() => setHeld(null), [])
+  useDiscardOnLeave(release)
+  const shown: Omit<HeldEntry, 'entryId'> | null = live
+    ? { definition, result }
+    : viewing &&
+        held?.entryId === selectedId &&
+        held.definition.id === definition.id
+      ? held
+      : null
+
   // Rebuild missing results, including collections whose history was cleared.
   useEffect(() => {
     if (state.status === 'ready') void collections.rebuildMissing()
   }, [state.status, state.results])
 
   const definitionId = definition.id
-  const selectedDexNumber = selectedId
-    ? entryDexNumber(definition.pokemon[selectedId])
-    : null
+  const shownEntry =
+    shown && selectedId ? shown.result?.entries[selectedId] : undefined
+  const selectedLast = shownEntry?.lastKnown
+  const selectedDexNumber =
+    shown && selectedId
+      ? (selectedLast?.species ??
+        entryDexNumber(shown.definition.pokemon[selectedId]))
+      : null
   const referenceSpecies =
     reference.gameId === gameId && selectedDexNumber !== null
       ? (guide.getSpecies(selectedDexNumber) ?? null)
@@ -131,14 +191,31 @@ export function CollectionView({
   /** What the nav filters look at for one entry. */
   const filterSubject = useCallback(
     (id: string) => ({
-      label: collectionEntryLabel(definition, id),
-      species: entryDexNumber(definition.pokemon[id]),
-      constraints: definition.pokemon[id],
+      label: collectionEntryLabel(
+        definition,
+        id,
+        result?.entries[id]?.lastKnown
+      ),
+      species:
+        result?.entries[id]?.lastKnown?.species ??
+        entryDexNumber(definition.pokemon[id]),
+      constraints: displayTraits(
+        definition.pokemon[id],
+        result?.entries[id]?.lastKnown
+      ),
       matches: result?.entries[id]?.matches ?? [],
     }),
     // Helpers below use the shared i18n instance; invalidate their labels on language changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [definition, result, t]
+  )
+  const canOpen = useCallback(
+    (match: StoredCollectionMatch) =>
+      'camp' in match ||
+      (match.gameId === gameId &&
+        (match.adventureId ?? 'original') ===
+          (activeSave.adventure?.id ?? 'original')),
+    [gameId, activeSave.adventure?.id]
   )
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -147,20 +224,20 @@ export function CollectionView({
       const found = result?.entries[id]?.matches ?? []
       if (filter === 'registered' && !isRegistered(status)) return false
       if (filter === 'missing' && isRegistered(status)) return false
-      if (
-        filter === 'visiting' &&
-        !found.some((match) => 'camp' in match || match.gameId === gameId)
-      )
-        return false
+      if (filter === 'visiting' && !found.some(canOpen)) return false
       if (
         filters.length > 0 &&
         !entryMatchesFilters(filters, filterSubject(id))
       )
         return false
       if (!needle) return true
-      const dex = entryDexNumber(definition.pokemon[id])
+      const dex =
+        result?.entries[id]?.lastKnown?.species ??
+        entryDexNumber(definition.pokemon[id])
       return (
-        collectionEntryLabel(definition, id).toLowerCase().includes(needle) ||
+        collectionEntryLabel(definition, id, result?.entries[id]?.lastKnown)
+          .toLowerCase()
+          .includes(needle) ||
         id.toLowerCase().includes(needle) ||
         (dex !== null && String(dex).includes(needle))
       )
@@ -172,20 +249,12 @@ export function CollectionView({
     filterSubject,
     filters,
     filter,
-    gameId,
+    canOpen,
     ids,
     query,
     result,
     t,
   ])
-  const statuses = useMemo(
-    () =>
-      Object.fromEntries(
-        ids.map((id) => [id, result?.entries[id]?.status] as const)
-      ),
-    [ids, result]
-  )
-
   const enabledDefinitions = useMemo(
     () =>
       state.enabledIds.flatMap((id) => {
@@ -210,16 +279,7 @@ export function CollectionView({
     () => filterOptions(ids.map(filterSubject)),
     [filterSubject, ids]
   )
-  const entryStatus = selectedId
-    ? result?.entries[selectedId]?.status
-    : undefined
-  const matches = selectedId ? (result?.entries[selectedId]?.matches ?? []) : []
-  // A selection left over from another collection has nothing to show.
-  const showEntry =
-    screen === 'entry' &&
-    selectedId !== null &&
-    !!definition.pokemon[selectedId]
-  const active: Screen = screen === 'entry' && !showEntry ? 'grid' : screen
+  const active: Screen = screen === 'entry' && !shown ? 'grid' : screen
 
   const addCollection = (id: string) => {
     collections.setEnabled([...collections.getSnapshot().enabledIds, id])
@@ -259,176 +319,191 @@ export function CollectionView({
   }
 
   return (
-    <div className="pc">
-      <nav className="pc-nav" aria-label={t('CollectionView.pokeDexScreens')}>
-        <button
-          type="button"
-          aria-pressed={active === 'home'}
-          onClick={() => setScreen('home')}
-        >
-          {t('common:storage.collections')}
-        </button>
-        {hydrated && active === 'builder' && (
-          <button type="button" aria-pressed>
-            {t('CollectionView.addNewCollection')}
+    <CollectionEditsContext.Provider value={edits}>
+      <div className="pc">
+        <nav className="pc-nav" aria-label={t('CollectionView.pokeDexScreens')}>
+          <button
+            type="button"
+            aria-pressed={active === 'home'}
+            onClick={() => setScreen('home')}
+          >
+            {t('common:storage.collections')}
           </button>
-        )}
-        <button
-          type="button"
-          aria-pressed={active === 'grid' || active === 'entry'}
-          disabled={!hydrated}
-          onClick={() => {
-            setOpened(true)
-            setScreen('grid')
-          }}
-        >
-          {opened
-            ? collectionDisplay(definition).name
-            : t('CollectionView.pokeDex')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={active === 'filters'}
-          disabled={!hydrated}
-          onClick={() => setScreen('filters')}
-        >
-          {t('CollectionView.filter', {
-            value1:
-              filters.length > 0
-                ? t('collections:CollectionView.filterCount', {
-                    length: filters.length,
-                  })
-                : '',
-          })}
-        </button>
-      </nav>
-      <div className="pc-screen">
-        {state.error && (
-          <p className="pc-empty" role="alert">
-            {state.error.message}{' '}
-            <button type="button" onClick={() => void collections.retry()}>
-              {t('common:actions.retry')}
+          {hydrated && active === 'builder' && (
+            <button type="button" aria-pressed>
+              {t('CollectionView.addNewCollection')}
             </button>
-          </p>
-        )}
-        {sourceError && (
-          <p className="pc-empty" role="alert">
-            {sourceError.message}{' '}
-            <button type="button" onClick={retrySource}>
-              {t('common:actions.retry')}
-            </button>
-          </p>
-        )}
-        {!hydrated && !state.error && (
-          <p className="pc-empty" role="status">
-            {t('LabCollectionData.loadingCollections')}
-          </p>
-        )}
-        {hydrated && active === 'home' && (
-          <CollectionHome
-            definitions={enabledDefinitions}
-            results={state.results}
-            registered={state.registered}
-            total={state.total}
-            scanning={scanning}
-            firstEntryIds={firstEntryIds}
-            resolver={resolver}
-            onOpen={(id) => {
-              collections.openCollection(id)
+          )}
+          <button
+            type="button"
+            aria-pressed={active === 'grid' || active === 'entry'}
+            disabled={!hydrated}
+            onClick={() => {
               setOpened(true)
               setScreen('grid')
             }}
-            available={available}
-            onAdd={addCollection}
-            onNew={() => setScreen('builder')}
-          />
-        )}
-        {hydrated && active === 'builder' && (
-          <CollectionBuilder
-            draft={draft}
-            errors={uploadErrors}
-            onChange={setDraft}
-            onCreate={async (file) => {
-              const added = await uploadCollection(file)
-              if (added) setDraft(emptyDraft())
-              return added
-            }}
-            onCancel={() => {
-              setDraft(emptyDraft())
-              setScreen('home')
-            }}
-          />
-        )}
-        {hydrated && active === 'filters' && (
-          <PcFilterScreen
-            filters={entryFilters}
-            options={options}
-            onApply={(next) => {
-              setEntryFilters(next)
-              setScreen('grid')
-            }}
-            onReset={() => setEntryFilters({})}
-          />
-        )}
-        {hydrated && active === 'grid' && (
-          <CollectionGrid
-            key={definition.id}
-            definition={definition}
-            rows={rows}
-            statuses={statuses}
-            registered={result ? registeredCount(result) : 0}
-            total={result?.total ?? ids.length}
-            selectedId={selectedId}
-            query={query}
-            filter={filter}
-            scanning={scanning}
-            resolver={resolver}
-            initialScroll={workspace?.scrollTop ?? 0}
-            restoreKey={campReturns}
-            onScrollChange={saveScroll}
-            onQuery={(next) => patch({ query: next })}
-            onFilter={(next) => patch({ filter: next })}
-            onSelect={(id) => {
-              patch({ selectedEntryId: id })
-              setScreen('entry')
-            }}
-            filters={filters.map(({ field, text }) => ({
-              field,
-              label: t('CollectionView.activeFilter', {
-                value1: getFilterFields().find(([name]) => name === field)?.[1],
-                text: displayTerm(field, text),
-              }),
-            }))}
-            onClearFilter={(field) =>
-              setEntryFilters((current) => ({ ...current, [field]: '' }))
-            }
-            onBack={() => setScreen('home')}
-          />
-        )}
-        {hydrated && active === 'entry' && selectedId && (
-          <PokemonView
-            definition={definition}
-            entryId={selectedId}
-            registered={isRegistered(entryStatus)}
-            matches={matches}
-            resolver={resolver}
-            referenceSpecies={referenceSpecies}
-            referenceStatus={referenceStatus}
-            referenceTitle={reference.dataset?.game.title ?? null}
-            referenceDataset={
-              reference.gameId === gameId ? reference.dataset : null
-            }
-            canOpen={(match) => 'camp' in match || match.gameId === gameId}
-            onOpenInCamp={open}
-            onBack={() => setScreen('grid')}
-          />
-        )}
+          >
+            {opened
+              ? collectionDisplay(definition).name
+              : t('CollectionView.pokeDex')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={active === 'filters'}
+            disabled={!hydrated}
+            onClick={() => setScreen('filters')}
+          >
+            {t('CollectionView.filter', {
+              value1:
+                filters.length > 0
+                  ? t('collections:CollectionView.filterCount', {
+                      length: filters.length,
+                    })
+                  : '',
+            })}
+          </button>
+          <button
+            type="button"
+            disabled={!edits.dirty || edits.saving || offline}
+            onClick={() => void save()}
+          >
+            {edits.saving
+              ? t('common:actions.saving')
+              : t('common:actions.save')}
+          </button>
+        </nav>
+        <div className="pc-screen">
+          {saveError && edits.dirty && <p role="alert">{t('updateError')}</p>}
+          {state.error && (
+            <p className="pc-empty" role="alert">
+              {state.error.message}{' '}
+              <button type="button" onClick={() => void collections.retry()}>
+                {t('common:actions.retry')}
+              </button>
+            </p>
+          )}
+          {sourceError && (
+            <p className="pc-empty" role="alert">
+              {sourceError.message}{' '}
+              <button type="button" onClick={retrySource}>
+                {t('common:actions.retry')}
+              </button>
+            </p>
+          )}
+          {!hydrated && !state.error && (
+            <p className="pc-empty" role="status">
+              {t('LabCollectionData.loadingCollections')}
+            </p>
+          )}
+          {hydrated && active === 'home' && (
+            <CollectionHome
+              definitions={enabledDefinitions}
+              results={state.results}
+              registered={state.registered}
+              total={state.total}
+              scanning={scanning}
+              firstEntryIds={firstEntryIds}
+              resolver={resolver}
+              onOpen={(id) => {
+                collections.openCollection(id)
+                setOpened(true)
+                setScreen('grid')
+              }}
+              available={available}
+              onAdd={addCollection}
+              onNew={() => setScreen('builder')}
+            />
+          )}
+          {hydrated && active === 'builder' && (
+            <CollectionBuilder
+              draft={draft}
+              errors={uploadErrors}
+              onChange={setDraft}
+              onCreate={async (file) => {
+                const added = await uploadCollection(file)
+                if (added) setDraft(emptyDraft())
+                return added
+              }}
+              onCancel={() => {
+                setDraft(emptyDraft())
+                setScreen('home')
+              }}
+            />
+          )}
+          {hydrated && active === 'filters' && (
+            <PcFilterScreen
+              filters={entryFilters}
+              options={options}
+              onApply={(next) => {
+                setEntryFilters(next)
+                setScreen('grid')
+              }}
+              onReset={() => setEntryFilters({})}
+            />
+          )}
+          {hydrated && active === 'grid' && (
+            <CollectionGrid
+              key={definition.id}
+              definition={definition}
+              rows={rows}
+              entries={result?.entries}
+              registered={result ? registeredCount(result) : 0}
+              total={result?.total ?? ids.length}
+              selectedId={selectedId}
+              query={query}
+              filter={filter}
+              scanning={scanning}
+              resolver={resolver}
+              initialScroll={workspace?.scrollTop ?? 0}
+              restoreKey={campReturns}
+              onScrollChange={saveScroll}
+              onQuery={(next) => patch({ query: next })}
+              onFilter={(next) => patch({ filter: next })}
+              onSelect={(id) => {
+                patch({ selectedEntryId: id })
+                setScreen('entry')
+              }}
+              filters={filters.map(({ field, text }) => ({
+                field,
+                label: t('CollectionView.activeFilter', {
+                  value1: getFilterFields().find(
+                    ([name]) => name === field
+                  )?.[1],
+                  text: displayTerm(field, text),
+                }),
+              }))}
+              onClearFilter={(field) =>
+                setEntryFilters((current) => ({ ...current, [field]: '' }))
+              }
+              onBack={() => setScreen('home')}
+            />
+          )}
+          {hydrated && active === 'entry' && shown && selectedId && (
+            <PokemonView
+              definition={shown.definition}
+              entryId={selectedId}
+              registered={isRegistered(shownEntry?.status)}
+              matches={shownEntry?.matches ?? []}
+              resolver={resolver}
+              referenceSpecies={referenceSpecies}
+              referenceStatus={referenceStatus}
+              referenceTitle={reference.dataset?.game.title ?? null}
+              referenceDataset={
+                reference.gameId === gameId ? reference.dataset : null
+              }
+              canOpen={canOpen}
+              lastKnown={selectedLast}
+              onOpenInCamp={open}
+              onBack={() => setScreen('grid')}
+            />
+          )}
+        </div>
+        <footer className="pc-footer">
+          <span className="pc-footer-strip" aria-hidden="true" />
+          <span>{'pkcamp'}</span>
+          <span className="pc-label">{t('researchSystem')}</span>
+        </footer>
       </div>
-      <footer className="pc-footer">
-        <span className="pc-footer-strip" aria-hidden="true" />
-        <span>{'pkcamp'}</span>
-        <span className="pc-label">{t('researchSystem')}</span>
-      </footer>
-    </div>
+    </CollectionEditsContext.Provider>
   )
 }

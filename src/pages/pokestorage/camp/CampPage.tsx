@@ -14,6 +14,12 @@ import { resolveRoute, routeHref } from '../../routing'
 import { getGameLabel } from '../gameDisplay'
 import { useMediaQuery } from '../arcade/useMediaQuery'
 import { useNavigationGuard } from '../navigationGuard'
+import {
+  CollectionEditsContext,
+  useCollectionEdits,
+} from '../useCollectionEdits'
+import { CollectionActions } from '../CollectionActions'
+import { pokemonIdentity } from '../../../services/collections/identity'
 import { PokemonDetails, PokemonDetailsHeader } from '../PokemonDetails'
 import type { CampDestination } from '../PokeStorageMain'
 import { useStorageOffline, useSpriteResolver } from '../useStorage'
@@ -104,6 +110,10 @@ export function CampPage({
   const { t } = useTranslation(['camp', 'common', 'arcade'] as const)
 
   const state = useActiveGame()
+  // Save writes Camp's save edits and its collection edits together.
+  const collectionEdits = useCollectionEdits()
+  const { definitions } = collectionEdits.view
+  const dirty = state.dirty || collectionEdits.dirty
   const { adapter } = usePkHex()
   const resolver = useSpriteResolver()
   const offline = useStorageOffline()
@@ -160,7 +170,7 @@ export function CampPage({
   >({})
 
   useNavigationGuard(
-    state.dirty,
+    dirty,
     t('CampPage.youHaveUnsavedChangesLeaveWithoutSavingThem')
   )
 
@@ -227,7 +237,7 @@ export function CampPage({
     const create = (scope: StorageScope) => {
       const criteria = searches[scope]
       if (!criteria?.length) return undefined
-      const predicate = storageMatches(criteria)
+      const predicate = storageMatches(criteria, definitions)
       const { pages, pokemon } = inventories[scope]
       const counts = pages.map(
         (slots) =>
@@ -237,19 +247,19 @@ export function CampPage({
         predicate,
         counts,
         count: counts.reduce((total, count) => total + count, 0),
-        summary: storageCriteriaSummary(criteria, pokemon),
+        summary: storageCriteriaSummary(criteria, pokemon, definitions),
       }
     }
     return { save: create('save'), camp: create('camp') }
-  }, [searches, inventories, currentLanguage])
+  }, [searches, inventories, currentLanguage, definitions])
   const filterMatches = useMemo(
     () =>
       filterView &&
       matchingSlots(
         inventories[filterView.scope].pages,
-        storageMatches(filterView.criteria)
+        storageMatches(filterView.criteria, definitions)
       ),
-    [filterView, inventories]
+    [filterView, inventories, definitions]
   )
 
   const hasGame = gameId !== null && save !== null
@@ -555,16 +565,26 @@ export function CampPage({
   const saveChanges = async () => {
     setSaving(true)
     try {
-      const result = await activeGame.commitDraft()
-      const failed = [result.save, result.camp].find(
-        (part) => part.status === 'failed'
-      )
+      const [result, memberships] = await Promise.all([
+        state.dirty ? activeGame.commitDraft() : null,
+        collectionEdits.dirty
+          ? collectionEdits.save().then(
+              () => true,
+              () => false
+            )
+          : true,
+      ])
+      const failed =
+        result &&
+        [result.save, result.camp].find((part) => part.status === 'failed')
       setMessage(
         failed
           ? t('CampPage.someChangesWereNotSaved', {
               value1: failed.error?.message ?? t('camp:CampPage.unknownError'),
             })
-          : t('CampPage.saved')
+          : memberships
+            ? t('CampPage.saved')
+            : i18n.t('collections:updateError')
       )
     } finally {
       setSaving(false)
@@ -749,10 +769,8 @@ export function CampPage({
       <button
         type="button"
         className="camp-upload-btn"
-        disabled={!hasGame || state.dirty || hack}
-        title={
-          state.dirty ? t('CampPage.saveYourChangesBeforeTrading') : undefined
-        }
+        disabled={!hasGame || dirty || hack}
+        title={dirty ? t('CampPage.saveYourChangesBeforeTrading') : undefined}
         onClick={() => goMode('trade')}
       >
         {t('CampPage.trade')}
@@ -761,7 +779,7 @@ export function CampPage({
       <button
         type="button"
         className="camp-upload-btn camp-upload-btn--primary"
-        disabled={!state.dirty || saving || offline}
+        disabled={!dirty || saving || offline}
         onClick={() => void saveChanges()}
       >
         {saving ? t('common:actions.saving') : t('common:actions.save')}
@@ -798,9 +816,13 @@ export function CampPage({
       </button>
     </div>
   )
+  const identity = selected && pokemonIdentity(selected)
   const details = (onClose?: () => void) => (
     <Panel label={t('common:pokemon.pokemon')} className="camp-details">
       <PokemonDetailsHeader pokemon={selected} onClose={onClose} />
+      {identity && (
+        <CollectionActions key={JSON.stringify(identity)} identity={identity} />
+      )}
       {selected ? (
         <PokemonDetails
           pokemon={selected}
@@ -841,161 +863,165 @@ export function CampPage({
     )
 
   return (
-    <SitePage
-      page={t('common:storage.camp')}
-      gameId={gameId}
-      trainerName={state.adventure?.save?.trainer}
-      onBack={sorting ? () => setSortBox(null) : onBack}
-      bodyClassName="camp-site-body"
-    >
-      <div className="camp-page">
-        {hack && <p role="status">{t('arcade:adventures.hackReadOnly')}</p>}
-        {trading ? (
-          <TradePanel
-            gameId={gameId}
-            onTraded={reloadGame}
-            onEnd={() => goMode('move')}
-          />
-        ) : sorting ? (
-          <StorageSort
-            boxes={save.boxes}
-            currentBox={sortBox}
-            gameId={gameId}
-            resolver={resolver}
-            onSort={(moves) => {
-              // A failed sort throws first, so the view stays open to show it.
-              activeGame.applyBoxSort(moves)
-              setSortBox(null)
-              if (!moves.length) {
-                cancel(t('StorageOrganize.alreadySorted'))
-                return
-              }
-              setSelected(null)
-              setLocated(null)
-              cancel(t('StorageOrganize.sortedDraft'))
-            }}
-            onCancel={() => setSortBox(null)}
-          />
-        ) : phone ? (
-          <div className="camp-stage camp-stage--phone">
-            <div className="camp-side camp-left camp-phone-main">
-              {renderGrid('left')}
-              <div
-                className="camp-summary"
-                data-open={showSummary}
-                inert={!showSummary}
-              >
-                {details(closeSummary)}
-                {viewNav}
-              </div>
-            </div>
-            <div className="camp-phone-bar">
-              {toolSelector}
-              <div className="camp-phone-actions">{footerButtons}</div>
-            </div>
-          </div>
-        ) : (
-          <div className="camp-stage">
-            <div className="camp-side camp-left">
-              {renderGrid('left')}
-              <div className="camp-side-footer camp-left-footer">
-                {footerButtons}
-              </div>
-            </div>
-            {toolSelector}
-            <div
-              className={`camp-side camp-right${showDesktopDetails ? ' camp-right--view' : ''}`}
-            >
-              {showDesktopDetails ? details() : renderGrid('right')}
-              {showDesktopDetails ? (
-                viewNav
-              ) : hasGame && filterSide !== 'right' ? (
-                <div
-                  className="camp-mode-nav"
-                  role="group"
-                  aria-label={t('CampPage.rightSide')}
-                >
-                  <button
-                    type="button"
-                    aria-label={t('CampPage.previousRightSide')}
-                    onClick={() =>
-                      goMode(mode === 'campsite' ? 'move' : 'campsite')
-                    }
-                  >
-                    <span aria-hidden="true">◀</span>
-                  </button>
-                  <p className="camp-mode-pill">
-                    {mode === 'campsite'
-                      ? t('common:storage.campSite')
-                      : t('CampPage.boxes', { value1: getGameLabel(gameId!) })}
-                  </p>
-                  <button
-                    type="button"
-                    aria-label={t('CampPage.nextRightSide')}
-                    onClick={() =>
-                      goMode(mode === 'campsite' ? 'move' : 'campsite')
-                    }
-                  >
-                    <span aria-hidden="true">▶</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="camp-side-footer" aria-hidden="true" />
-              )}
-            </div>
-          </div>
-        )}
-
-        {!trading && !sorting && organizer && (
-          <StorageDialog
-            title={
-              organizer.kind === 'search'
-                ? t('common:searchPokemon')
-                : t('StorageOrganize.filterPokemon')
-            }
-            onClose={() => setOrganizer(null)}
-          >
-            <StorageCriteriaEditor
-              mode={organizer.kind}
-              scopeLabel={scopeLabel(organizer.scope)}
-              pokemon={inventories[organizer.scope].pokemon}
-              initial={organizer.criteria}
-              onApply={(criteria) => {
-                if (organizer.kind === 'filter') {
-                  setFilterView((current) => ({
-                    scope: organizer.scope,
-                    side: organizer.side,
-                    criteria,
-                    id: (current?.id ?? 0) + 1,
-                  }))
-                  setSummaryOpen(false)
-                  cancel()
-                } else {
-                  setSearches((current) => ({
-                    ...current,
-                    [organizer.scope]: criteria,
-                  }))
-                }
-                setOrganizer(null)
-              }}
+    <CollectionEditsContext.Provider value={collectionEdits}>
+      <SitePage
+        page={t('common:storage.camp')}
+        gameId={gameId}
+        trainerName={state.adventure?.save?.trainer}
+        onBack={sorting ? () => setSortBox(null) : onBack}
+        bodyClassName="camp-site-body"
+      >
+        <div className="camp-page">
+          {hack && <p role="status">{t('arcade:adventures.hackReadOnly')}</p>}
+          {trading ? (
+            <TradePanel
+              gameId={gameId}
+              onTraded={reloadGame}
+              onEnd={() => goMode('move')}
             />
-          </StorageDialog>
-        )}
+          ) : sorting ? (
+            <StorageSort
+              boxes={save.boxes}
+              currentBox={sortBox}
+              gameId={gameId}
+              resolver={resolver}
+              onSort={(moves) => {
+                // A failed sort throws first, so the view stays open to show it.
+                activeGame.applyBoxSort(moves)
+                setSortBox(null)
+                if (!moves.length) {
+                  cancel(t('StorageOrganize.alreadySorted'))
+                  return
+                }
+                setSelected(null)
+                setLocated(null)
+                cancel(t('StorageOrganize.sortedDraft'))
+              }}
+              onCancel={() => setSortBox(null)}
+            />
+          ) : phone ? (
+            <div className="camp-stage camp-stage--phone">
+              <div className="camp-side camp-left camp-phone-main">
+                {renderGrid('left')}
+                <div
+                  className="camp-summary"
+                  data-open={showSummary}
+                  inert={!showSummary}
+                >
+                  {details(closeSummary)}
+                  {viewNav}
+                </div>
+              </div>
+              <div className="camp-phone-bar">
+                {toolSelector}
+                <div className="camp-phone-actions">{footerButtons}</div>
+              </div>
+            </div>
+          ) : (
+            <div className="camp-stage">
+              <div className="camp-side camp-left">
+                {renderGrid('left')}
+                <div className="camp-side-footer camp-left-footer">
+                  {footerButtons}
+                </div>
+              </div>
+              {toolSelector}
+              <div
+                className={`camp-side camp-right${showDesktopDetails ? ' camp-right--view' : ''}`}
+              >
+                {showDesktopDetails ? details() : renderGrid('right')}
+                {showDesktopDetails ? (
+                  viewNav
+                ) : hasGame && filterSide !== 'right' ? (
+                  <div
+                    className="camp-mode-nav"
+                    role="group"
+                    aria-label={t('CampPage.rightSide')}
+                  >
+                    <button
+                      type="button"
+                      aria-label={t('CampPage.previousRightSide')}
+                      onClick={() =>
+                        goMode(mode === 'campsite' ? 'move' : 'campsite')
+                      }
+                    >
+                      <span aria-hidden="true">◀</span>
+                    </button>
+                    <p className="camp-mode-pill">
+                      {mode === 'campsite'
+                        ? t('common:storage.campSite')
+                        : t('CampPage.boxes', {
+                            value1: getGameLabel(gameId!),
+                          })}
+                    </p>
+                    <button
+                      type="button"
+                      aria-label={t('CampPage.nextRightSide')}
+                      onClick={() =>
+                        goMode(mode === 'campsite' ? 'move' : 'campsite')
+                      }
+                    >
+                      <span aria-hidden="true">▶</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="camp-side-footer" aria-hidden="true" />
+                )}
+              </div>
+            </div>
+          )}
 
-        {!trading && !sorting && (
-          <div
-            className="camp-bar"
-            data-view-hint={
-              phone && tool === 'view' && message === getMessage().view
-            }
-          >
-            <p className="camp-bar-message" role="status">
-              {message}
-            </p>
-          </div>
-        )}
-      </div>
-    </SitePage>
+          {!trading && !sorting && organizer && (
+            <StorageDialog
+              title={
+                organizer.kind === 'search'
+                  ? t('common:searchPokemon')
+                  : t('StorageOrganize.filterPokemon')
+              }
+              onClose={() => setOrganizer(null)}
+            >
+              <StorageCriteriaEditor
+                mode={organizer.kind}
+                scopeLabel={scopeLabel(organizer.scope)}
+                pokemon={inventories[organizer.scope].pokemon}
+                initial={organizer.criteria}
+                onApply={(criteria) => {
+                  if (organizer.kind === 'filter') {
+                    setFilterView((current) => ({
+                      scope: organizer.scope,
+                      side: organizer.side,
+                      criteria,
+                      id: (current?.id ?? 0) + 1,
+                    }))
+                    setSummaryOpen(false)
+                    cancel()
+                  } else {
+                    setSearches((current) => ({
+                      ...current,
+                      [organizer.scope]: criteria,
+                    }))
+                  }
+                  setOrganizer(null)
+                }}
+              />
+            </StorageDialog>
+          )}
+
+          {!trading && !sorting && (
+            <div
+              className="camp-bar"
+              data-view-hint={
+                phone && tool === 'view' && message === getMessage().view
+              }
+            >
+              <p className="camp-bar-message" role="status">
+                {message}
+              </p>
+            </div>
+          )}
+        </div>
+      </SitePage>
+    </CollectionEditsContext.Provider>
   )
 }
 

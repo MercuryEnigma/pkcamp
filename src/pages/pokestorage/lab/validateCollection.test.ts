@@ -49,8 +49,6 @@ describe('validateCollection', () => {
     for (const field of [
       'originGame',
       'originGeneration',
-      'metLocation',
-      'metLevel',
       'fatefulEncounter',
       'language',
       'ball',

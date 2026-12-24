@@ -6,7 +6,7 @@ import type { StoredCollectionResult } from '../../../services/storage'
 import { resolveSpriteDisplay, spriteDisplayImageSrc } from '../spriteDisplay'
 import type { CollectionDefinition } from './collectionTypes'
 import { registeredCount } from './collectionTypes'
-import { entrySpriteRequest } from './entryDisplay'
+import { displayTraits, entrySpriteRequest } from './entryDisplay'
 
 /** A progress bar for registered / total. */
 export function PcMeter({
@@ -106,7 +106,13 @@ export function CollectionHome({
                       src={spriteDisplayImageSrc(
                         resolveSpriteDisplay(
                           resolver,
-                          entrySpriteRequest(first, constraints)
+                          entrySpriteRequest(
+                            first,
+                            displayTraits(
+                              constraints,
+                              result?.entries[first]?.lastKnown
+                            )
+                          )
                         )
                       )}
                       alt=""

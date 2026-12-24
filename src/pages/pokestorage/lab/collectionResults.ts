@@ -22,6 +22,12 @@ export function toStoredMatch(scanned: ScannedPokemon): StoredMatch {
   return {
     ...where,
     species: node.species,
+    pid: node.pid,
+    metLocation: node.metLocation,
+    metLevel: node.metLevel,
+    originalTrainerSecretId: node.originalTrainerSecretId,
+    originGame: node.originGame,
+    isEgg: node.isEgg,
     form: node.form,
     nickname: node.nickname,
     originalTrainerName: node.originalTrainerName,

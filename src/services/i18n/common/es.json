@@ -14,6 +14,8 @@
     "save": "Guardar",
     "remove": "Quitar",
     "delete": "Eliminar",
+    "discard": "Descartar",
+    "undo": "Deshacer",
     "settings": "Ajustes",
     "stop": "Detener",
     "download": "Descargar",

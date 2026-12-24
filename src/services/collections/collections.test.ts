@@ -8,6 +8,16 @@ import {
 } from '../storage'
 import { ActiveGameService } from '../activeGame'
 import type { CollectionDefinition } from '../../pages/pokestorage/lab/collectionTypes'
+import { FAVORITES_ID } from '../../pages/pokestorage/lab/builtInCollections'
+import {
+  editCreate,
+  editMember,
+  editRemove,
+  editRestore,
+  hasEdits,
+  NO_EDITS,
+} from './edits'
+import { pokemonIdentity } from './identity'
 import { CollectionsService } from './index'
 
 const ZERO = {
@@ -22,6 +32,10 @@ const ZERO = {
 function node(species: number): PokemonNode {
   return {
     species,
+    pid: 0xffffffff,
+    metLocation: 200,
+    metLevel: 30,
+    originGame: 'emerald',
     form: 0,
     level: 10,
     gender: 'Male',
@@ -67,7 +81,8 @@ const adapter: PokemonSaveAdapter = {
   load: (bytes) => game(bytes),
   importPokemonFile: (bytes) => {
     if (bytes.length === 0) throw new Error('Unreadable Pokémon')
-    return node(bytes[0])
+    const mon = node(bytes[0])
+    return bytes.length > 1 ? { ...mon, metLocation: bytes[1] } : mon
   },
   exportPokemonFile: (pokemon) => new Uint8Array([pokemon.species]),
   placeInParty: (party) => party,
@@ -140,6 +155,219 @@ async function setup(withCamp = false) {
 }
 
 describe('CollectionsService incremental scans', () => {
+  it('previews page edits without touching committed state, and retries a failed Save without parsing the game again', async () => {
+    const { active, storage, service } = await setup()
+    const identity = pokemonIdentity(node(25))!
+    const read = vi.spyOn(active, 'readCommitted')
+    const write = vi.spyOn(storage, 'putLabCollection')
+    const committed = () => service.getSnapshot()
+    const view = (edits: typeof NO_EDITS) => service.preview(committed(), edits)
+    const star = (edits: typeof NO_EDITS, include: boolean) =>
+      editMember(
+        committed().definitions,
+        edits,
+        FAVORITES_ID,
+        identity,
+        include
+      )
+
+    const starred = star(NO_EDITS, true)
+    expect(view(starred).results[FAVORITES_ID]?.owned).toBe(1)
+    expect(committed().results[FAVORITES_ID]?.owned).toBe(0)
+    expect(hasEdits(star(starred, false))).toBe(false)
+    const team = editCreate(committed().definitions, NO_EDITS, 'Team', identity)
+    expect(view(team).definitions.some((d) => d.name === 'Team')).toBe(true)
+    expect(committed().definitions.some((d) => d.name === 'Team')).toBe(false)
+    expect(write).not.toHaveBeenCalled()
+
+    write.mockRejectedValueOnce(new Error('offline'))
+    expect(await service.saveEdits(storage, starred)).toMatchObject({
+      saved: [],
+      error: { message: 'offline' },
+    })
+    expect(await service.saveEdits(storage, starred)).toEqual({
+      saved: [FAVORITES_ID],
+      error: null,
+    })
+    // Save resolves once the committed result is current.
+    expect(committed().results[FAVORITES_ID]?.owned).toBe(1)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps the PC selection when an edit adds or removes its entry', async () => {
+    const { service, storage } = await setup()
+    const committed = () => service.getSnapshot()
+    const identity = pokemonIdentity(node(25))!
+    const star = (include: boolean) =>
+      editMember(
+        committed().definitions,
+        NO_EDITS,
+        FAVORITES_ID,
+        identity,
+        include
+      )
+    const selected = (edits: typeof NO_EDITS) =>
+      service.preview(committed(), edits).workspaces[FAVORITES_ID]
+        ?.selectedEntryId
+    const starred = star(true)
+    const [entryId] = Object.keys(
+      service
+        .preview(committed(), starred)
+        .definitions.find((d) => d.id === FAVORITES_ID)!.pokemon
+    )
+
+    // A member the page has not saved yet can be opened.
+    service.updateWorkspace(FAVORITES_ID, { selectedEntryId: entryId })
+    expect(selected(starred)).toBe(entryId)
+    await service.saveEdits(storage, starred)
+
+    // Un-starring it while it is open keeps it selected, before and after Save.
+    const unstarred = star(false)
+    expect(selected(unstarred)).toBe(entryId)
+    await service.saveEdits(storage, unstarred)
+    expect(
+      committed().definitions.find((d) => d.id === FAVORITES_ID)!.pokemon
+    ).not.toHaveProperty(entryId)
+    expect(selected(NO_EDITS)).toBe(entryId)
+  })
+
+  it('deletes a collection only when its page saves', async () => {
+    const { service, storage } = await setup()
+    const committed = () => service.getSnapshot()
+    const discard = vi.spyOn(storage, 'discardLabCollection')
+    const identity = pokemonIdentity(node(25))!
+    const edited = editMember(
+      committed().definitions,
+      NO_EDITS,
+      definition.id,
+      identity,
+      true
+    )
+    const removed = editRemove(committed().definitions, edited, definition.id)
+    expect(removed.changed.has(definition.id)).toBe(false)
+    expect(editRestore(removed, definition.id)).toEqual(NO_EDITS)
+    expect(editRemove(committed().definitions, NO_EDITS, FAVORITES_ID)).toBe(
+      NO_EDITS
+    )
+    const view = service.preview(committed(), removed)
+    expect(view.definitions.some((d) => d.id === definition.id)).toBe(false)
+    expect(view.results).not.toHaveProperty(definition.id)
+    expect(committed().definitions.some((d) => d.id === definition.id)).toBe(
+      true
+    )
+    expect(discard).not.toHaveBeenCalled()
+
+    expect(await service.saveEdits(storage, removed)).toEqual({
+      saved: [definition.id],
+      error: null,
+    })
+    expect(discard).toHaveBeenCalledWith(definition.id)
+    expect(committed().definitions.some((d) => d.id === definition.id)).toBe(
+      false
+    )
+    expect(await storage.getCollectionResult(definition.id)).toBeNull()
+  })
+
+  it('keeps a favorite through evolution, absence, reload and removal without changing species rules', async () => {
+    const { service, storage, active } = await setup()
+    const identity = pokemonIdentity(node(25))!
+    const starred = editMember(
+      service.getSnapshot().definitions,
+      NO_EDITS,
+      FAVORITES_ID,
+      identity,
+      true
+    )
+    await service.saveEdits(
+      storage,
+      editMember(
+        service.getSnapshot().definitions,
+        starred,
+        definition.id,
+        identity,
+        true
+      )
+    )
+    const entry = () =>
+      Object.values(service.getSnapshot().results[FAVORITES_ID]!.entries)[0]
+    await vi.waitFor(() => expect(entry()?.status).toBe('owned'))
+    const camp = emptyCamp()
+    camp.sites[0][0] = {
+      id: 'raichu',
+      fileName: 'raichu.pk3',
+      bytes: new Uint8Array([26]),
+      importedAt: new Date().toISOString(),
+    }
+    // Same PID, IVs and trainer from a different encounter.
+    camp.sites[0][1] = {
+      ...camp.sites[0][0],
+      id: 'other',
+      fileName: 'other.pk3',
+      bytes: new Uint8Array([26, 201]),
+    }
+    await active.replaceCamp(camp)
+    await service.refresh()
+    expect(entry().matches).toHaveLength(2)
+    await active.replaceSave(new Uint8Array([4]))
+    await vi.waitFor(() => expect(entry().matches).toHaveLength(1))
+    await active.replaceCamp(emptyCamp())
+    await service.refresh()
+    expect(entry()).toMatchObject({
+      status: 'seen',
+      matches: [],
+      lastKnown: { species: 26, nickname: 'MON26' },
+    })
+    const restored = new CollectionsService(active)
+    services.push(restored)
+    await waitForScan(restored, FAVORITES_ID)
+    expect(restored.getSnapshot().results[FAVORITES_ID]?.seen).toBe(1)
+    const unstarred = editMember(
+      restored.getSnapshot().definitions,
+      NO_EDITS,
+      definition.id,
+      identity,
+      false
+    )
+    expect(
+      restored
+        .preview(restored.getSnapshot(), unstarred)
+        .definitions.find((d) => d.id === definition.id)?.pokemon
+    ).toEqual(definition.pokemon)
+  })
+
+  it('can favorite an inactive adventure match and stops counting it when the save is discarded', async () => {
+    const { service, storage, active } = await setup()
+    const store = storage.adventures!
+    const gameId = 'emerald'
+    const second = await store.create(gameId, 'Second', { kind: 'stock' })
+    await store.commit(
+      { gameId, adventureId: second },
+      new Uint8Array([4]),
+      null
+    )
+    await active.select(gameId, storage, adapter, second)
+    await service.refresh()
+    const original = { gameId, adventureId: 'original' } as const
+    const match =
+      service.getSnapshot().results[definition.id]!.entries.pikachu.matches[0]
+    expect(match).toMatchObject(original)
+    const starred = editMember(
+      service.getSnapshot().definitions,
+      NO_EDITS,
+      FAVORITES_ID,
+      pokemonIdentity(match)!,
+      true
+    )
+    expect(
+      service.preview(service.getSnapshot(), starred).results[FAVORITES_ID]
+        ?.owned
+    ).toBe(1)
+    await service.saveEdits(storage, starred)
+    await store.discard(original, (await store.getSave(original))!.commitId)
+    await service.refresh()
+    expect(service.getSnapshot().results[FAVORITES_ID]?.seen).toBe(1)
+  })
+
   it('uses the active committed save and Camp without refetching every game', async () => {
     const storage = provider()
     await storage.putLabCollection(definition.id, definition)
@@ -545,7 +773,10 @@ describe('CollectionsService background loading', () => {
     expect(read).not.toHaveBeenCalled()
 
     service.setEnabled([upload.id])
-    await service.removeDefinition(storage, upload.id)
+    await service.saveEdits(
+      storage,
+      editRemove(service.getSnapshot().definitions, NO_EDITS, upload.id)
+    )
     expect(service.getSnapshot().definitions).not.toContainEqual(upload)
     expect(service.getSnapshot().results).not.toHaveProperty(upload.id)
     expect(service.getSnapshot().enabledIds).toEqual(['gen3-living-dex'])

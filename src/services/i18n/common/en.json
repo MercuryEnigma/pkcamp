@@ -14,6 +14,8 @@
     "save": "Save",
     "remove": "Remove",
     "delete": "Delete",
+    "discard": "Discard",
+    "undo": "Undo",
     "settings": "Settings",
     "stop": "Stop",
     "download": "Download",

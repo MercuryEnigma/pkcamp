@@ -75,6 +75,12 @@ function translate(key: string, options: Record<string, unknown> = {}): string {
   return i18n.t(key as never, options as never) as unknown as string
 }
 
+export function locationName(location: number) {
+  return translate(`pokedex:terms.locations.${location}`, {
+    defaultValue: String(location),
+  })
+}
+
 export function itemName(itemId: number, customName?: string): string {
   const standard = gen3Items.get(itemId)
   if (

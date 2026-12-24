@@ -47,7 +47,7 @@
   "LabCollectionData": {
     "uploaded": "Uploaded",
     "builtIn": "Built-in",
-    "deleted": "\"{{name}}\" deleted.",
+    "deletedOnSave": "Deleted when you save",
     "historyCleared": "\"{{name}}\" history cleared.",
     "clearHistory": "Clear history",
     "pokeDexCollections": "Pokédex Collections",
@@ -72,7 +72,6 @@
     "any": "{{name}} (any)",
     "giveTheCollectionAName": "Give the collection a name.",
     "theNameNeedsAtLeastOneLetterOrDigit": "The name needs at least one letter or digit.",
-    "addAtLeastOnePokeMon": "Add at least one Pokémon.",
     "ribbon": "{{ribbon}} Ribbon",
     "nature": "Nature {{nature}}",
     "ability": "Ability {{ability}}",
@@ -192,7 +191,7 @@
       }
     },
     "gen3-living-dex": {
-      "name": "Gen 3 Dex",
+      "name": "National Pokédex",
       "metadata": {
         "description": "One of every Pokémon from Bulbasaur to Deoxys. Eggs do not count."
       },
@@ -232,5 +231,18 @@
     }
   },
   "researchSystem": "Pokédex research system",
-  "registered": "Registered"
+  "registered": "Registered",
+  "favorites": "Favorites",
+  "pid": "PID",
+  "origin": "Origin game",
+  "updateError": "Couldn’t update the collection.",
+  "collectionName": "Collection name",
+  "lastKnown": "Last known",
+  "addHint": "Add Pokémon from their summary.",
+  "previouslyOwned": "Previously owned",
+  "identityField": "{{label}}: {{value}}",
+  "metLocation": "Met location",
+  "metLevel": "Met level",
+  "rescan": "Open the original adventure to refresh encounter data.",
+  "saveFirst": "Save your changes before replacing this collection."
 }

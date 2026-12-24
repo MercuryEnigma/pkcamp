@@ -16,6 +16,7 @@ import {
 } from '../activeGame'
 import {
   BUILT_IN_COLLECTIONS,
+  FAVORITES_ID,
   isBuiltInId,
 } from '../../pages/pokestorage/lab/builtInCollections'
 import type {
@@ -29,6 +30,8 @@ import {
   saveUploadedCollection,
 } from '../../pages/pokestorage/lab/labStore'
 import { scanCamp } from '../../pages/pokestorage/lab/scanCamp'
+import { hasEdits, type CollectionEdits } from './edits'
+import { identityForEntry, identityKey, pokemonIdentity } from './identity'
 import { toStoredMatch } from '../../pages/pokestorage/lab/collectionResults'
 
 export type CollectionsStatus =
@@ -88,6 +91,7 @@ type ScanSource = Gen3GameId | 'camp'
 interface ScannedSource {
   source: ScanSource
   adventureId?: string
+  savedAdventures?: Set<string>
   pokemon: ScannedPokemon[]
   saveUpdatedAt: Date | null
   campFingerprint: string | null
@@ -132,6 +136,37 @@ function scanSave(
   return pokemon
 }
 
+function allDefinitions(saved: readonly CollectionDefinition[]) {
+  const favorites = saved.find((d) => d.id === FAVORITES_ID)
+  return [
+    ...BUILT_IN_COLLECTIONS.map((d) =>
+      d.id === FAVORITES_ID && favorites ? favorites : d
+    ),
+    ...saved
+      .filter((d) => !isBuiltInId(d.id))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  ]
+}
+
+/** Progress totals and recent tabs follow from the rest of a snapshot. */
+function deriveSnapshot(snapshot: CollectionsSnapshot): CollectionsSnapshot {
+  const enabled = new Set(snapshot.enabledIds)
+  let registered = 0
+  let total = 0
+  for (const definition of snapshot.definitions) {
+    if (!enabled.has(definition.id)) continue
+    const result = snapshot.results[definition.id]
+    registered += result ? result.owned + result.seen : 0
+    total += result?.total ?? Object.keys(definition.pokemon).length
+  }
+  const recentIds = snapshot.recentIds.filter((id) => enabled.has(id))
+  const visibleRecent = recentIds.slice(0, 2)
+  const overflowIds = snapshot.enabledIds.filter(
+    (id) => !visibleRecent.includes(id)
+  )
+  return { ...snapshot, registered, total, recentIds, overflowIds }
+}
+
 function matchIsSource(
   match: StoredCollectionMatch,
   source: ScanSource
@@ -148,15 +183,54 @@ function retainMatch(
 ): boolean {
   if (definitionChanged) return false
   if (!matchIsSource(match, scan.source)) return true
+  if (
+    !('camp' in match) &&
+    scan.adventureId &&
+    (match.adventureId ?? 'original') !== scan.adventureId
+  )
+    return scan.savedAdventures?.has(match.adventureId ?? 'original') ?? true
   if (scan.source !== 'camp' || !('camp' in match)) return false
   return scan.unreadableCampPositions.has(campPositionKey(match.location))
+}
+
+// When a player adds a Pokémon from the PC, it may be in a different
+// adventure. Reuse the Dex's last scan of that save until it is opened again.
+function knownIndividuals(
+  definitions: readonly CollectionDefinition[],
+  results: CollectionsSnapshot['results']
+) {
+  const matches = new Map<string, StoredCollectionMatch[]>()
+  for (const entry of Object.values(
+    results['gen3-living-dex']?.entries ?? {}
+  )) {
+    for (const match of entry.matches) {
+      const identity = pokemonIdentity(match)
+      if (!identity) continue
+      const key = identityKey(identity)
+      const list = matches.get(key) ?? []
+      list.push(match)
+      matches.set(key, list)
+    }
+  }
+  const history = new Map<string, StoredCollectionResult['entries'][string]>()
+  for (const definition of definitions) {
+    const entries = results[definition.id]?.entries
+    if (!entries) continue
+    for (const [key, criteria] of Object.entries(definition.pokemon)) {
+      const identity = identityForEntry(criteria)
+      if (identity && entries[key]?.lastKnown)
+        history.set(identityKey(identity), entries[key])
+    }
+  }
+  return { matches, history }
 }
 
 function mergeDefinition(
   definition: CollectionDefinition,
   previous: StoredCollectionResult | null,
   scans: readonly ScannedSource[],
-  scannedAt: string
+  scannedAt: string,
+  known?: ReturnType<typeof knownIndividuals>
 ): StoredCollectionResult {
   const definitionChanged =
     previous?.collectionVersion !== definition.metadata.version
@@ -169,28 +243,55 @@ function mergeDefinition(
   let seen = 0
 
   for (const entryId of Object.keys(definition.pokemon)) {
-    const before = previous?.entries[entryId]
-    const retained = (before?.matches ?? []).filter((match) =>
-      scans.every((scan) => retainMatch(match, scan, definitionChanged))
+    const identity = identityForEntry(definition.pokemon[entryId])
+    const key = identity && identityKey(identity)
+    const prior = previous?.entries[entryId]
+    const before = prior ?? (key ? known?.history.get(key) : undefined)
+    const priorMatches =
+      prior?.matches ??
+      (key ? known?.matches.get(key) : undefined) ??
+      before?.matches ??
+      []
+    const retained = priorMatches.filter((match) =>
+      scans.every((scan) =>
+        retainMatch(match, scan, !!prior && definitionChanged)
+      )
     )
     const rescanned = evaluated.flatMap(({ matches }) =>
       (matches[entryId]?.matches ?? []).map(toStoredMatch)
     )
     const matches = [...retained, ...rescanned]
+    const latest =
+      rescanned[0] ?? retained[0] ?? before?.matches[0] ?? before?.lastKnown
+    const lastKnown =
+      latest && identity
+        ? {
+            species: latest.species,
+            form: latest.form,
+            nickname: latest.nickname,
+            shiny: latest.shiny,
+            level: latest.level,
+            originalTrainerName: latest.originalTrainerName,
+            isEgg: latest.isEgg,
+          }
+        : undefined
     const wasRegistered =
       before?.status === 'owned' || before?.status === 'seen'
     if (matches.length > 0) {
       owned += 1
       entries[entryId] = {
         status: 'owned',
+        ...(lastKnown && { lastKnown }),
         firstOwnedAt: before?.firstOwnedAt ?? scannedAt,
-        lastOwnedAt: rescanned.length > 0 ? scannedAt : before?.lastOwnedAt,
+        lastOwnedAt:
+          rescanned.length > 0 ? scannedAt : (before?.lastOwnedAt ?? scannedAt),
         matches,
       }
     } else if (wasRegistered) {
       seen += 1
       entries[entryId] = {
         status: 'seen',
+        ...(lastKnown && { lastKnown }),
         ...(before?.firstOwnedAt ? { firstOwnedAt: before.firstOwnedAt } : {}),
         ...(before?.lastOwnedAt ? { lastOwnedAt: before.lastOwnedAt } : {}),
         matches: [],
@@ -200,11 +301,18 @@ function mergeDefinition(
     }
   }
 
-  const scannedGames = new Set(
-    scans.flatMap((scan) => (scan.source === 'camp' ? [] : [scan.source]))
-  )
   const sources = (definitionChanged ? [] : (previous?.sources ?? []))
-    .filter((source) => !scannedGames.has(source.gameId as Gen3GameId))
+    .filter(
+      (source) =>
+        !scans.some(
+          (scan) =>
+            scan.source === source.gameId &&
+            (!scan.adventureId ||
+              (source.adventureId ?? 'original') === scan.adventureId ||
+              (scan.savedAdventures &&
+                !scan.savedAdventures.has(source.adventureId ?? 'original')))
+        )
+    )
     .concat(
       scans.flatMap((scan) =>
         scan.source !== 'camp' && scan.saveUpdatedAt
@@ -240,24 +348,14 @@ function mergeDefinition(
   }
 }
 
-function clampWorkspace(
-  workspace: CollectionWorkspace,
-  definition: CollectionDefinition
-): CollectionWorkspace {
-  const selectedEntryId =
-    workspace.selectedEntryId &&
-    Object.hasOwn(definition.pokemon, workspace.selectedEntryId)
-      ? workspace.selectedEntryId
-      : null
-  return { ...workspace, selectedEntryId }
-}
-
 interface CollectionSession {
   provider: StorageProvider
   hydrated: boolean
   hydration: Promise<void> | null
   drain: Promise<void> | null
   selectionScan: boolean
+  // Plain projections from the last committed read, never the live Camp draft.
+  scans: Map<ScanSource, ScannedSource>
   dirtySources: Set<ScanSource>
   pendingCollections: Set<string>
   results: Record<string, StoredCollectionResult | null>
@@ -270,6 +368,13 @@ export class CollectionsService {
   private readonly unsubscribers: (() => void)[]
   private session: CollectionSession | null = null
   private readonly queues = new WeakMap<StorageProvider, Promise<void>>()
+  // Edited definitions are new objects, and every scan publishes a new
+  // results object, so this cache only skips work for unrelated updates
+  // such as a workspace's scroll position.
+  private readonly previews = new WeakMap<
+    CollectionDefinition,
+    { results: CollectionsSnapshot['results']; result: StoredCollectionResult }
+  >()
   private scanContextVersion = 0
   private selectedGameId: string | null | undefined
 
@@ -312,6 +417,7 @@ export class CollectionsService {
       hydration: null,
       drain: null,
       selectionScan: true,
+      scans: new Map(),
       dirtySources: new Set(),
       pendingCollections: new Set(),
       results: {},
@@ -358,8 +464,12 @@ export class CollectionsService {
     await this.drain(session)
   }
 
+  /** A page may also open a collection it created but has not saved yet. */
   openCollection(collectionId: string): void {
-    if (!this.snapshot.enabledIds.includes(collectionId))
+    const saved = this.snapshot.definitions.some(
+      ({ id }) => id === collectionId
+    )
+    if (saved && !this.snapshot.enabledIds.includes(collectionId))
       throw new Error(
         i18n.t('services:collections.enableTheCollectionBeforeOpeningIt')
       )
@@ -403,12 +513,10 @@ export class CollectionsService {
     collectionId: string,
     patch: Partial<CollectionWorkspace>
   ): void {
-    const definition = this.snapshot.definitions.find(
-      (item) => item.id === collectionId
-    )
-    if (!definition) return
+    // The selection may name an entry the collection lacks: an unsaved member,
+    // or one an edit just removed. The PC decides what that shows.
     const current = this.snapshot.workspaces[collectionId] ?? EMPTY_WORKSPACE
-    const workspace = clampWorkspace({ ...current, ...patch }, definition)
+    const workspace = { ...current, ...patch }
     this.publishDerived({
       ...this.snapshot,
       workspaces: { ...this.snapshot.workspaces, [collectionId]: workspace },
@@ -427,39 +535,153 @@ export class CollectionsService {
       )
     const session = this.requireSession(provider)
     await this.enqueue(provider, async () => {
-      if (this.session !== session) return
-      await saveUploadedCollection(provider, definition)
-      if (this.session !== session) return
-      const definitions = this.snapshot.definitions.filter(
-        (item) => item.id !== definition.id
-      )
-      const uploads = [
-        ...definitions.filter((item) => !isBuiltInId(item.id)),
-        definition,
-      ]
-      uploads.sort((a, b) => a.name.localeCompare(b.name))
-      const previous = this.snapshot.workspaces[definition.id]
-      const workspaces = previous
-        ? {
-            ...this.snapshot.workspaces,
-            [definition.id]: clampWorkspace(previous, definition),
-          }
-        : this.snapshot.workspaces
-      this.publishDerived({
-        ...this.snapshot,
-        definitions: [...BUILT_IN_COLLECTIONS, ...uploads],
-        workspaces,
-      })
-      session.pendingCollections.add(definition.id)
+      if (session !== this.session) return
+      await this.persistDefinition(session, definition)
+      if (session !== this.session) return
       void this.drain(session)
     })
     this.requireSession(provider)
   }
 
-  async removeDefinition(provider: StorageProvider, id: string): Promise<void> {
-    if (isBuiltInId(id)) return
+  /**
+   * A page's view: the committed snapshot with that page's unsaved edits
+   * applied. Edited collections are evaluated against the cached scans, so a
+   * preview never reopens a save in PKHeX and never changes stored results.
+   */
+  preview(
+    snapshot: CollectionsSnapshot,
+    edits: CollectionEdits
+  ): CollectionsSnapshot {
+    const { changed, removed } = edits
+    const current = snapshot.currentId
+    if (!hasEdits(edits) && (!current || snapshot.enabledIds.includes(current)))
+      return snapshot
+    const saved = new Set(snapshot.definitions.map(({ id }) => id))
+    const definitions = allDefinitions([
+      ...snapshot.definitions.filter(
+        ({ id }) => !changed.has(id) && !removed.has(id)
+      ),
+      ...changed.values(),
+    ])
+    let enabledIds = definitions
+      .map(({ id }) => id)
+      .filter((id) => snapshot.enabledIds.includes(id) || !saved.has(id))
+    if (!enabledIds.length && definitions[0]) enabledIds = [definitions[0].id]
+    const recent = snapshot.recentIds.filter((id) => enabledIds.includes(id))
+    const currentId =
+      current && enabledIds.includes(current)
+        ? current
+        : (recent[0] ?? enabledIds[0] ?? null)
+    const workspaces = { ...snapshot.workspaces }
+    const results = { ...snapshot.results }
+    for (const id of removed) {
+      delete workspaces[id]
+      delete results[id]
+    }
+    for (const [id, definition] of changed) {
+      const result = this.previewResult(snapshot, definition)
+      if (result) results[id] = result
+    }
+    return deriveSnapshot({
+      ...snapshot,
+      definitions,
+      enabledIds,
+      currentId,
+      recentIds: currentId
+        ? [currentId, ...recent.filter((id) => id !== currentId)]
+        : recent,
+      workspaces,
+      results,
+    })
+  }
+
+  private previewResult(
+    snapshot: CollectionsSnapshot,
+    definition: CollectionDefinition
+  ): StoredCollectionResult | null {
+    const session = this.session
+    if (!session || session.provider !== snapshot.provider) return null
+    const cached = this.previews.get(definition)
+    if (cached?.results === snapshot.results) return cached.result
+    const scans = [...session.scans.values()]
+    if (!scans.length) return null
+    const result = mergeDefinition(
+      definition,
+      snapshot.results[definition.id] ?? null,
+      scans,
+      new Date().toISOString(),
+      knownIndividuals(snapshot.definitions, snapshot.results)
+    )
+    this.previews.set(definition, { results: snapshot.results, result })
+    return result
+  }
+
+  /**
+   * Writes a page's edits through the provider queue: deletions, then new and
+   * changed definitions. Reports every write that succeeded, so the page can
+   * keep only the rest for a retry. Resolves once the saved collections'
+   * results are current, so the page can drop its preview without a flicker.
+   */
+  async saveEdits(
+    provider: StorageProvider,
+    edits: CollectionEdits
+  ): Promise<{ saved: string[]; error: Error | null }> {
     const session = this.requireSession(provider)
-    await this.enqueue(provider, () => this.removeUploaded(session, id))
+    const saved: string[] = []
+    let error: Error | null = null
+    try {
+      await this.enqueue(provider, async () => {
+        for (const id of edits.removed) {
+          if (this.session !== session) return
+          if (isBuiltInId(id)) continue
+          await this.removeUploaded(session, id)
+          saved.push(id)
+        }
+        for (const definition of edits.changed.values()) {
+          if (this.session !== session) return
+          await this.persistDefinition(session, definition)
+          saved.push(definition.id)
+        }
+      })
+    } catch (cause) {
+      error = errorFrom(cause)
+    }
+    if (saved.length && this.session === session) await this.drain(session)
+    return { saved, error }
+  }
+
+  private async persistDefinition(
+    session: CollectionSession,
+    definition: CollectionDefinition
+  ) {
+    await saveUploadedCollection(session.provider, definition)
+    if (this.session !== session) return
+    session.pendingCollections.add(definition.id)
+    const before = this.snapshot
+    const definitions = allDefinitions([
+      ...before.definitions.filter((d) => d.id !== definition.id),
+      definition,
+    ])
+    // A new collection starts enabled; an edited one keeps its workspace.
+    const enabledIds = definitions
+      .filter(
+        (d) =>
+          before.enabledIds.includes(d.id) ||
+          !before.definitions.some((old) => old.id === d.id)
+      )
+      .map((d) => d.id)
+    const currentId = enabledIds.includes(before.currentId ?? '')
+      ? before.currentId
+      : (enabledIds[0] ?? null)
+    this.publishDerived({
+      ...before,
+      definitions,
+      enabledIds,
+      currentId,
+      recentIds: currentId
+        ? [currentId, ...before.recentIds.filter((id) => id !== currentId)]
+        : before.recentIds,
+    })
   }
 
   async resetHistory(provider: StorageProvider, id: string): Promise<void> {
@@ -617,23 +839,17 @@ export class CollectionsService {
     session.hydration = this.enqueue(session.provider, async () => {
       if (this.session !== session) return
       try {
-        const definitions = [
-          ...BUILT_IN_COLLECTIONS,
-          ...(await loadUploadedCollections(session.provider)).filter(
-            (item) => !isBuiltInId(item.id)
-          ),
-        ]
+        const definitions = allDefinitions(
+          await loadUploadedCollections(session.provider)
+        )
         if (this.session !== session) return
         const results = Object.fromEntries(
           await Promise.all(
             definitions.map(async ({ id }) => {
               const result = await session.provider.getCollectionResult(id)
-              return [
-                id,
-                session.provider.adventures && result?.version === 2
-                  ? null
-                  : result,
-              ] as const
+              // Legacy matches without an adventure ID belong to the original save.
+              // Keep their registration even if that save is no longer selected.
+              return [id, result] as const
             })
           )
         )
@@ -733,9 +949,12 @@ export class CollectionsService {
     const errors: Record<string, string> = {}
     let failure: unknown
     try {
+      const toRead = [...fullSources].filter(
+        (source) => sources.has(source) || !session.scans.has(source)
+      )
       const stored = new Map(
         await Promise.all(
-          [...fullSources].flatMap((source) =>
+          toRead.flatMap((source) =>
             source !== 'camp' && source !== gameId
               ? [
                   activeStockSave(session.provider, source).then(
@@ -746,18 +965,50 @@ export class CollectionsService {
           )
         )
       )
-      const scans = current()
-        ? this.games.readCommitted((view) =>
-            [...fullSources].map((source) =>
-              this.scanSource(
-                source,
-                source === 'camp' ? null : (stored.get(source) ?? null),
-                view
+      const fresh =
+        current() && toRead.length
+          ? this.games.readCommitted((view) =>
+              toRead.map((source) =>
+                this.scanSource(
+                  source,
+                  source === 'camp' ? null : (stored.get(source) ?? null),
+                  view
+                )
+              )
+            )
+          : []
+
+      // Only check the adventure index when we have another save to retain.
+      // A discarded adventure must no longer contribute owned matches.
+      const store = session.provider.adventures
+      if (store)
+        for (const scan of fresh) {
+          if (scan.source === 'camp' || !scan.adventureId) continue
+          if (
+            !Object.values(session.results).some((result) =>
+              result?.sources.some(
+                (source) =>
+                  source.gameId === scan.source &&
+                  (source.adventureId ?? 'original') !== scan.adventureId
               )
             )
           )
-        : []
-
+            continue
+          const listing = await store.list(scan.source)
+          scan.savedAdventures = new Set(
+            listing.adventures.filter((row) => row.save).map((row) => row.id)
+          )
+        }
+      if (current()) {
+        if (selectionScan) session.scans.clear()
+        for (const scan of fresh) session.scans.set(scan.source, scan)
+      }
+      const scans = [...fullSources].flatMap(
+        (source) => session.scans.get(source) ?? []
+      )
+      const known = pendingCollections.size
+        ? knownIndividuals(this.snapshot.definitions, session.results)
+        : undefined
       const scannedAt = new Date().toISOString()
       for (const definition of definitions) {
         if (!current()) break
@@ -770,7 +1021,8 @@ export class CollectionsService {
           definition,
           previous,
           relevant,
-          scannedAt
+          scannedAt,
+          known
         )
         try {
           await session.provider.putCollectionResult(result)
@@ -885,26 +1137,8 @@ export class CollectionsService {
   }
 
   private publishDerived(snapshot: CollectionsSnapshot): void {
-    const enabled = new Set(snapshot.enabledIds)
-    let registered = 0
-    let total = 0
-    for (const definition of snapshot.definitions) {
-      if (!enabled.has(definition.id)) continue
-      const result = snapshot.results[definition.id]
-      registered += result ? result.owned + result.seen : 0
-      total += result?.total ?? Object.keys(definition.pokemon).length
-    }
-    const recentIds = snapshot.recentIds.filter((id) => enabled.has(id))
-    const visibleRecent = recentIds.slice(0, 2)
-    const overflowIds = snapshot.enabledIds.filter(
-      (id) => !visibleRecent.includes(id)
-    )
     this.publish({
-      ...snapshot,
-      registered,
-      total,
-      recentIds,
-      overflowIds,
+      ...deriveSnapshot(snapshot),
       revision: this.snapshot.revision + 1,
     })
   }

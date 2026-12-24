@@ -1,11 +1,13 @@
 import { i18n } from '../../../services/i18n'
-import { BUILT_IN_COLLECTIONS } from './builtInCollections'
+import { BUILT_IN_COLLECTIONS, FAVORITES_ID } from './builtInCollections'
 import type { CollectionDefinition } from './collectionTypes'
 
 /** Localize built-in copy for display only; uploaded content and serialized data stay intact. */
 export function collectionDisplay(
   definition: CollectionDefinition
 ): CollectionDefinition {
+  if (definition.id === FAVORITES_ID)
+    return { ...definition, name: i18n.t('collections:favorites') }
   if (!BUILT_IN_COLLECTIONS.includes(definition)) return definition
   switch (definition.id) {
     case 'gen3-in-game-trades':

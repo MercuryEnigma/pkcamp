@@ -47,7 +47,7 @@
   "LabCollectionData": {
     "uploaded": "Subida",
     "builtIn": "Integrada",
-    "deleted": "Se ha eliminado «{{name}}».",
+    "deletedOnSave": "Se eliminará al guardar",
     "historyCleared": "Se ha borrado el historial de «{{name}}».",
     "clearHistory": "Borrar historial",
     "pokeDexCollections": "Colecciones de la Pokédex",
@@ -72,7 +72,6 @@
     "any": "{{name}} (cualquiera)",
     "giveTheCollectionAName": "Ponle un nombre a la colección.",
     "theNameNeedsAtLeastOneLetterOrDigit": "El nombre debe contener al menos una letra o un dígito.",
-    "addAtLeastOnePokeMon": "Añade al menos un Pokémon.",
     "ribbon": "Cinta {{ribbon}}",
     "nature": "Naturaleza: {{nature}}",
     "ability": "Habilidad: {{ability}}",
@@ -192,7 +191,7 @@
       }
     },
     "gen3-living-dex": {
-      "name": "Pokédex de la generación 3",
+      "name": "Pokédex Nacional",
       "metadata": {
         "description": "Uno de cada Pokémon, desde Bulbasaur hasta Deoxys. Los huevos no cuentan."
       },
@@ -232,5 +231,18 @@
     }
   },
   "researchSystem": "Sistema de investigación de la Pokédex",
-  "registered": "Registrados"
+  "registered": "Registrados",
+  "favorites": "Favoritos",
+  "pid": "PID",
+  "origin": "Juego de origen",
+  "updateError": "No se ha podido actualizar la colección.",
+  "collectionName": "Nombre de la colección",
+  "lastKnown": "Últimos datos",
+  "addHint": "Añade Pokémon desde su resumen.",
+  "previouslyOwned": "En posesión anteriormente",
+  "identityField": "{{label}}: {{value}}",
+  "metLocation": "Lugar de encuentro",
+  "metLevel": "Nivel de encuentro",
+  "rescan": "Abre la aventura original para actualizar los datos del encuentro.",
+  "saveFirst": "Guarda los cambios antes de reemplazar esta colección."
 }

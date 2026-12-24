@@ -13,7 +13,7 @@ import { i18n } from '../i18n'
  *   operation afterwards is synchronous. So the *factory* is async while the
  *   backend's methods stay synchronous, exactly as `backend.ts` specifies.
  * - `PokemonNode` is a lossy, read-only projection: it carries IVs/EVs/moves/
- *   ribbons for display, but no PID, experience, met data, etc., so it
+ *   ribbons for display, but no experience, met data, etc., so it
  *   cannot be re-serialized field-by-field into valid `.pkm` bytes. The
  *   backend therefore records each node's file bytes when it produces the node
  *   (via PKHeX.Facade's `Pokemon.ToFile()`, surfaced as `Pokemon.toBytes()`)
@@ -216,6 +216,14 @@ function toNode(mon: Pokemon, bytes: Uint8Array): PokemonNode {
     nickname: mon.nickname,
     originalTrainerName: mon.owner.name,
     originGame: pk3OriginGame(bytes),
+    // Canonical decrypted PK3 Misc block. The high bit of the level byte
+    // belongs to the origin version, not the encounter level.
+    metLocation: bytes[0x45],
+    metLevel: bytes.length >= 0x50 ? bytes[0x46] & 0x7f : undefined,
+    pid:
+      bytes.length >= 4
+        ? new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true)
+        : undefined,
     // Facade Pokemon.Id: the displayed ID, not the save trainer's.
     originalTrainerId: mon.ownerDisplayId.tid,
     originalTrainerSecretId: mon.ownerDisplayId.sid,

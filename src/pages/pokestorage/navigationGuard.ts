@@ -32,6 +32,12 @@ export function useNavigationGuard(blocked: boolean, message: string) {
   return useConfirmNavigation()
 }
 
+// A preserved PC stops owning its edits when Camp takes over the screen.
+export function useDiscardOnLeave(discard: () => void) {
+  const active = useContext(NavigationScopeContext)
+  useEffect(() => (active ? discard : undefined), [active, discard])
+}
+
 export function useNavigationGuards() {
   const guards = useRef(new Set<LeaveGuard>())
   const register = useCallback((guard: LeaveGuard) => {

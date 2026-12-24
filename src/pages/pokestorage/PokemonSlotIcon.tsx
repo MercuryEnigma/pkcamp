@@ -42,6 +42,7 @@ export function PokemonSlotIcon({
   size = 40,
   selected = false,
   dimmed = false,
+  favorite = false,
   onClick,
 }: {
   slot: SaveSlot
@@ -49,9 +50,14 @@ export function PokemonSlotIcon({
   size?: number | string
   selected?: SlotSelection
   dimmed?: boolean
+  favorite?: boolean
   onClick?: () => void
 }) {
-  const { t } = useTranslation(['pokemon-details', 'common'] as const)
+  const { t } = useTranslation([
+    'pokemon-details',
+    'common',
+    'collections',
+  ] as const)
 
   if (slot === null) {
     if (onClick) {
@@ -89,6 +95,7 @@ export function PokemonSlotIcon({
     slot.isEgg
       ? t('common:pokemon.egg')
       : t('PokemonSlotIcon.lv', { level: slot.level }),
+    favorite ? t('collections:favorites') : null,
     slot.shiny ? t('common:pokemon.shiny') : null,
   ]
     .filter(Boolean)
@@ -100,6 +107,7 @@ export function PokemonSlotIcon({
       type={onClick ? 'button' : undefined}
       className={`camp-slot camp-slot--pokemon${selectionClass(selected)}`}
       title={title}
+      data-favorite={favorite || undefined}
       data-dimmed={dimmed || undefined}
       onClick={onClick}
       style={{

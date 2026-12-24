@@ -10,6 +10,12 @@ import { useTranslation } from 'react-i18next'
 import type { BoxNode, SaveSlot } from '../../../services/pkhex'
 import type { Gen3GameId } from '../../../services/saveLibrary'
 import type { SpriteResolver } from '../../../services/sprites'
+import { useCollectionView } from '../useCollectionEdits'
+import { FAVORITES_ID } from '../lab/builtInCollections'
+import {
+  memberEntry,
+  pokemonIdentity,
+} from '../../../services/collections/identity'
 import { Panel } from '../../hub/Panel'
 import { PokemonSlotIcon, type SlotSelection } from '../PokemonSlotIcon'
 import { GRID_SIZE } from './groupMove'
@@ -63,6 +69,17 @@ export function StorageGrid({
   }
 }) {
   const { t } = useTranslation(['camp', 'common'] as const)
+  const favorites = useCollectionView().definitions.find(
+    (d) => d.id === FAVORITES_ID
+  )
+  function favorite(slot: SaveSlot) {
+    const identity = slot && pokemonIdentity(slot)
+    return !!(
+      favorites &&
+      identity &&
+      memberEntry(favorites, identity) !== undefined
+    )
+  }
   const [showBoxes, setShowBoxes] = useState(false)
   const gridId = useId()
   const titleButton = useRef<HTMLButtonElement>(null)
@@ -172,6 +189,7 @@ export function StorageGrid({
                 <PokemonSlotIcon
                   key={index}
                   slot={slots[index]}
+                  favorite={favorite(slots[index])}
                   resolver={resolver}
                   size="100%"
                   selected={selection(index)}

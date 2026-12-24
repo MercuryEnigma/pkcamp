@@ -2,7 +2,7 @@ import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SpriteResolver } from '../../../services/sprites'
-import type { EntryStatus } from './collectionTypes'
+import type { StoredCollectionResult } from '../../../services/storage'
 import { OptionGroup } from '../../hub/OptionGroup'
 import { resolveSpriteDisplay, spriteDisplayImageSrc } from '../spriteDisplay'
 import type { CollectionDefinition } from './collectionTypes'
@@ -12,6 +12,7 @@ import {
   getStatusFilters,
   collectionEntryLabel,
   entryDexNumber,
+  displayTraits,
   entrySpriteRequest,
   type StatusFilter,
 } from './entryDisplay'
@@ -20,7 +21,7 @@ import {
 export function CollectionGrid({
   definition,
   rows,
-  statuses,
+  entries,
   registered,
   total,
   selectedId,
@@ -41,7 +42,7 @@ export function CollectionGrid({
   definition: CollectionDefinition
   /** Entry ids after search and filter. */
   rows: readonly string[]
-  statuses: Readonly<Record<string, EntryStatus | undefined>>
+  entries?: StoredCollectionResult['entries']
   registered: number
   total: number
   selectedId: string | null
@@ -164,8 +165,10 @@ export function CollectionGrid({
         }}
       >
         {rows.map((id) => {
-          const status = statuses[id] ?? 'unseen'
-          const dex = entryDexNumber(definition.pokemon[id])
+          const status = entries?.[id]?.status ?? 'unseen'
+          const last = entries?.[id]?.lastKnown
+          const display = displayTraits(definition.pokemon[id], last)
+          const dex = entryDexNumber(display)
           return (
             <li key={id}>
               <button
@@ -184,14 +187,14 @@ export function CollectionGrid({
                   src={spriteDisplayImageSrc(
                     resolveSpriteDisplay(
                       resolver,
-                      entrySpriteRequest(id, definition.pokemon[id])
+                      entrySpriteRequest(id, display)
                     )
                   )}
                   alt=""
                   loading="lazy"
                 />
                 <span className="pc-cell-name">
-                  {collectionEntryLabel(definition, id)}
+                  {collectionEntryLabel(definition, id, last)}
                 </span>
                 {status !== 'unseen' && (
                   <span
@@ -200,7 +203,7 @@ export function CollectionGrid({
                     aria-label={
                       status === 'owned'
                         ? t('common:storage.owned')
-                        : t('common:storage.seen')
+                        : t('previouslyOwned')
                     }
                   />
                 )}
@@ -212,7 +215,9 @@ export function CollectionGrid({
           <li className="pc-empty">
             {scanning
               ? t('CollectionGrid.scanning')
-              : t('CollectionGrid.noEntriesMatch')}
+              : total === 0
+                ? t('addHint')
+                : t('CollectionGrid.noEntriesMatch')}
           </li>
         )}
       </ul>

@@ -135,6 +135,10 @@ export interface PokemonNode {
   originalTrainerName: string
   /** Recorded origin when known, independent of the save currently holding it. */
   originGame?: PokemonOriginGame
+  /** Personality value from the PK3 header. */
+  pid?: number
+  metLocation?: number
+  metLevel?: number
   /**
    * The original trainer's ID as the games display it — this Pokemon's own,
    * which differs from the save's trainer for traded Pokemon.

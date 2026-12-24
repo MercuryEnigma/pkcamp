@@ -20,11 +20,22 @@ function load(name: string, json: unknown): CollectionDefinition {
   return result.definition
 }
 
+export const FAVORITES_ID = 'pkcamp-favorites'
+export const favorites: CollectionDefinition = {
+  schemaVersion: '1',
+  id: FAVORITES_ID,
+  name: 'Favorites',
+  metadata: { version: '1.0.0' },
+  groups: [],
+  pokemon: {},
+}
+
 export const BUILT_IN_COLLECTIONS: readonly CollectionDefinition[] = [
   load('gen3-living-dex', gen3LivingDex),
   load('kanto-dex', kantoDex),
   load('unown-dex', unownDex),
   load('gen3-in-game-trades', gen3InGameTrades),
+  favorites,
 ]
 
 export function isBuiltInId(id: string): boolean {

@@ -102,8 +102,8 @@ describe('draftProblems', () => {
     expect(draftProblems(draft())).toEqual([])
   })
 
-  it('asks for a name and a Pokémon', () => {
-    expect(draftProblems(emptyDraft())).toHaveLength(2)
+  it('allows a named collection to start empty', () => {
+    expect(draftProblems({ ...emptyDraft(), name: 'Team' })).toEqual([])
   })
 
   it('rejects a name with no letters or digits', () => {

@@ -42,7 +42,6 @@
     "idIsABuiltInCollectionAndCannotBeReplaced": "id: \"{{id}}\" is a built-in collection and cannot be replaced",
     "replaceTheUploadedCollection": "Replace the uploaded collection \"{{id}}\"?",
     "wasNotSaved": "{{name}} was not saved: {{value2}}",
-    "removeAndItsSavedHistoryThisCannotBeUndone": "Remove \"{{name}}\" and its saved history? This cannot be undone.",
     "notRemoved": "Not removed: {{value1}}",
     "clearTheSavedHistoryOfEntriesNoLongerInA": "Clear the saved history of \"{{name}}\"? Entries no longer in a Cabin or Camp Site will go back to Missing.",
     "notCleared": "Not cleared: {{value1}}",

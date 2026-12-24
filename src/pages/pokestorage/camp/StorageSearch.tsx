@@ -1,3 +1,4 @@
+import { useCollectionView } from '../useCollectionEdits'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PokemonNode } from '../../../services/pkhex'
@@ -186,6 +187,7 @@ const SEARCH_GROUPS = {
     'gender',
   ],
   details: [
+    'collections',
     'move',
     'ability',
     'nature',
@@ -216,15 +218,16 @@ export function StorageCriteriaEditor({
     'pokemon-details',
     'common',
   ] as const)
+  const { definitions } = useCollectionView()
   const [draft, setDraft] = useState(initial)
   const [group, setGroup] = useState<SearchGroup>('pokemon')
   // Field labels follow the language; keeping the fields lets each picker keep its options.
   const language = i18n.resolvedLanguage
   const { fields, byId } = useMemo(() => {
     void language
-    const fields = storageFields()
+    const fields = storageFields(definitions)
     return { fields, byId: new Map(fields.map((field) => [field.id, field])) }
-  }, [language])
+  }, [language, definitions])
   const criteria = new Map(
     draft.map((criterion) => [criterion.field, criterion])
   )
@@ -241,7 +244,7 @@ export function StorageCriteriaEditor({
   const invalid = applied.some(
     ({ values, max }) => values[0] && max && Number(values[0]) > Number(max)
   )
-  const count = pokemon.filter(storageMatches(applied)).length
+  const count = pokemon.filter(storageMatches(applied, definitions)).length
   const categories: [SearchGroup, string][] = [
     ['pokemon', t('StorageOrganize.pokemon')],
     ['details', t('StorageOrganize.detailedSettings')],

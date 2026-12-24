@@ -1,4 +1,9 @@
 import { useId, useState } from 'react'
+import { CollectionActions } from '../CollectionActions'
+import {
+  identityForEntry,
+  pokemonIdentity,
+} from '../../../services/collections/identity'
 import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
@@ -15,6 +20,8 @@ import { SpeciesDataView, SpeciesHero } from '../guide/SpeciesData'
 import { GuideReference } from './GuideReference'
 import {
   collectionEntryLabel,
+  displayTraits,
+  type LastKnown,
   describeSource,
   entryDexNumber,
   entrySpriteRequest,
@@ -25,6 +32,12 @@ import {
 /** Requirements that identify the entry; the rest are moves and traits. */
 const getIdentityFields = () =>
   new Set([
+    i18n.t('collections:metLocation'),
+    i18n.t('collections:metLevel'),
+    i18n.t('collections:pid'),
+    i18n.t('common:pokemon.trainerId'),
+    i18n.t('pokemon-details:PokemonDetails.sid'),
+    i18n.t('collections:origin'),
     i18n.t('common:pokemon.species'),
     i18n.t('common:pokemon.form'),
     i18n.t('common:pokemon.gender'),
@@ -41,6 +54,7 @@ export function PokemonView({
   definition,
   entryId,
   registered,
+  lastKnown,
   matches,
   referenceSpecies,
   referenceStatus,
@@ -54,6 +68,7 @@ export function PokemonView({
   definition: CollectionDefinition
   entryId: string
   registered: boolean
+  lastKnown?: LastKnown
   matches: readonly StoredCollectionMatch[]
   referenceSpecies: PokedexSpecies | null
   referenceStatus: GuideStatus
@@ -65,7 +80,7 @@ export function PokemonView({
   onOpenInCamp: (match: StoredCollectionMatch) => void
   onBack: () => void
 }) {
-  const { t } = useTranslation(['lab', 'common'] as const)
+  const { t } = useTranslation(['lab', 'common', 'collections'] as const)
 
   const [view, setView] = useState<'collection' | 'reference'>('collection')
   const [matchSelection, setMatchSelection] = useState({ entryId, index: 0 })
@@ -78,17 +93,18 @@ export function PokemonView({
   const tabsId = useId()
 
   const constraints = definition.pokemon[entryId]
+  const traitsForDisplay = displayTraits(constraints, lastKnown)
   const entryDisplay = resolveSpriteDisplay(
     resolver,
-    entrySpriteRequest(entryId, constraints)
+    entrySpriteRequest(entryId, traitsForDisplay)
   )
-  const entryDex = entryDexNumber(constraints)
+  const entryDex = entryDexNumber(traitsForDisplay)
   const fields = requirementFields(constraints)
   const identity = fields.filter((field) =>
     getIdentityFields().has(field.label)
   )
   const traits = fields.filter((field) => !getIdentityFields().has(field.label))
-  const entryName = collectionEntryLabel(definition, entryId)
+  const entryName = collectionEntryLabel(definition, entryId, lastKnown)
   const selectedReferenceId =
     referenceSelection.entryId === entryId &&
     referenceSelection.originalReferenceId === originalReferenceId
@@ -119,6 +135,9 @@ export function PokemonView({
       ? 0
       : Math.min(matchSelection.index, matches.length - 1)
   const selectedMatch = matches[matchIndex]
+  const member = selectedMatch
+    ? pokemonIdentity(selectedMatch)
+    : identityForEntry(constraints)
   const selectedMatchDisplay = selectedMatch
     ? resolveSpriteDisplay(resolver, {
         nationalDex: selectedMatch.species,
@@ -292,10 +311,26 @@ export function PokemonView({
                   </div>
                 )}
               </div>
-              {matches.length === 0 && (
+              {member && (
+                <CollectionActions
+                  key={JSON.stringify(member)}
+                  identity={member}
+                />
+              )}
+              {matches.length === 0 && lastKnown ? (
                 <p className="pc-muted">
-                  {t('PokemonView.youDonTHaveThisPokeMonYet')}
+                  {t('collections:lastKnown')} · {lastKnown.nickname} ·{' '}
+                  {t('PokemonView.lv', { level: lastKnown.level })} ·{' '}
+                  {lastKnown.originalTrainerName}
                 </p>
+              ) : (
+                matches.length === 0 && (
+                  <p className="pc-muted">
+                    {registered
+                      ? t('collections:previouslyOwned')
+                      : t('PokemonView.youDonTHaveThisPokeMonYet')}
+                  </p>
+                )
               )}
               <ul className="pc-found">
                 {selectedMatch && selectedMatchDisplay && (

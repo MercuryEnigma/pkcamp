@@ -4,8 +4,10 @@ import {
   formatRelativeTime,
 } from '../../../services/i18n/format'
 import { i18n, displayTerm, boxLabel } from '../../../services/i18n'
+import type { StoredCollectionResult } from '../../../services/storage'
 import type { SpriteRequest } from '../../../services/sprites'
 import type { Gen3GameId, GameId } from '../../../services/saveLibrary'
+import { locationName } from '../../../services/i18n/pokedexTerms'
 import { DEX_NAME } from '../dexNames'
 import { getGameLabel } from '../gameDisplay'
 import {
@@ -50,6 +52,18 @@ function formLabel(species: number | null, form: Scalar): string {
   return form === 0 ? i18n.t('common:actions.default') : String(form)
 }
 
+export type LastKnown = StoredCollectionResult['entries'][string]['lastKnown']
+
+/** Snapshot data supplies artwork and search terms only, never matching criteria. */
+export function displayTraits(
+  criteria: EntryConstraints,
+  last?: LastKnown
+): EntryConstraints {
+  if (!last) return criteria
+  const { species, form, shiny, isEgg, nickname } = last
+  return { ...criteria, species, form, shiny, isEgg, nickname }
+}
+
 /** The cell label: the species name, plus the letter for Unown. */
 export function entryLabel(
   entryId: string,
@@ -71,8 +85,10 @@ export function entryLabel(
 /** Keep constrained entries with the same species/form distinguishable. */
 export function collectionEntryLabel(
   definition: CollectionDefinition,
-  entryId: string
+  entryId: string,
+  last?: LastKnown
 ): string {
+  if (last) return last.nickname || speciesName(last.species)
   const constraints = definition.pokemon[entryId]
   if (!constraints) return entryId
   const label = entryLabel(entryId, constraints)
@@ -129,6 +145,31 @@ const DESCRIBERS: Record<
   ConstraintField,
   (constraint: Constraint, constraints: EntryConstraints) => string
 > = {
+  metLocation: (c) =>
+    i18n.t('collections:identityField', {
+      label: i18n.t('collections:metLocation'),
+      value: metLocationLabel(c),
+    }),
+  metLevel: (c) =>
+    i18n.t('collections:identityField', {
+      label: i18n.t('collections:metLevel'),
+      value: anyOf(c),
+    }),
+  pid: (c) =>
+    i18n.t('collections:identityField', {
+      label: i18n.t('collections:pid'),
+      value: anyOf(c),
+    }),
+  sid: (c) =>
+    i18n.t('collections:identityField', {
+      label: i18n.t('pokemon-details:PokemonDetails.sid'),
+      value: anyOf(c),
+    }),
+  origin: (c) =>
+    i18n.t('collections:identityField', {
+      label: i18n.t('collections:origin'),
+      value: originLabel(c),
+    }),
   species: (c) =>
     i18n.t('collections:entryDisplay.species', {
       value1: joinOr(
@@ -245,10 +286,28 @@ const anyOf = (c: Constraint) => {
 const allOf = (c: Constraint) => formatList(toList(c).map(String), 'unit')
 
 /** Label and value for each field, for a key/value requirement record. */
+const metLocationLabel = (c: Constraint) =>
+  joinOr(toList(c).map((value) => locationName(Number(value))))
+const originLabel = (c: Constraint) =>
+  joinOr(
+    toList(c).map((v) =>
+      typeof v === 'string' &&
+      ['ruby', 'sapphire', 'emerald', 'firered', 'leafgreen'].includes(
+        v.toLowerCase()
+      )
+        ? getGameLabel(v.toLowerCase() as Gen3GameId)
+        : String(v)
+    )
+  )
 const getFields = (): Record<
   ConstraintField,
   [string, (constraint: Constraint, constraints: EntryConstraints) => string]
 > => ({
+  metLocation: [i18n.t('collections:metLocation'), metLocationLabel],
+  metLevel: [i18n.t('collections:metLevel'), anyOf],
+  pid: [i18n.t('collections:pid'), anyOf],
+  sid: [i18n.t('pokemon-details:PokemonDetails.sid'), anyOf],
+  origin: [i18n.t('collections:origin'), originLabel],
   species: [
     i18n.t('common:pokemon.species'),
     (c) =>

@@ -93,6 +93,12 @@ export type StoredCollectionMatch = (
   nickname: string
   originalTrainerName: string
   originalTrainerId: number
+  originalTrainerSecretId?: number
+  pid?: number
+  metLocation?: number
+  metLevel?: number
+  originGame?: string
+  isEgg?: boolean
   level: number
   shiny: boolean
   /** Names, for filtering; absent in results stored before they were kept. */
@@ -132,6 +138,17 @@ export interface StoredCollectionResult {
       firstOwnedAt?: string
       /** ISO; the latest scan that matched. */
       lastOwnedAt?: string
+      /** Display data only, never a current location. */
+      lastKnown?: Pick<
+        StoredCollectionMatch,
+        | 'species'
+        | 'form'
+        | 'nickname'
+        | 'level'
+        | 'shiny'
+        | 'originalTrainerName'
+        | 'isEgg'
+      >
       matches: StoredCollectionMatch[]
     }
   >

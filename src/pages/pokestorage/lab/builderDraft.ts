@@ -180,8 +180,6 @@ export function draftProblems(draft: CollectionDraft): string[] {
     problems.push(
       i18n.t('collections:builderDraft.theNameNeedsAtLeastOneLetterOrDigit')
     )
-  if (draft.entries.length === 0)
-    problems.push(i18n.t('collections:builderDraft.addAtLeastOnePokeMon'))
   if (problems.length > 0) return problems
   const result = validateCollection(toDefinition(draft))
   return result.ok ? [] : result.errors
