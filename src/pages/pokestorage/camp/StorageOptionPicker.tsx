@@ -8,7 +8,7 @@ interface Option {
   label: string
 }
 
-/** Keep the list in the modal's top layer, outside its scrolling form. */
+/** Mount the list above Camp, outside the scrolling criteria panel. */
 export function StorageOptionPicker({
   label,
   placeholder,
@@ -34,7 +34,7 @@ export function StorageOptionPicker({
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const popup = useRef<HTMLDivElement>(null)
-  const [host, setHost] = useState<HTMLDialogElement | null>(null)
+  const [host, setHost] = useState<HTMLElement | null>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
   const expanded = host !== null && !disabled
@@ -58,16 +58,11 @@ export function StorageOptionPicker({
     const viewport = window.visualViewport
     const position = () => {
       const anchor = field.getBoundingClientRect()
-      const dialog = host.getBoundingClientRect()
+      const bounds = host.getBoundingClientRect()
       const scrollArea = body?.getBoundingClientRect()
-      const top = Math.max(
-        dialog.top,
-        scrollArea?.top ?? 0,
-        viewport?.offsetTop ?? 0
-      )
+      const top = Math.max(bounds.top, viewport?.offsetTop ?? 0)
       const bottom = Math.min(
-        dialog.bottom,
-        scrollArea?.bottom ?? Infinity,
+        bounds.bottom,
         (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)
       )
       const above = Math.max(0, anchor.top - top - 6)
@@ -118,7 +113,7 @@ export function StorageOptionPicker({
   }, [highlighted?.id])
 
   const open = (field: HTMLInputElement) => {
-    setHost(field.closest('dialog'))
+    setHost(field.closest<HTMLElement>('.site-page'))
   }
   const close = () => {
     setHost(null)

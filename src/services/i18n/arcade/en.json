@@ -107,7 +107,6 @@
     "soundOff": "Sound off",
     "speed": "Speed ×{{next}}",
     "closeGuide": "Close guide",
-    "chooseSpecies": "Choose a Pokémon to see its game data.",
     "unavailableInThisBrowser": "Unavailable in this browser",
     "playing": "Playing",
     "readyToPlay": "Ready to play",
@@ -166,6 +165,17 @@
     "gbaControls": "GBA controls"
   },
   "SkinManager": {
+    "cover": "Cover",
+    "covers": {
+      "ruby": "Ruby Magma",
+      "sapphire": "Sapphire Steam",
+      "emerald": "Emerald Crystal",
+      "fairy": "Moonstone Music",
+      "crimson": "Crimson Red",
+      "pine": "Pine Green",
+      "aqua": "Aqua Blue",
+      "electric": "Electric Yellow"
+    },
     "controllerSkins": "Controller skins",
     "confirm": "Delete?",
     "importDeltaSkin": "Import Delta Skin…",
@@ -236,6 +246,22 @@
     "title": "TV Mode",
     "exit": "Exit TV Mode",
     "instructions": "Open Control Center → Screen Mirroring → Choose your TV.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "needsController": "TV Mode plays with a Bluetooth controller."
+  },
+  "trade": {
+    "title": "Trade",
+    "offerTitle": "Choose a Pokémon to offer",
+    "offerStep": "Offer",
+    "partnerTitle": "Trade with…",
+    "next": "Next",
+    "change": "Change",
+    "offering": "Offering",
+    "changeOffer": "Choose another Pokémon to offer",
+    "changePartner": "Choose another trade partner",
+    "hackBlocked": "A $t(common:storage.romHack) can’t trade. Choose an original adventure first.",
+    "noSave": "Save in game to trade from this adventure.",
+    "receiving": "Receiving",
+    "chosenOnConsole": "Chosen on the other console."
   }
 }

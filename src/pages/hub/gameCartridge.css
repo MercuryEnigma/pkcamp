@@ -1,7 +1,12 @@
+/* Start's games: three bubbles over two, each a circle that scales its
+   contents with its own width (cqi). Their colors live in bubbles.css.
+   --cart-ratio is the grid's height over its width, so a sized parent can
+   fit it (see .hub-start-carts). */
 .game-cartridge-grid {
+  --cart-ratio: 0.667;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 0 clamp(0.5rem, 2.5cqw, 1.25rem);
   width: 100%;
 }
 
@@ -10,143 +15,109 @@
   position: relative;
   grid-column: span 2;
   box-sizing: border-box;
-  aspect-ratio: 420 / 240;
+  aspect-ratio: 1;
   min-width: 0;
   min-height: 0;
-  /* Everything on the cartridge scales with its width (cqi), so it keeps
-     its shape from a phone up to a wide desktop. */
   container-type: inline-size;
-  color: var(--camp-text);
-  transition:
-    filter 0.12s ease,
-    translate 0.12s ease;
 }
-.game-cartridge[data-version='ruby'] {
+:is(.game-cartridge, .game-cartridge-icon)[data-version='ruby'] {
   --arcade-version: #b8322a;
 }
-.game-cartridge[data-version='sapphire'] {
+:is(.game-cartridge, .game-cartridge-icon)[data-version='sapphire'] {
   --arcade-version: #2d5aa8;
 }
-.game-cartridge[data-version='emerald'] {
+:is(.game-cartridge, .game-cartridge-icon)[data-version='emerald'] {
   --arcade-version: #23845a;
 }
-.game-cartridge[data-version='firered'] {
+:is(.game-cartridge, .game-cartridge-icon)[data-version='firered'] {
   --arcade-version: #d0502a;
 }
-.game-cartridge[data-version='leafgreen'] {
+:is(.game-cartridge, .game-cartridge-icon)[data-version='leafgreen'] {
   --arcade-version: #4f8f34;
 }
-/* The fill art is a mask, so it takes the version color; the outline art
-   drawn over it gives the cartridge a clear edge. */
-.game-cartridge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--arcade-version);
-  mask: url('../../assets/gba-cartridge-fill.png') center / 100% 100% no-repeat;
-}
-.game-cartridge-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+.camp-dropbox-badge.site-cartridge-button {
+  padding: 0.35rem;
 }
 .game-cartridge:nth-child(4) {
   grid-column: 2 / span 2;
 }
-.game-cartridge:hover {
-  filter: brightness(1.06);
-  translate: 0 -2px;
-}
-.game-cartridge:focus-within {
-  filter: drop-shadow(0 0 4px var(--camp-leaf)) brightness(1.04);
-}
-.game-cartridge-mark {
-  position: absolute;
-  top: 4cqi;
-  right: 0;
-  left: 0;
-  color: #4f5d4e;
-  font-size: clamp(0.4rem, 3.2cqi, 0.55rem);
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-align: center;
-  text-shadow: 0 1px rgb(255 255 255 / 20%);
-}
+
+/* The top stays clear for the bubble's lights; the rest is a centered stack
+   narrow enough to stay inside the circle. */
 .game-cartridge-label {
   position: absolute;
-  inset: 24% 15.2% 15.4%;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--camp-panel-border);
-  border-radius: 7px 7px 4px 4px;
-  background: var(--camp-panel);
-  box-shadow:
-    inset 0 0 0 2px rgb(255 248 228 / 32%),
-    0 2px 3px rgb(49 62 50 / 24%);
+  align-items: center;
+  justify-content: center;
+  gap: 1.5cqi;
+  padding: 12cqi 8cqi 10cqi;
+  text-align: center;
+}
+.game-cartridge-label .game-cartridge-icon {
+  flex: none;
+  width: 30cqi;
+  height: auto;
+  margin-bottom: 1cqi;
 }
 .game-cartridge-main,
 .game-cartridge-rom {
   min-width: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
 }
-/* The save button covers the whole cartridge; only an actionable ROM row
+/* The save button covers the bubble's square; only an actionable ROM row
    sits above it. */
 .game-cartridge-main {
   position: absolute;
   z-index: 1;
   inset: 0;
   padding: 0;
+  border-radius: 0;
   cursor: pointer;
 }
 .game-cartridge-main:focus-visible {
   outline: none;
 }
+.game-cartridge:has(.game-cartridge-main:focus-visible) {
+  outline: 3px solid var(--camp-leaf);
+  outline-offset: 3px;
+}
 .game-cartridge-name,
 .game-cartridge-save,
 .game-cartridge-rom {
-  /* The label has a fixed height, so a wrapped status would push into the
-     game name. */
+  /* One line each, so a long status never pushes past the circle. */
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .game-cartridge-name {
-  flex: none;
-  padding: 4cqi 5cqi 0;
-  color: var(--arcade-version);
-  font-size: clamp(0.5rem, 7cqi, 1.1rem);
-  font-weight: 750;
-  line-height: 1.2;
-  text-align: center;
+  font-size: clamp(0.6rem, 10.5cqi, 1.6rem);
+  font-weight: 800;
+  line-height: 1.15;
 }
 .game-cartridge-save {
-  flex: 1;
-  align-content: center;
-  min-height: 0;
-  padding: 0 5cqi;
-  color: var(--camp-muted);
-  font-size: clamp(0.5rem, 7.5cqi, 1.2rem);
+  color: var(--game-save-ink, var(--camp-muted));
+  font-size: clamp(0.5rem, 7.5cqi, 1.15rem);
   font-weight: 650;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 1.2;
 }
 .game-cartridge-rom {
   display: block;
-  flex: none;
-  padding: 3.5cqi 5cqi;
-  border-top: 1px solid var(--camp-border-soft);
-  color: var(--camp-danger-text);
-  font-size: clamp(0.45rem, 5cqi, 0.85rem);
-  line-height: 1.2;
+  margin-top: 1cqi;
+  padding: 1.2cqi 4cqi;
+  border-radius: 999px;
+  color: var(--game-rom-ink, var(--camp-danger-text));
+  font-size: clamp(0.45rem, 5.6cqi, 0.85rem);
   font-weight: 700;
-  text-align: center;
+  line-height: 1.2;
+}
+.game-cartridge-rom[data-ready='true'] {
+  color: var(--game-rom-ready-ink, var(--camp-leaf-text));
 }
 button.game-cartridge-rom {
   position: relative;
@@ -156,25 +127,32 @@ button.game-cartridge-rom {
 button.game-cartridge-rom:hover {
   text-decoration: underline;
 }
-.game-cartridge-rom[data-ready='true'] {
-  color: var(--camp-leaf-text);
-}
-.game-cartridge-rom:focus-visible {
-  outline: 3px solid var(--camp-leaf);
-  outline-offset: -3px;
+button.game-cartridge-rom:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
-@media (max-width: 42rem) {
+/* Inside a sized box, use whichever arrangement gives the largest bubbles:
+   a tall box stacks two, Emerald alone, then two; a very wide one takes a
+   single row. */
+@container (aspect-ratio < 1) {
   .game-cartridge-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --cart-ratio: 1.5;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .game-cartridge,
+  .game-cartridge:nth-child(3) {
+    grid-column: 2 / span 2;
+  }
   .game-cartridge:nth-child(4) {
-    grid-column: auto;
+    grid-column: 1 / span 2;
   }
-  .game-cartridge:last-child {
-    grid-column: 1 / -1;
-    width: calc(50% - 0.425rem);
-    justify-self: center;
+}
+@container (aspect-ratio >= 2.5) {
+  .game-cartridge-grid {
+    --cart-ratio: 0.2;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .game-cartridge:nth-child(n) {
+    grid-column: auto;
   }
 }

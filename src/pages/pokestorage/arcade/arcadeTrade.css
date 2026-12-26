@@ -1,0 +1,435 @@
+/*
+ * Arcade Trade on the cabinet's screen, laid out like a PC box: the box (or
+ * the partner list) fills the glass and a side panel holds the Pokémon on each
+ * side and the next action. Flat light-on-dark in the cabinet's palette. Grid
+ * and trade-footer layout come from campPage.css; Camp's paper, paperclips and
+ * handwriting stay behind `.camp-page` and do not apply here.
+ */
+.cab-screen > .site-panel.arcade-trade {
+  container: arcade-trade / inline-size;
+  padding: clamp(0.5rem, 1.2vw, 0.9rem);
+  overflow: hidden;
+}
+/* The box (or list) runs the full height on the left. The step rail heads
+   the side column, so it takes none of the box's height. */
+.arcade-trade-layout {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr) clamp(12rem, 27%, 17rem);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.6rem 0.75rem;
+  min-height: 0;
+}
+.arcade-trade-layout > :not(.arcade-trade-rail, .arcade-trade-step) {
+  grid-column: 1 / -1;
+}
+
+/* Step rail: the current step is a solid lamp, a finished one an outline. */
+.arcade-trade-rail {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cab-muted);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.arcade-trade-rail li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.arcade-trade-rail li:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.arcade-trade-rail li + li::before {
+  content: '';
+  flex: 0 1 3rem;
+  min-width: 0.5rem;
+  margin-inline-end: 0.1rem;
+  border-top: 2px solid var(--cab-screen-line);
+}
+.arcade-trade-rail span {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border: 1px solid var(--cab-control-edge);
+  border-radius: 50%;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.arcade-trade-rail [data-state='current'] {
+  color: var(--cab-text);
+}
+.arcade-trade-rail [data-state='current'] span {
+  border-color: var(--cab-spark);
+  background: var(--cab-spark);
+  color: var(--cab-screen);
+}
+.arcade-trade-rail [data-state='done'] span {
+  border-color: var(--cab-spark);
+  color: var(--cab-spark);
+}
+
+/* A step places its main area and side panel straight into the layout. */
+.arcade-trade-step {
+  display: contents;
+}
+.arcade-trade-step[hidden] {
+  display: none;
+}
+/* The rail names the step, so its title is for screen readers. */
+.arcade-trade-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.arcade-trade-main {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  outline: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 0;
+}
+.arcade-trade-label {
+  flex: none;
+  color: var(--cab-muted);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* One bordered well holds the box (or the device panel) on the glass. */
+.arcade-trade-grid {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--cab-screen-line);
+  border-radius: 8px;
+}
+.arcade-trade-grid .site-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* A slim box bar, lettered like the rail, so the box keeps the height. */
+.arcade-trade .storage-grid-nav {
+  min-height: 2.25rem;
+  border-bottom: 1px solid var(--cab-screen-line);
+  background: var(--cab-button);
+}
+.arcade-trade .storage-grid-nav:not(.camp-trade-source-heading) {
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+}
+.arcade-trade
+  .storage-grid-nav
+  > :is(.storage-grid-source, .storage-grid-counterweight) {
+  display: none;
+}
+.arcade-trade .storage-grid-pill {
+  padding-block: 0.25rem;
+  color: var(--cab-text);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.arcade-trade .storage-grid-nav > button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cab-link);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.arcade-trade .storage-grid-nav > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (hover: hover) {
+  .arcade-trade .storage-grid-nav > button:enabled:hover {
+    color: var(--cab-spark);
+  }
+}
+.arcade-trade .storage-grid-nav > button:focus-visible,
+.arcade-trade-card-change:focus-visible {
+  outline: 2px solid var(--cab-spark);
+  outline-offset: -3px;
+}
+/* A device side has only the partner name above its setup. */
+.arcade-trade .camp-trade-source-heading {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 0.6rem;
+}
+.arcade-trade .camp-trade-source-clip {
+  display: none;
+}
+.arcade-trade .storage-slots .camp-slot {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+.arcade-trade .camp-slot--pokemon img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.arcade-trade .storage-slots .camp-slot--selected-red {
+  border-color: var(--cab-spark);
+  background: color-mix(in srgb, var(--cab-spark) 22%, var(--cab-button));
+  box-shadow: inset 0 0 0 2px var(--cab-spark);
+}
+
+/* Side panel: one card per side, then the step's action at the bottom. */
+.arcade-trade-side {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.arcade-trade-card {
+  display: grid;
+  flex: none;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'sprite label change'
+    'sprite name name'
+    'sprite meta meta';
+  align-items: center;
+  column-gap: 0.65rem;
+  row-gap: 0.1rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--cab-screen-line);
+  border-radius: 8px;
+  background: var(--cab-button);
+}
+.arcade-trade-card-label {
+  grid-area: label;
+  color: var(--cab-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.arcade-trade-card-change {
+  grid-area: change;
+  padding: 0.2rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--cab-link);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.arcade-trade-card-change:disabled {
+  visibility: hidden;
+}
+.arcade-trade-card-sprite {
+  display: grid;
+  grid-area: sprite;
+  aspect-ratio: 1;
+}
+.arcade-trade-card-sprite > .camp-slot {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+.arcade-trade-card strong {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arcade-trade-card[data-empty] strong {
+  grid-row: 2 / span 2;
+  align-self: start;
+  color: var(--cab-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+}
+.arcade-trade-card-meta {
+  grid-area: meta;
+  color: var(--cab-muted);
+  font-size: 0.75rem;
+}
+.arcade-trade-swap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--cab-spark);
+}
+.arcade-trade-swap svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+/* The action stays in view when the cards outgrow a short panel. */
+.arcade-trade-side > .trade-footer {
+  position: sticky;
+  bottom: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-height: 0;
+  margin-top: auto;
+  padding: 0;
+}
+.arcade-trade-side .trade-status {
+  flex: none;
+  max-height: none;
+  overflow: visible;
+}
+/* The cards already show both Pokémon; keep only messages and instructions. */
+.arcade-trade-side .trade-status > p:first-child:not([aria-live]) {
+  display: none;
+}
+.arcade-trade-side :is(.trade-actions, .trade-actions > button) {
+  width: 100%;
+}
+.arcade-trade-side .camp-upload-btn {
+  min-height: 44px;
+}
+
+.arcade-trade-partners {
+  flex: 1 1 0;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.arcade-trade-partners .arcade-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Tall screens give the cards larger sprites; shorter ones slim them so
+   both cards and the action fit beside the box. */
+@media (min-height: 56rem) {
+  .arcade-trade-card {
+    grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+  }
+}
+@media (max-height: 48rem) {
+  .arcade-trade-card {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'sprite label change'
+      'sprite name meta';
+    padding: 0.35rem 0.5rem;
+  }
+  .arcade-trade-card[data-empty] strong {
+    grid-row: 2;
+  }
+  .arcade-trade-card-meta {
+    justify-self: end;
+  }
+  .arcade-trade-side > .arcade-trade-swap {
+    display: none;
+  }
+}
+
+/* Narrow screens (phones held upright): the side panel moves under the box,
+   its cards side by side and the action full width. */
+@container arcade-trade (max-width: 40rem) {
+  .arcade-trade-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .arcade-trade-rail {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .arcade-trade-main {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .arcade-trade-side {
+    grid-column: 1;
+    grid-row: 3;
+    flex-flow: row wrap;
+    overflow: visible;
+  }
+  .arcade-trade-side > .arcade-trade-card {
+    flex: 1 1 9rem;
+  }
+  .arcade-trade-side > .arcade-trade-swap {
+    display: none;
+  }
+  .arcade-trade-side > .trade-footer {
+    flex-basis: 100%;
+  }
+  .arcade-trade-card {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  }
+}
+
+/* Short screens (phones held sideways): keep the side column, slimmer. */
+@media (max-height: 30rem) {
+  .arcade-trade-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(10rem, 36%, 14rem);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .arcade-trade-rail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .arcade-trade-main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .arcade-trade-side {
+    grid-column: 2;
+    grid-row: 2;
+    flex-flow: column nowrap;
+    overflow: auto;
+  }
+  .arcade-trade-side > :is(.arcade-trade-card, .trade-footer) {
+    flex: none;
+  }
+  /* The name needs the whole row; the level returns on taller screens. */
+  .arcade-trade-card {
+    grid-template-areas:
+      'sprite label change'
+      'sprite name name';
+  }
+  .arcade-trade-card-meta {
+    display: none;
+  }
+  .arcade-trade-side > .arcade-trade-swap {
+    display: none;
+  }
+}

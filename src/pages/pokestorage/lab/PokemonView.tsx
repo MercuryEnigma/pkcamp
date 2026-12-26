@@ -18,6 +18,9 @@ import type {
 } from '../../../services/guide'
 import { SpeciesDataView, SpeciesHero } from '../guide/SpeciesData'
 import { GuideReference } from './GuideReference'
+import { PcScreenHeader } from './PcScreenHeader'
+import { PcTabs } from './PcTabs'
+import { pcTabPanel } from './pcTabPanel'
 import {
   collectionEntryLabel,
   displayTraits,
@@ -90,7 +93,7 @@ export function PokemonView({
     originalReferenceId,
     selectedReferenceId: originalReferenceId,
   })
-  const tabsId = useId()
+  const panelId = useId()
 
   const constraints = definition.pokemon[entryId]
   const traitsForDisplay = displayTraits(constraints, lastKnown)
@@ -152,64 +155,32 @@ export function PokemonView({
 
   return (
     <div className="pc-screen-body pc-entry-screen">
-      <header className="pc-entry-heading">
-        <button type="button" className="pc-back" onClick={onBack}>
-          ‹ {collectionDisplay(definition).name}
-        </button>
-        <div className="pc-entry-title-row">
-          <h2 className="pc-screen-title">
+      <PcScreenHeader
+        back={{
+          label: `‹ ${collectionDisplay(definition).name}`,
+          onClick: onBack,
+        }}
+        title={
+          <>
             {dex !== null && `#${String(dex).padStart(3, '0')} `}
             {name}
-          </h2>
-          <div
-            className="pc-entry-tabs"
-            role="tablist"
-            aria-label={t('PokemonView.entryViews')}
-          >
-            {(['collection', 'reference'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                id={`${tabsId}-${tab}`}
-                aria-selected={view === tab}
-                aria-controls={`${tabsId}-panel`}
-                tabIndex={view === tab ? 0 : -1}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === 'ArrowLeft' ||
-                    event.key === 'ArrowRight' ||
-                    event.key === 'Home' ||
-                    event.key === 'End'
-                  ) {
-                    event.preventDefault()
-                    const next =
-                      event.key === 'Home'
-                        ? 'collection'
-                        : event.key === 'End'
-                          ? 'reference'
-                          : view === 'collection'
-                            ? 'reference'
-                            : 'collection'
-                    setView(next)
-                    document.getElementById(`${tabsId}-${next}`)?.focus()
-                  }
-                }}
-                onClick={() => setView(tab)}
-              >
-                {tab === 'collection'
-                  ? t('PokemonView.collectionAndMatches')
-                  : t('common:pokemon.speciesData')}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      >
+        <PcTabs
+          label={t('PokemonView.entryViews')}
+          options={[
+            ['collection', t('PokemonView.collectionAndMatches')],
+            ['reference', t('common:pokemon.speciesData')],
+          ]}
+          value={view}
+          onChange={setView}
+          panelId={panelId}
+        />
+      </PcScreenHeader>
       <EntryViewPanel
         className={`pc-entry-panel${view === 'collection' ? ' pc-entry-view' : ''}`}
-        role="tabpanel"
-        id={`${tabsId}-panel`}
-        aria-labelledby={`${tabsId}-${view}`}
+        {...pcTabPanel(panelId, view)}
       >
         <SpeciesHero display={display} label={t('common:pokemon.pokemon')}>
           {registered && !viewingDifferentSpecies && (

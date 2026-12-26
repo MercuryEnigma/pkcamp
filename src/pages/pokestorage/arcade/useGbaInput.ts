@@ -121,7 +121,6 @@ export function useGbaInput(
     bindingsRef,
     capturing,
     capturingRef,
-    swallowedKeyRef,
     captureKey,
     restoreDefaultKeys,
     cancelCapture,

@@ -1,18 +1,49 @@
 /*
- * The Pokédex terminal. Lab material: ivory plastic, graphite and Pokédex
- * red, flat fills, squarer corners than Camp.
+ * The Pokédex terminal, a stove-fired monitor: a cast-iron casing with brass
+ * rivets, a CRT behind a brass bezel, and a firebox grate in the footer. The
+ * screen inside keeps the flat paper and Pokédex red.
  */
 .pc {
+  --pc-frame: clamp(10px, min(1.2vw, 1.9vh), 16px);
+  --pc-tab-height: 2.5rem;
+  --pc-rivet: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--pc-bezel) 45%, var(--pc-on-casing)) 0 22%,
+    var(--pc-bezel) 36% 60%,
+    var(--pc-casing-edge) 74%,
+    transparent 100%
+  );
+  --pc-rivet-at: calc(var(--pc-frame) * 0.25);
+  --pc-rivet-size: calc(var(--pc-frame) * 0.5) calc(var(--pc-frame) * 0.5);
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 0.6rem 0.75rem;
   box-sizing: border-box;
   height: 100%;
-  padding: 0.75rem;
-  border: 2px solid var(--pc-casing-edge);
-  border-radius: 6px;
-  background: var(--pc-casing);
+  padding: var(--pc-frame);
+  border: 1px solid var(--pc-casing-edge);
+  border-radius: 10px;
+  background:
+    var(--pc-rivet) left var(--pc-rivet-at) top var(--pc-rivet-at) /
+      var(--pc-rivet-size) no-repeat,
+    var(--pc-rivet) right var(--pc-rivet-at) top var(--pc-rivet-at) /
+      var(--pc-rivet-size) no-repeat,
+    var(--pc-rivet) left var(--pc-rivet-at) bottom var(--pc-rivet-at) /
+      var(--pc-rivet-size) no-repeat,
+    var(--pc-rivet) right var(--pc-rivet-at) bottom var(--pc-rivet-at) /
+      var(--pc-rivet-size) no-repeat,
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--pc-on-casing) 9%, transparent),
+      transparent 45%
+    ),
+    var(--pc-casing);
+  box-shadow:
+    inset 0 2px 1px color-mix(in srgb, var(--pc-on-casing) 16%, transparent),
+    inset 0 -3px 1px color-mix(in srgb, var(--pc-shadow) 35%, transparent),
+    0 3px 0 var(--pc-casing-edge),
+    0 6px 10px color-mix(in srgb, var(--pc-shadow) 18%, transparent);
   color: var(--pc-text);
   /* Shared Species Data screen (guide/referenceSections.css). */
   --species-muted: var(--pc-muted);
@@ -31,44 +62,47 @@
   color: var(--pc-muted);
 }
 
-/* Side navigation */
-.pc-nav {
-  display: flex;
-  flex-direction: column;
-  align-content: start;
-  gap: 0.5rem;
-}
-.pc-nav button {
-  min-height: 3.5rem;
-  padding: 0.5rem 0.4rem;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  line-height: 1.15;
-  border: 1px solid var(--pc-graphite);
-  border-radius: 4px;
-  background: var(--pc-button);
-  color: var(--pc-text);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.pc-nav button[aria-pressed='true'] {
-  background: var(--pc-red);
-  color: var(--pc-on-fill);
-}
-
-/* Screen */
+/* Screen: curved glass seated in a brass bezel, warmed at the rim. */
 .pc-screen {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   container-type: size;
-  border: 4px solid var(--pc-graphite);
-  border-radius: 4px;
-  background: var(--pc-screen);
-  box-shadow: inset 0 2px 6px
-    color-mix(in srgb, var(--pc-shadow) 18%, transparent);
+  overflow: clip;
+  border: 5px solid var(--pc-bezel);
+  border-color: color-mix(in srgb, var(--pc-bezel) 65%, var(--pc-on-casing))
+    var(--pc-bezel)
+    color-mix(in srgb, var(--pc-bezel) 70%, var(--pc-casing-edge))
+    var(--pc-bezel);
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--pc-on-fill) 6%, transparent),
+      transparent 40%
+    ),
+    repeating-linear-gradient(
+      transparent 0 3px,
+      color-mix(in srgb, var(--pc-shadow) 3%, transparent) 3px 4px
+    ),
+    var(--pc-screen);
+  /* Camp-styled controls on the screen (Settings, Arcade views, hardware
+     tasks) take the lab's metal palette. */
+  --camp-board: var(--pc-paper);
+  --camp-surface: var(--pc-button);
+  --camp-panel: var(--pc-button);
+  --camp-panel-hover: var(--pc-sprite-well);
+  --camp-text: var(--pc-text);
+  --camp-muted: var(--pc-muted);
+  --camp-border-soft: var(--pc-screen-line);
+  --camp-panel-border: var(--pc-control-edge);
+  --camp-leaf-text: var(--pc-link);
+  box-shadow:
+    0 0 0 2px var(--pc-casing-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--pc-casing-edge) 40%, transparent),
+    inset 0 0 1.25rem color-mix(in srgb, var(--pc-ember) 16%, transparent),
+    inset 0 3px 8px color-mix(in srgb, var(--pc-shadow) 20%, transparent);
 }
 .pc-screen-body {
   display: flex;
@@ -87,35 +121,348 @@
   text-transform: uppercase;
 }
 .pc-screen .pc-screen-title {
-  font-weight: 700;
+  font-weight: 750;
   line-height: 1.2;
   overflow-wrap: anywhere;
   text-wrap: balance;
+  padding-left: 0.55em;
+  border-left: 0.22em solid var(--pc-red);
 }
 .pc-screen h3 {
   margin: 0;
 }
+
+/* Screen header: every screen opens with one title row and closes along one
+   rule: a progress meter, the screen's tabs, or a plain line. */
+.pc-screen-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.pc-screen-header:not(:has(> .pc-meter, > .pc-tabs)) {
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--pc-screen-line);
+}
+.pc-screen-header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'heading readout';
+  align-items: center;
+  column-gap: 1rem;
+}
+.pc-screen-header-row:has(> .pc-back) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'back heading readout';
+}
+.pc-screen-heading {
+  display: grid;
+  grid-area: heading;
+  min-width: 0;
+}
+.pc-screen-header-row > .pc-back {
+  grid-area: back;
+  align-self: center;
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.pc-screen-heading > .pc-label {
+  line-height: 1.3;
+}
+.pc-screen-header-row > .pc-count {
+  grid-area: readout;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pc-screen-intro {
+  color: var(--pc-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* Sub-menu bar: flat tabs that share the header's rule. The open one is
+   marked in Pokédex red, like the progress meters. */
+.pc-tabs {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  overflow-x: auto;
+  box-shadow: inset 0 -2px 0 var(--pc-screen-line);
+  scrollbar-width: none;
+}
+/* Fade an edge that has more tabs beyond it. */
+.pc-tabs[data-more] {
+  --pc-tabs-fade: 2.5rem;
+}
+.pc-tabs[data-more='end'] {
+  mask-image: linear-gradient(
+    to right,
+    var(--pc-text) calc(100% - var(--pc-tabs-fade)),
+    transparent
+  );
+}
+.pc-tabs[data-more='start'] {
+  mask-image: linear-gradient(
+    to left,
+    var(--pc-text) calc(100% - var(--pc-tabs-fade)),
+    transparent
+  );
+}
+.pc-tabs[data-more='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--pc-text) var(--pc-tabs-fade) calc(100% - var(--pc-tabs-fade)),
+    transparent
+  );
+}
+.pc-tabs > [role='tab'] {
+  flex: 1 0 0;
+  min-width: max-content;
+  min-height: var(--pc-tab-height);
+  padding: 0 0.85rem;
+  border: 0;
+  border-block: 3px solid transparent;
+  background: none;
+  color: var(--pc-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-tabs > [role='tab']:hover:enabled:not([aria-selected='true']) {
+  border-bottom-color: var(--pc-control-edge);
+  color: var(--pc-text);
+}
+.pc-tabs > [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--pc-red);
+  color: var(--pc-red-text);
+}
+.pc-tabs > [role='tab']:focus-visible {
+  outline: 2px solid var(--pc-red);
+  outline-offset: -2px;
+}
 .pc-footer {
+  min-height: 2.25rem;
   display: flex;
   grid-column: 1 / -1;
   align-items: center;
   gap: 0.75rem;
+  color: var(--pc-on-casing);
   font-size: 0.8rem;
   font-weight: 700;
 }
-.pc-footer-strip {
-  flex: 1;
-  height: 0.5rem;
-  border-radius: 2px;
+/* Physical keys and an indicator lamp below the glass. */
+.pc-footer > button:not(.camp-upload-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pc-on-casing) 12%, transparent),
+      transparent
+    ),
+    var(--pc-casing);
+  color: inherit;
+  font: inherit;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--pc-casing-edge);
+  border-radius: 0.4rem;
+  box-shadow:
+    inset 0 1px color-mix(in srgb, var(--pc-on-casing) 23%, transparent),
+    0 2px var(--pc-casing-edge);
+  cursor: pointer;
+}
+.pc-footer > button svg {
+  width: 1.2rem;
+  flex: none;
+  color: var(--pc-on-casing);
+}
+.pc-footer
+  > button:not(.camp-upload-btn):is(
+    :hover,
+    :focus-visible,
+    [aria-current='page']
+  ) {
+  border-color: var(--pc-bezel);
+}
+.pc-footer > button[aria-current='page'] svg {
+  color: var(--pc-gold);
+  filter: drop-shadow(0 0 0.2rem var(--pc-ember));
+}
+.pc-footer > button:enabled:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px var(--pc-casing-edge);
+}
+.pc-footer::after {
+  content: '';
+  width: 0.58rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--pc-on-fill) 4%,
+    var(--pc-ready-edge) 52%,
+    var(--pc-ready-text)
+  );
+  box-shadow:
+    0 0 0 2px var(--pc-casing-edge),
+    0 0 0.45rem var(--pc-ready-edge);
+  margin-inline: 0.2rem;
+}
+.pc-footer > .camp-upload-btn {
+  border-color: var(--pc-red-edge);
+  border-radius: 4px;
   background: var(--pc-red);
+  color: var(--pc-on-fill);
+  box-shadow: 0 2px 0 var(--pc-casing-edge);
+}
+.pc-footer > .camp-upload-btn:enabled:hover {
+  border-color: var(--pc-red-edge);
+  background: var(--pc-red);
+  filter: brightness(1.1);
+}
+.pc-footer > .camp-upload-btn:disabled {
+  border-color: color-mix(in srgb, var(--pc-on-casing) 25%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--pc-on-casing) 50%, transparent);
+  box-shadow: none;
+  cursor: default;
+}
+@media (max-width: 42rem) {
+  .pc {
+    --pc-frame: 0.35rem;
+    --pc-tab-height: 2.75rem;
+  }
+  .pc-screen {
+    border-width: 3px;
+    border-radius: 10px;
+  }
+  .pc-footer {
+    gap: 0.25rem;
+  }
+  .pc-footer > button:not(.camp-upload-btn) {
+    padding-inline: 0.3rem;
+    flex: 1;
+  }
+  .pc-footer > button svg,
+  .pc-footer::after,
+  .pc-footer-strip {
+    display: none;
+  }
+}
+
+/* Firebox door: flames drift behind a few fixed iron bars. */
+.pc-footer-strip {
+  position: relative;
+  flex: 1;
+  height: 0.85rem;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(
+    to top,
+    var(--pc-ember),
+    color-mix(in srgb, var(--pc-ember) 25%, var(--pc-casing-edge)) 85%
+  );
+  box-shadow: 0 0 0.6rem color-mix(in srgb, var(--pc-ember) 28%, transparent);
+}
+.pc-footer-strip::before,
+.pc-footer-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.pc-footer-strip::before {
+  --pc-flame: color-mix(in srgb, var(--pc-gold) 60%, var(--pc-on-casing));
+  --pc-coal: color-mix(in srgb, var(--pc-gold) 45%, var(--pc-ember));
+  inset-inline: -2rem;
+  background:
+    radial-gradient(
+        ellipse 14% 95% at 50% 110%,
+        var(--pc-flame),
+        transparent 80%
+      )
+      1.1rem 0 / 6.5rem 100% repeat-x,
+    radial-gradient(
+        ellipse 18% 80% at 50% 110%,
+        var(--pc-flame),
+        transparent 80%
+      )
+      3.6rem 0 / 9rem 100% repeat-x,
+    radial-gradient(
+        ellipse 30% 110% at 50% 115%,
+        var(--pc-coal),
+        transparent 85%
+      )
+      0 0 / 3.4rem 100% repeat-x;
+}
+.pc-footer-strip::after {
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 1.6rem,
+    var(--pc-casing-edge) 1.6rem calc(1.6rem + 3px)
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--pc-casing-edge),
+    inset 0 2px 2px color-mix(in srgb, var(--pc-shadow) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pc-footer-strip::before {
+    animation: pc-embers 3.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes pc-embers {
+  0% {
+    opacity: 0.55;
+    translate: 0 0;
+  }
+  30% {
+    opacity: 0.9;
+    translate: 0.5rem 0;
+  }
+  55% {
+    opacity: 0.65;
+    translate: -0.4rem 0;
+  }
+  80% {
+    opacity: 1;
+    translate: 0.2rem 0;
+  }
+  100% {
+    opacity: 0.7;
+    translate: -0.6rem 0;
+  }
 }
 
 /* Progress */
 .pc-meter {
   height: 0.5rem;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--pc-screen-line);
+  box-shadow: inset 0 1px 2px
+    color-mix(in srgb, var(--pc-shadow) 15%, transparent);
+  position: relative;
+}
+.pc-meter::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(1rem - 2px),
+    var(--pc-screen) calc(1rem - 2px) 1rem
+  );
 }
 .pc-meter span {
   display: block;
@@ -145,32 +492,9 @@
   min-height: 0;
   overflow: auto;
 }
-.pc-summary {
-  display: grid;
-  flex: none;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'title count' 'label count' 'meter meter';
-  column-gap: 1rem;
-  align-items: end;
-}
-.pc-summary > .pc-screen-title {
-  grid-area: title;
-}
-.pc-summary > .pc-label {
-  grid-area: label;
-  line-height: 1.3;
-}
-.pc-summary > .pc-count {
-  grid-area: count;
-  line-height: 1.2;
-}
-.pc-summary > .pc-meter {
-  grid-area: meter;
-  margin-top: 0.4rem;
-}
 .pc-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -209,9 +533,49 @@
   min-width: 0;
 }
 .pc-tile-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.pc-tile-text > span,
+.pc-count strong {
+  font-variant-numeric: tabular-nums;
+}
+.pc-tile-text > span {
+  color: var(--pc-muted);
+  font-size: 0.875rem;
+}
+.pc-collection-list .pc-tiles {
+  padding: 0.5rem 0.15rem 0.2rem;
+  row-gap: 1.1rem;
+}
+.pc-collection-list .pc-tile:not(.pc-tile--new) {
+  position: relative;
+  border-radius: 0 0.45rem 0.45rem 0.45rem;
+  box-shadow: 0 2px 0 var(--pc-screen-line);
+}
+.pc-collection-list .pc-tile:not(.pc-tile--new)::before {
+  content: '';
+  position: absolute;
+  height: 0.48rem;
+  width: 30%;
+  inset: auto auto 100% -1px;
+  border-radius: 0.25rem 0.45rem 0 0;
+  background: var(--pc-red);
+  clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%);
+}
+.pc-collection-list .pc-tile img {
+  border-radius: 50%;
+  background: var(--pc-sprite-well);
+  box-shadow: inset 0 1px 2px
+    color-mix(in srgb, var(--pc-shadow) 14%, transparent);
+}
+.pc-tile:focus-visible,
+.pc-cell:focus-visible {
+  outline: 2px solid var(--pc-red-text);
+  outline-offset: -2px;
+}
+.pc-cell:hover {
+  border-color: var(--pc-red);
 }
 .pc-tile--new {
   justify-content: center;
@@ -230,24 +594,6 @@
   color: var(--pc-muted);
   font-weight: 700;
   cursor: pointer;
-}
-.pc-grid-header {
-  display: grid;
-  flex: none;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.4rem 1rem;
-}
-.pc-grid-header > .pc-back {
-  align-self: center;
-  justify-self: start;
-}
-.pc-grid-header > .pc-count {
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.pc-grid-header > .pc-meter {
-  grid-column: 1 / -1;
 }
 .pc-filters {
   display: flex;
@@ -282,68 +628,49 @@
   background: var(--pc-paper);
   color: var(--pc-text);
 }
+.pc .option-group--grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
 .pc .option[aria-pressed='true'] {
   border-color: var(--pc-red-edge);
   background: var(--pc-red);
   color: var(--pc-on-fill);
 }
-.pc-grid {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
-  grid-auto-rows: min-content;
-  gap: 0.5rem;
-  min-height: 0;
-  margin: 0;
-  padding: 0.1rem;
-  overflow: auto;
-  list-style: none;
-}
-.pc-cell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  width: 100%;
-  padding: 0.3rem 0.25rem 0.4rem;
-  border: 1px solid var(--pc-screen-line);
-  border-radius: 4px;
-  background: var(--pc-paper);
-  color: var(--pc-text);
-  cursor: pointer;
-}
-.pc-cell[aria-pressed='true'] {
-  border: 2px solid var(--pc-red);
-  padding: calc(0.3rem - 1px) calc(0.25rem - 1px) calc(0.4rem - 1px);
-}
-.pc-cell img {
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
 .pc-cell[data-status='unseen'] img,
 .pc-cell[data-status='unseen'] .pc-cell-name {
   opacity: 0.4;
 }
-.pc-cell-number {
-  align-self: flex-start;
-  color: var(--pc-muted);
-  font-size: 0.65rem;
-}
-.pc-cell-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pc-cell-badge {
+/* Corner marks: a Poké Ball once registered (grey if no longer held), and a
+   green tent beside it while a match is visiting, ready to open in Camp. */
+.pc-cell-marks {
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
+  display: flex;
+  gap: 0.2rem;
+}
+.pc-cell-visiting {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--pc-ready-edge);
+  border-radius: 50%;
+  background: var(--pc-ready);
+  color: var(--pc-ready-text);
+}
+.pc-cell-visiting svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pc-cell-badge {
+  position: relative;
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
@@ -388,46 +715,9 @@
 .pc-entry-screen {
   overflow: clip;
 }
-.pc-entry-heading {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.pc-entry-heading .pc-back {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-.pc-entry-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
 .pc-entry-panel > .species-hero {
   min-height: 0;
   overflow: auto;
-}
-.pc-entry-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-.pc-entry-tabs button {
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--pc-screen-line);
-  border-radius: 4px;
-  background: var(--pc-paper);
-  color: var(--pc-muted);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.pc-entry-tabs button[aria-selected='true'] {
-  border-color: var(--pc-red);
-  color: var(--pc-red-text);
 }
 .pc-entry-view {
   display: grid;
@@ -623,7 +913,7 @@
   cursor: pointer;
 }
 .pc-reset {
-  border: 1px solid var(--pc-casing-edge);
+  border: 1px solid var(--pc-control-edge);
   background: transparent;
   color: var(--pc-muted);
 }
@@ -898,31 +1188,17 @@
   .pc-filter-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pc {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  .pc-nav {
-    flex-direction: row;
-  }
-  .pc-nav button {
-    flex: 1;
-    min-height: 2.5rem;
-  }
-  :is(.pc-collection-home, .pc-collection-grid, .pc-entry-screen) {
-    padding-inline: 0.75rem;
-  }
   .pc-screen .pc-screen-title {
     font-size: 1.125rem;
   }
-  .pc-grid-header {
+  .pc-screen-header-row,
+  .pc-screen-header-row:has(> .pc-back) {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'back back' 'heading readout';
     column-gap: 0.75rem;
   }
-  .pc-grid-header > .pc-back {
-    grid-column: 1 / -1;
+  .pc-screen-header-row > .pc-back {
     min-height: 2.25rem;
-    text-align: start;
   }
   .pc-filters > input {
     flex-basis: 100%;
@@ -938,9 +1214,6 @@
   }
   .pc-filters .option {
     min-height: 2.5rem;
-  }
-  .pc-entry-heading > .pc-back {
-    min-height: 2.25rem;
   }
   .pc-entry-screen > .pc-entry-panel {
     display: flex;
@@ -969,14 +1242,22 @@
   }
 }
 
+/* On the narrowest screens the title takes the whole row and the readout
+   moves beside the caption. */
 @media (max-width: 34rem) {
-  .pc-summary {
-    grid-template-areas: 'title title' 'label count' 'meter meter';
-    align-items: center;
-    gap: 0.3rem 0.5rem;
+  .pc-screen-header-row,
+  .pc-screen-header-row:has(> .pc-back) {
+    grid-template-areas: 'back back' 'title title' 'caption readout';
+    row-gap: 0.15rem;
   }
-  .pc-summary > .pc-meter {
-    margin-top: 0;
+  .pc-screen-heading {
+    display: contents;
+  }
+  .pc-screen-heading > .pc-screen-title {
+    grid-area: title;
+  }
+  .pc-screen-heading > .pc-label {
+    grid-area: caption;
   }
 }
 
@@ -984,7 +1265,7 @@
   .site-page:has(.pc) {
     padding: 0.35rem;
   }
-  .site-page:has(.pc) :is(.site-page-back, .site-page-right) {
+  .site-page:has(.pc) .site-page-right {
     padding-block: 0.3rem;
   }
   .site-body:has(.pc) {
@@ -992,26 +1273,15 @@
   }
   .pc {
     --pc-control-height: 2.25rem;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    --pc-tab-height: var(--pc-control-height);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    --pc-frame: 0.4rem;
     gap: 0.4rem;
-    padding: 0.4rem;
   }
-  .pc > .pc-footer,
   .pc-collection-grid .pc-back,
   .pc-collection-grid .pc-filters > .option-group {
     display: none;
-  }
-  .pc > .pc-nav {
-    flex-direction: column;
-    gap: 0.35rem;
-    min-height: 0;
-    overflow: auto;
-  }
-  .pc > .pc-nav button {
-    flex: none;
-    min-height: 2.5rem;
-    padding: 0.3rem;
   }
   .pc-screen-body {
     gap: 0.35rem;
@@ -1029,21 +1299,21 @@
   .pc-collection-grid:has(.pc-active-filters) {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
-  .pc-grid-header > .pc-screen-title {
+  .pc-collection-grid .pc-screen-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pc-collection-grid .pc-grid-header {
+  .pc-collection-grid .pc-screen-header-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.25rem 0.5rem;
+    grid-template-areas: 'heading readout';
   }
-  .pc-summary {
+  .pc-screen-header {
+    gap: 0.25rem;
+  }
+  .pc-screen-header-row,
+  .pc-screen-header-row:has(> .pc-back) {
     column-gap: 0.5rem;
-  }
-  .pc-summary > .pc-meter {
-    margin-top: 0.25rem;
   }
   .pc .pc-count {
     flex-direction: row;
@@ -1122,14 +1392,17 @@
     grid-area: name;
     align-self: start;
   }
-  .pc-collection-grid .pc-cell-badge {
+  .pc-collection-grid .pc-cell-marks {
     top: 0.2rem;
     right: 0.2rem;
     scale: 0.75;
     transform-origin: top right;
   }
-  .pc-collection-grid .pc-cell-name:has(+ .pc-cell-badge) {
+  .pc-collection-grid .pc-cell-name:has(+ .pc-cell-marks) {
     padding-right: 0.65rem;
+  }
+  .pc-collection-grid .pc-cell-name:has(+ .pc-cell-marks > :nth-child(2)) {
+    padding-right: 1.4rem;
   }
   .pc-tiles {
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
@@ -1161,5 +1434,86 @@
   .pc-type-chips button,
   .pc-filter-actions > button {
     min-height: var(--pc-control-height);
+  }
+}
+
+/* Settings and cartridge tools use the same paper and selection colors as the grid. */
+.pc-screen :is(.settings-page, .tool-page) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pc-screen .tool-columns > .site-panel {
+  --tool-pad: clamp(0.625rem, 2cqw, 1.25rem);
+  gap: 0.75rem;
+  padding: var(--tool-pad);
+  border: 1px solid var(--pc-screen-line);
+  border-top: 3px solid var(--pc-red);
+  border-radius: 4px;
+  background: var(--pc-paper);
+  color: var(--pc-text);
+  box-shadow: none;
+}
+.pc-screen .camp-gba-task {
+  margin: 0;
+  border-color: var(--pc-screen-line);
+  border-radius: 4px;
+  background: var(--pc-well);
+}
+.pc-screen .tool-columns .camp-gba-task {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pc-screen .tool-columns h2 {
+  color: var(--pc-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pc-screen .camp-gba-task-note {
+  color: var(--pc-muted);
+}
+.pc-screen
+  :is(.camp-upload-btn, .camp-confirm-btn, .camp-select, .camp-number-input) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--pc-graphite);
+  border-radius: 4px;
+  background: var(--pc-button);
+  color: var(--pc-text);
+  box-shadow: none;
+  white-space: normal;
+}
+.pc-screen :is(.camp-upload-btn--primary, .camp-confirm-btn) {
+  border-color: var(--pc-red-edge);
+  background: var(--pc-red);
+  color: var(--pc-on-fill);
+}
+.pc-screen :is(.camp-upload-btn, .camp-confirm-btn):enabled:hover {
+  filter: brightness(0.94);
+}
+.pc-screen .option:hover:not(:disabled):not([aria-pressed='true']) {
+  border-color: var(--pc-red);
+  background: var(--pc-button);
+}
+@container (max-width: 36rem) {
+  .pc-screen-body {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 23rem) {
+  .pc-footer > .camp-upload-btn {
+    padding-inline: 0.35rem;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pc-footer > button:not(.camp-upload-btn) {
+    font-size: 0.75rem;
+    padding-inline: 0.15rem;
   }
 }

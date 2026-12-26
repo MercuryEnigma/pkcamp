@@ -9,6 +9,7 @@ export function Dialog({
   children,
   actions,
   closeDisabled,
+  inline = false,
   className = '',
 }: {
   title: string
@@ -17,6 +18,8 @@ export function Dialog({
   children: ReactNode
   actions?: ReactNode
   closeDisabled?: boolean
+  /** Render in the surrounding screen instead of the modal top layer. */
+  inline?: boolean
   className?: string
 }) {
   const { t } = useTranslation(['hub', 'common'] as const)
@@ -28,16 +31,25 @@ export function Dialog({
     const dialog = ref.current
     if (!dialog) return
     if (open) {
-      if (!dialog.open) dialog.showModal()
+      if (!dialog.open) {
+        if (inline) dialog.show()
+        else dialog.showModal()
+      }
       heading.current?.focus()
     }
     if (!open && dialog.open) dialog.close()
-  }, [open, title])
+  }, [open, title, inline])
   return (
     <dialog
       ref={ref}
       className={`hub-dialog ${className}`}
       aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        if (inline && event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault()
+          if (!closeDisabled) onClose()
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault()
         if (!closeDisabled) onClose()

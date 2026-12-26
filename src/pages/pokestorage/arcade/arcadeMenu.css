@@ -1,19 +1,8 @@
-/* Pause menu and dialogs. Base controls first, followed by responsive rules. */
+/* Each menu page scrolls within the cabinet glass. */
 .arcade-menu {
   text-align: left;
-  overscroll-behavior: contain;
-  max-height: calc(100dvh - 1.5rem);
   padding: 0;
-  overflow: auto;
-  border: 1px solid var(--camp-panel-border);
-  background: var(--camp-surface);
-  width: min(28rem, 100vw - 1.5rem);
-  color: var(--camp-text);
-  --cab-focus: var(--camp-leaf);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--cab-shadow) 27.84%, transparent);
-  box-sizing: border-box;
-  scrollbar-gutter: stable;
+  --cab-focus: var(--cab-spark);
 }
 .arcade-menu-view {
   display: grid;
@@ -43,11 +32,44 @@
 .arcade-menu-header h2 {
   margin: 0;
   line-height: 1.2;
-  color: var(--camp-text);
+  color: var(--cab-link);
   letter-spacing: 0;
   text-transform: none;
   font-size: 1.15rem;
   font-weight: 750;
+}
+/* Every page closes from its top-right corner. */
+.arcade-menu-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--camp-border-soft);
+  border-radius: 8px;
+  background: var(--camp-board);
+  color: var(--camp-text);
+  cursor: pointer;
+}
+.arcade-menu-close svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+@media (hover: hover) {
+  .arcade-menu-close:hover {
+    border-color: var(--camp-panel-border);
+    background: var(--camp-panel-hover);
+  }
+}
+.arcade-menu-close:focus-visible {
+  outline: 3px solid var(--cab-focus);
+  outline-offset: 2px;
 }
 .arcade-menu-back {
   min-height: 2.75rem;
@@ -85,9 +107,9 @@
   margin: 0;
   font-size: 0.82rem;
   line-height: 1.4;
-  color: var(--camp-text);
   box-shadow: none;
-  background: var(--cab-alert);
+  color: var(--cab-text);
+  background: color-mix(in srgb, var(--cab-alert) 15%, var(--cab-backdrop));
   border: 1px solid var(--cab-alert-edge);
   border-radius: 8px;
   padding: 0.65rem 0.75rem;
@@ -109,7 +131,7 @@
   padding: 0.65rem 0.85rem;
   font-weight: 650;
   line-height: 1.35;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--camp-shadow-color) 12%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--cab-shadow) 20%, transparent);
 }
 .arcade-menu-item {
   text-align: left;
@@ -217,9 +239,7 @@
   display: grid;
   align-items: stretch;
 }
-.arcade-menu::backdrop {
-  background: color-mix(in srgb, var(--cab-backdrop) 58.04%, transparent);
-}
+
 .arcade-dialog .arcade-menu-header {
   padding: 1rem 1rem 0;
   padding-bottom: 0.75rem;
@@ -237,21 +257,21 @@
   border-color: var(--camp-leaf);
   background: var(--camp-panel-hover);
   color: var(--camp-text);
-  outline: 3px solid var(--camp-leaf);
+  outline: 2px solid var(--cab-spark);
   outline-offset: 2px;
 }
 .arcade-menu-row button:focus-visible {
   border-color: var(--camp-leaf);
   background: var(--camp-panel-hover);
   color: var(--camp-text);
-  outline: 3px solid var(--camp-leaf);
+  outline: 2px solid var(--cab-spark);
   outline-offset: 2px;
 }
 .arcade-menu-files button:focus-visible {
   border-color: var(--camp-leaf);
   background: var(--camp-panel-hover);
   color: var(--camp-text);
-  outline: 3px solid var(--camp-leaf);
+  outline: 2px solid var(--cab-spark);
   outline-offset: 2px;
 }
 .arcade-menu .arcade-speed button + button {
@@ -296,11 +316,9 @@
   font-size: 0.78rem;
   line-height: 1.5;
 }
-.arcade-menu[data-view='buttons'] {
-  width: min(40rem, 100vw - 1.5rem);
-}
+
 .arcade-menu :focus-visible:not(:where(.arcade-binding)) {
-  outline: 3px solid var(--camp-leaf);
+  outline: 2px solid var(--cab-spark);
   outline-offset: 2px;
 }
 @media (hover: hover) {
@@ -339,9 +357,6 @@
   }
 }
 @media (orientation: landscape) and (max-height: 32rem) {
-  .arcade-menu {
-    max-height: calc(100dvh - 1rem);
-  }
   .arcade-menu-view {
     gap: 0.5rem;
     padding: 0.75rem;
@@ -358,4 +373,78 @@
 .arcade-controller-bindings [data-input-active] {
   background: var(--camp-leaf);
   color: var(--camp-on-leaf-warm);
+}
+
+.arcade-menu-view,
+.arcade-dialog > :is(.arcade-menu-header, .arcade-menu-body) {
+  max-width: 54rem;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.arcade-menu
+  :is(.arcade-menu-list, .arcade-menu-body, .arcade-advanced-section) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.arcade-menu :is(button, .arcade-menu-setting, .arcade-advanced-section) {
+  min-width: 0;
+}
+@container cabinet-page (min-width: 38rem) {
+  .arcade-menu-view > .arcade-menu-list,
+  .arcade-menu-view > .arcade-menu-body:has(.arcade-advanced-section),
+  .arcade-dialog .arcade-menu-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arcade-menu-list > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@container cabinet-page (max-width: 30rem) {
+  .arcade-menu-view,
+  .arcade-dialog .arcade-menu-body,
+  .arcade-dialog .arcade-menu-header {
+    padding: 0.65rem;
+  }
+  .arcade-menu
+    :is(.arcade-menu-setting, .arcade-menu-files, .arcade-menu-sound) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .arcade-menu-header {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+}
+
+/* Keep the return control visible while scrolling long bindings and skin lists. */
+@container cabinet-page (min-height: 16rem) {
+  .arcade-menu-header:has(.arcade-menu-back),
+  .pokedex-guide-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--cab-screen);
+    padding-block: 0.4rem;
+  }
+}
+@container cabinet-page (min-width: 44rem) {
+  .arcade-menu-view > .arcade-menu-list .arcade-menu-setting {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding-block: 0.35rem;
+  }
+}
+@container cabinet-page (min-width: 38rem) and (max-height: 29rem) {
+  .arcade-menu[data-view='main'] .arcade-menu-view {
+    padding-block: 0.5rem;
+    gap: 0.4rem;
+  }
+  .arcade-menu[data-view='main'] .arcade-menu-header {
+    min-height: 2rem;
+    padding-bottom: 0.25rem;
+  }
+  .arcade-menu-item,
+  .arcade-menu-advanced {
+    padding-block: 0.3rem;
+    min-height: 2.45rem;
+  }
 }

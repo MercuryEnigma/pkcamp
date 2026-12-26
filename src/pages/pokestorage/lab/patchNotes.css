@@ -1,35 +1,51 @@
-/* One centered column, 60% of the width; full width on phones. */
+/* Updates as cards on the PC screen, like the tool panels. The header stays
+   put while the list scrolls; text keeps a readable measure. */
 .patch-notes {
-  display: flex;
-  justify-content: center;
+  overflow: clip;
 }
-.patch-notes-column {
+.patch-notes-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  width: 60%;
+  min-height: 0;
+  overflow: auto;
 }
-.patch-notes time {
-  color: var(--camp-muted);
+.patch-note {
+  display: grid;
+  flex: none;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  padding: clamp(0.625rem, 2cqw, 1.25rem);
+  border: 1px solid var(--pc-screen-line);
+  border-top: 3px solid var(--pc-red);
+  border-radius: 4px;
+  background: var(--pc-paper);
+  color: var(--pc-text);
+}
+.patch-note h3 {
+  font-size: 1rem;
   font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.patch-note p {
+  max-width: 70ch;
+  margin: 0;
+  line-height: 1.5;
+}
+.patch-note a {
+  color: var(--pc-link);
 }
 .patch-notes-video {
-  width: 100%;
+  width: min(100%, 40rem);
   aspect-ratio: 16 / 9;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .patch-notes-footer {
   margin: 0;
-  color: var(--camp-muted);
-  font-size: 0.8rem;
-}
-
-@media (max-width: 42rem) {
-  .patch-notes-column {
-    width: 100%;
-  }
-}
-.patch-notes-column > .site-panel {
-  flex: none;
+  color: var(--pc-muted);
+  font-size: 0.75rem;
 }

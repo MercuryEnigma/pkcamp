@@ -18,7 +18,7 @@ import {
 import { gameIdsFromSave } from '../saveVersion'
 import { useStorageProvider } from '../useStorage'
 import { cartridgeFileName, downloadFile } from './downloadFile'
-import { ToolPage } from './ToolPage'
+import { ToolPage, type ToolHeading } from './ToolPage'
 
 type Task = 'read' | 'write'
 
@@ -41,7 +41,7 @@ const describeReadError = taskErrorMessage()
  * Backs up and restores GBA cartridge saves over GB-Link. The game comes from
  * the cartridge (backup) or the chosen file (restore), never a menu.
  */
-export function CartridgeSaves() {
+export function CartridgeSaves({ heading }: { heading: ToolHeading }) {
   const { t } = useTranslation(['cartridge-saves', 'common'] as const)
 
   const { adapter } = usePkHex()
@@ -167,11 +167,13 @@ export function CartridgeSaves() {
 
   return (
     <ToolPage
+      heading={heading}
       label={t('common:actions.chooseATask')}
       options={getTasks()}
       value={task}
       onChange={setTask}
       disabled={busy}
+      choicesTitle={task === 'write' ? t('CartridgeSaves.saveFile') : undefined}
       choices={
         task === 'read' ? (
           <>
@@ -219,7 +221,10 @@ export function CartridgeSaves() {
         task === 'read'
           ? backUp
           : (restorePanel ?? (
-              <p>{t('CartridgeSaves.chooseASaveFileToRestore')}</p>
+              <>
+                <h2>{t('CartridgeSaves.restore')}</h2>
+                <p>{t('CartridgeSaves.chooseASaveFileToRestore')}</p>
+              </>
             ))
       }
     />

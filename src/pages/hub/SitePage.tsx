@@ -1,3 +1,5 @@
+import type { Mode } from './ModeIcon'
+import type { Zone } from './ZoneButton'
 import { useContext, type ReactNode } from 'react'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import {
@@ -18,9 +20,13 @@ import './siteComponents.css'
  */
 export function SitePage({
   page,
+  zone,
+  mode,
+  onOpenMap,
   gameId,
   trainerName,
   onBack,
+  onChangeGame,
   onOpenSettings,
   headerInert,
   className,
@@ -28,9 +34,13 @@ export function SitePage({
   children,
 }: {
   page: string
+  zone?: Zone
+  mode?: Mode
+  onOpenMap?: () => void
   gameId: Gen3GameId | null
   trainerName?: string | null
   onBack: () => void
+  onChangeGame?: () => void
   onOpenSettings?: () => void
   headerInert?: boolean
   className?: string
@@ -47,10 +57,14 @@ export function SitePage({
       <section className="site-board">
         <PageHeader
           page={page}
+          zone={zone}
+          mode={mode}
+          onOpenMap={onOpenMap}
           gameId={gameId}
           trainerName={trainerName}
           inert={headerInert}
           onBack={onBack}
+          onChangeGame={onChangeGame ?? (() => navigate(routeHref('start')))}
           // The badge has already confirmed leaving.
           onOpenSettings={
             onOpenSettings ??

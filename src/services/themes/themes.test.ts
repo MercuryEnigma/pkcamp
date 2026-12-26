@@ -39,7 +39,6 @@ const TEXT_PAIRS: [string, string][] = [
   ['--camp-leaf-text', '--camp-surface'],
   ['--camp-leaf-text', '--camp-mode-nav'],
   ['--camp-on-leaf', '--camp-leaf'],
-  ['--camp-on-leaf', '--camp-leaf-hover'],
   ['--camp-on-leaf-warm', '--camp-leaf'],
   ['--camp-on-leaf-accent', '--camp-leaf'],
   ['--camp-on-leaf', '--cab-button-hover'],
@@ -57,7 +56,7 @@ const TEXT_PAIRS: [string, string][] = [
   ['--camp-text', '--cab-alert'],
   ['--pc-text', '--pc-screen'],
   ['--pc-text', '--pc-paper'],
-  ['--pc-text', '--pc-casing'],
+  ['--pc-on-casing', '--pc-casing'],
   ['--pc-text', '--pc-button'],
   ['--pc-muted', '--pc-screen'],
   ['--pc-muted', '--pc-paper'],
@@ -68,6 +67,12 @@ const TEXT_PAIRS: [string, string][] = [
   ['--pc-ready-text', '--pc-ready'],
   ['--pc-danger-text', '--pc-screen'],
   ['--pc-link', '--pc-screen'],
+  ['--cab-on-casing', '--cab-casing'],
+  ['--cab-on-marquee', '--cab-marquee'],
+  ['--cab-text', '--cab-screen'],
+  ['--cab-text', '--cab-button'],
+  ['--cab-muted', '--cab-screen'],
+  ['--cab-link', '--cab-screen'],
 ]
 
 const registered = Object.entries(resources) as [string, ThemeCatalog][]

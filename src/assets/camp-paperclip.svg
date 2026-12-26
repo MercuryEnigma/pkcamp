@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 70 26" fill="none">
+  <defs>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#e0e9e5"/>
+      <stop offset=".24" stop-color="#85958b"/>
+      <stop offset=".5" stop-color="#f7fffa"/>
+      <stop offset=".78" stop-color="#89988f"/>
+      <stop offset="1" stop-color="#dce4df"/>
+    </linearGradient>
+    <path id="wire" d="M28 23H57a10 10 0 0 0 0-20H9a10 10 0 0 0 0 20h5"/>
+  </defs>
+  <!-- Butt caps: the hidden leg ends flush where it slips behind the sheet.
+       The free end gets a round cap from a zero-length dot. -->
+  <g>
+    <use href="#wire" stroke="#47554e" stroke-width="4"/>
+    <path d="M28 23h0" stroke="#47554e" stroke-width="4" stroke-linecap="round"/>
+    <use href="#wire" stroke="url(#steel)" stroke-width="2.2"/>
+    <path d="M28 23h0" stroke="#c9d3ce" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

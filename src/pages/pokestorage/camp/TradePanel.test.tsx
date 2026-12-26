@@ -28,7 +28,14 @@ describe('Camp trade controls', () => {
         sideProps: () => ({}),
       } as unknown as ReturnType<typeof useTradeSession>)
       const html = renderToStaticMarkup(
-        <TradePanel gameId="emerald" onTraded={vi.fn()} onEnd={vi.fn()} />
+        <TradePanel gameId="emerald" onTraded={vi.fn()} onEnd={vi.fn()}>
+          {(_, right, footer) => (
+            <>
+              {right}
+              {footer}
+            </>
+          )}
+        </TradePanel>
       )
       expect(html.match(/<button\b[^>]*camp-upload-btn/g)).toHaveLength(1)
       expect(html).toContain(`>${label}</button>`)

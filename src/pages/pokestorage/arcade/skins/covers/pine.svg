@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#4b8a4c"/>
+  <g fill="#4b8a4c" stroke="#bcdb8c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <g id="row"><path d="M20 40c2-12 11-16 24-14-2 12-11 16-24 14zm0 0 14-9"/></g>
+    <use href="#row" transform="matrix(-1 0 0 1 128 64)"/>
+  </g>
+</svg>

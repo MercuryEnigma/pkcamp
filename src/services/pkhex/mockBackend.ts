@@ -1,8 +1,6 @@
 /**
  * A minimal in-memory, fixture-driven fake implementation of
- * {@link PokemonSaveBackend}. There is no real forked-WASM backend yet (see
- * the note at the top of adapter.ts); this fake exists to make the adapter's
- * contract testable end-to-end without one.
+ * {@link PokemonSaveBackend} for testing the adapter without loading WASM.
  *
  * It works by treating the "save bytes" as a lookup key into a small table of
  * canned fixtures, and "pkm bytes" as a JSON-encoded PokemonNode. Real save

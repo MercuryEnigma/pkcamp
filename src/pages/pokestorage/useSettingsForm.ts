@@ -78,21 +78,18 @@ export function formatBackupDate(date: Date): string {
   }).format(date)
 }
 
-import type { SettingsTab } from '../routing'
-export type { SettingsTab } from '../routing'
-
 /** The GBA Lodge is a single generation; its cabins are the Gen 3 games. */
 export const GBA_GENERATION = 3 as const
 /** What the Backup & Restore picker is showing: one cabin or the campsites. */
 export type CabinSelection = Gen3GameId | 'campsites'
 
 export function useSettingsForm({
-  initialTab = 'backups',
+  includeBackups,
   initialCabin = GEN_3_GAMES[0],
   savedMessage,
 }: {
-  /** Tab to open first. */
-  initialTab?: SettingsTab
+  /** Only Backup & Restore needs the saved games and Camp Site counts. */
+  includeBackups: boolean
   /** Cabin the Backup & Restore picker starts on. */
   initialCabin?: CabinSelection
   /** Shown once Save Settings succeeds. */
@@ -105,7 +102,6 @@ export function useSettingsForm({
   const { settings: savedSettings } = useStorageSettings()
   const offline = useStorageOffline()
   const dropboxStatus = useDropboxStatus()
-  const [tab, setTab] = useState<SettingsTab>(initialTab)
   const [spriteSourceId, setSpriteSourceId] = useState(DEFAULT_SPRITE_SOURCE_ID)
   const [themeId, setThemeId] = useState<ThemeId>(resolveTheme(null))
   const [settingsLoaded, setSettingsLoaded] = useState(false)
@@ -165,13 +161,6 @@ export function useSettingsForm({
     if (!ready) return
     let cancelled = false
 
-    loadBackupStatuses(provider)
-      .then((statuses) => {
-        if (!cancelled) setBackups(statuses)
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) setMessage(storageErrorMessage(cause))
-      })
     provider
       .getSettings()
       .then((settings) => {
@@ -186,28 +175,40 @@ export function useSettingsForm({
       .catch((cause: unknown) => {
         if (!cancelled) setMessage(storageErrorMessage(cause))
       })
-    Promise.all(
-      GENERATIONS.map(
-        async (generation) =>
-          [generation, await provider.getCamp(generation)] as const
-      )
-    )
-      .then((entries) => {
-        if (cancelled) return
-        setCamps(new Map(entries))
-        setSiteCounts(
-          Object.fromEntries(
-            entries.map(([generation, camp]) => [generation, camp.sites.length])
-          ) as SiteCounts
+    if (includeBackups) {
+      loadBackupStatuses(provider)
+        .then((statuses) => {
+          if (!cancelled) setBackups(statuses)
+        })
+        .catch((cause: unknown) => {
+          if (!cancelled) setMessage(storageErrorMessage(cause))
+        })
+      Promise.all(
+        GENERATIONS.map(
+          async (generation) =>
+            [generation, await provider.getCamp(generation)] as const
         )
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) setMessage(storageErrorMessage(cause))
-      })
+      )
+        .then((entries) => {
+          if (cancelled) return
+          setCamps(new Map(entries))
+          setSiteCounts(
+            Object.fromEntries(
+              entries.map(([generation, camp]) => [
+                generation,
+                camp.sites.length,
+              ])
+            ) as SiteCounts
+          )
+        })
+        .catch((cause: unknown) => {
+          if (!cancelled) setMessage(storageErrorMessage(cause))
+        })
+    }
     return () => {
       cancelled = true
     }
-  }, [provider, ready])
+  }, [provider, ready, includeBackups])
 
   /** Confirm before an incoming save overwrites a Cabin's existing backup. */
   const confirmReplaceBackup = (gameId: Gen3GameId): boolean => {
@@ -520,8 +521,6 @@ export function useSettingsForm({
     provider,
     offline,
     dropboxStatus,
-    tab,
-    setTab,
     spriteSourceId,
     setSpriteSourceId,
     selectedSpriteSource,

@@ -1,0 +1,50 @@
+.pc-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  grid-auto-rows: min-content;
+  gap: 0.5rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0.1rem;
+  overflow: auto;
+  list-style: none;
+}
+.pc-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.3rem 0.25rem 0.4rem;
+  border: 1px solid var(--pc-screen-line);
+  border-radius: 4px;
+  background: var(--pc-paper);
+  color: var(--pc-text);
+  cursor: pointer;
+}
+.pc-cell[aria-pressed='true'] {
+  border: 2px solid var(--pc-red);
+  padding: calc(0.3rem - 1px) calc(0.25rem - 1px) calc(0.4rem - 1px);
+}
+.pc-cell img {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.pc-cell-number {
+  font-variant-numeric: tabular-nums;
+  align-self: flex-start;
+  color: var(--pc-muted);
+  font-size: 0.65rem;
+}
+.pc-cell-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

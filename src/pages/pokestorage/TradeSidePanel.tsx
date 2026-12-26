@@ -1,17 +1,16 @@
 import { useTranslation, Trans } from 'react-i18next'
-import { i18n } from '../../services/i18n'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigationGuard } from './navigationGuard'
-import type { Gen3GameId } from '../../services/saveLibrary'
 import {
   esp32TradeDevice,
   gbLinkFirmwareRelease,
   gbLinkTradeDevice,
   MIN_GBA_SWITCH_FIRMWARE,
-  tradeAvailability,
   tradeSideKey,
   type TradeSide,
 } from '../../services/tradeDevice'
+import type { PokemonNode } from '../../services/pkhex'
+import { Panel } from '../hub/Panel'
 import { getGameLabel } from './gameDisplay'
 import {
   describeError,
@@ -21,44 +20,14 @@ import {
   type LocalSlot,
 } from './tradeRules'
 import { CampSelectionPanel, SaveSelectionPanel } from './TradeSelectionPanels'
+import { tradeSources } from './tradeSources'
 
 /*
- * One side of a two-sided trade page: its source picker and either a Pokémon
- * grid (stored sources) or a device connection panel (hardware). Used by
- * both sides of the Camp Zone trade mode.
+ * The right side of Camp trade. Stored sources share the box label with
+ * the source picker. Devices and empty sources keep the same picker above instructions.
  */
 
 const MAX_KEYS_SIZE = 1024 * 1024
-
-const SAVE_IDS: readonly Gen3GameId[] = [
-  'ruby',
-  'sapphire',
-  'emerald',
-  'firered',
-  'leafgreen',
-]
-
-/** Selectable sources. Selections are added once a Pokémon is picked. */
-const getSourceOptions = (): readonly { label: string; side: TradeSide }[] => [
-  ...SAVE_IDS.map((gameId) => ({
-    label: i18n.t('trade:TradeSidePanel.backup', {
-      value1: getGameLabel(gameId),
-    }),
-    side: { device: 'save-backup', gameId } as TradeSide,
-  })),
-  {
-    label: i18n.t('common:storage.campSites'),
-    side: { device: 'camp-site' },
-  },
-  {
-    label: i18n.t('trade:TradeSidePanel.gameBoyAdvanceViaGbLink'),
-    side: { device: 'gb-link' },
-  },
-  {
-    label: i18n.t('trade:TradeSidePanel.switchViaEsp32'),
-    side: { device: 'esp32' },
-  },
-]
 
 /** Connection and setup status for a hardware side. No Pokémon is chosen here. */
 function DevicePanel({
@@ -333,12 +302,9 @@ function DevicePanel({
 
 export interface TradeSidePanelProps {
   name: string
-  focused?: boolean
   /** Use the compact device panel (the Lab's layout). */
   compactDevice?: boolean
   value: TradeSide | null
-  initialBox?: number
-  onBoxChange?: (box: number) => void
   other: TradeSide | null
   reload: number
   disabled: boolean
@@ -346,18 +312,28 @@ export interface TradeSidePanelProps {
   onKeysReady: (ready: boolean | null) => void
   onSource: (side: TradeSide | null) => void
   onGbaGame: (game: GbaGame | undefined) => void
-  onSelection: (slot: LocalSlot, pokemonName: string) => void
+  /** `pokemon` is the picked Pokémon, for layouts that show it elsewhere. */
+  onSelection: (
+    slot: LocalSlot,
+    pokemonName: string,
+    pokemon?: PokemonNode
+  ) => void
   onDeviceChange: () => void
   onMessage: (message: string) => void
+  /**
+   * Replaces the source select, e.g. with the Arcade's fixed partner name.
+   * Receives the box or Camp Site title when a grid is open.
+   */
+  sourceControl?: (
+    title: string | undefined,
+    side: { value: TradeSide | null; disabled: boolean }
+  ) => ReactNode
 }
 
 export function TradeSidePanel({
   name,
-  focused,
   compactDevice = false,
   value,
-  initialBox,
-  onBoxChange,
   other,
   reload,
   disabled,
@@ -368,67 +344,88 @@ export function TradeSidePanel({
   onSelection,
   onDeviceChange,
   onMessage,
+  sourceControl,
 }: TradeSidePanelProps) {
   const { t } = useTranslation(['trade', 'common'] as const)
-  const sources = getSourceOptions().filter(({ side }) => {
-    if (side.device === 'gb-link') return gbLinkTradeDevice.supported
-    if (side.device === 'esp32') return esp32TradeDevice.supported
-    return true
-  })
+  const sources = tradeSources(other)
   const hardware = value?.device === 'gb-link' || value?.device === 'esp32'
 
+  const renderSource = (title?: string) => {
+    const picker = sourceControl ? (
+      sourceControl(title, { value, disabled })
+    ) : (
+      <select
+        aria-label={name}
+        className="camp-select camp-trade-source-select"
+        value={value ? tradeSideKey(value) : ''}
+        disabled={disabled}
+        onChange={(event) =>
+          onSource(
+            sources.find(
+              (option) => tradeSideKey(option.side) === event.target.value
+            )?.side ?? null
+          )
+        }
+      >
+        <option value="">{t('TradeSidePanel.chooseASource')}</option>
+        {sources.map(({ label, side, available }) => {
+          return (
+            <option
+              key={tradeSideKey(side)}
+              value={tradeSideKey(side)}
+              disabled={!available}
+            >
+              {title && value && tradeSideKey(value) === tradeSideKey(side)
+                ? side.device === 'save-backup'
+                  ? `${getGameLabel(side.gameId)} · ${title}`
+                  : title
+                : label}
+            </option>
+          )
+        })}
+      </select>
+    )
+    return title ? (
+      picker
+    ) : (
+      <div className="storage-grid-nav camp-tool-heading camp-trade-source-heading">
+        <div className="storage-grid-pill">{picker}</div>
+        {/* Matches the right-hand paperclip of the save-backup box nav. */}
+        <span className="camp-trade-source-clip" aria-hidden="true" />
+      </div>
+    )
+  }
   return (
-    <section
-      className="camp-panel camp-trade-side"
-      data-focused={focused}
-      data-hardware={hardware}
-    >
-      <label className="camp-trade-source-label">
-        <span>{name}</span>
-        <select
-          className="camp-select camp-trade-source-select"
-          value={value ? tradeSideKey(value) : ''}
-          disabled={disabled}
-          onChange={(event) =>
-            onSource(
-              sources.find(
-                (option) => tradeSideKey(option.side) === event.target.value
-              )?.side ?? null
-            )
-          }
-        >
-          <option value="">{t('TradeSidePanel.chooseASource')}</option>
-          {sources.map(({ label, side }) => {
-            const availability = other ? tradeAvailability(side, other) : 'ok'
-            return (
-              <option
-                key={tradeSideKey(side)}
-                value={tradeSideKey(side)}
-                disabled={availability !== 'ok'}
-              >
-                {label}
-              </option>
-            )
-          })}
-        </select>
-      </label>
+    <Panel label={name} className="trade-panel storage-grid">
+      {!value || hardware ? renderSource() : null}
       {!value && (
-        <p className="camp-trade-note">
-          {t('TradeSidePanel.chooseTheGameOrStorageSourceForThisSide')}
-        </p>
+        <div className="trade-body">
+          <ol className="trade-instructions">
+            <li>{t('TradeSelectionPanels.selectOnePokeMonFromTheBoxes')}</li>
+            <li>
+              {t('TradeSidePanel.chooseTheGameOrStorageSourceForThisSide')}
+            </li>
+            <li>{t('TradeSidePanel.reviewTrade')}</li>
+          </ol>
+        </div>
       )}
       {value?.device === 'save-backup' && (
         <SaveSelectionPanel
           key={value.gameId}
           gameId={value.gameId}
-          initialBox={initialBox}
-          onBoxChange={onBoxChange}
+          renderSource={renderSource}
+          disabled={disabled}
           reload={reload}
           onSelect={onSelection}
         />
       )}
       {value?.device === 'camp-site' && (
-        <CampSelectionPanel reload={reload} onSelect={onSelection} />
+        <CampSelectionPanel
+          renderSource={renderSource}
+          disabled={disabled}
+          reload={reload}
+          onSelect={onSelection}
+        />
       )}
       {value?.device === 'gb-link' && gbaSwitchPair(value, other) && (
         <label className="camp-trade-source-label camp-trade-game-label">
@@ -462,6 +459,6 @@ export function TradeSidePanel({
           onMessage={onMessage}
         />
       )}
-    </section>
+    </Panel>
   )
 }

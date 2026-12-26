@@ -1,11 +1,4 @@
 {
-  "LabMenu": {
-    "pc": "PC",
-    "pokeDexCollectionsAndResearchProgress": "Pokédex collections and research progress",
-    "moveGen12PokeMonIntoGen3": "Move Gen 1–2 Pokémon into Gen 3",
-    "giftsCartridgeSavesAndDumps": "Gifts, cartridge saves and dumps",
-    "backupsAppearanceDataAndHardware": "Backups, appearance, data and hardware"
-  },
   "PokemonView": {
     "registered": "Registered",
     "requirements": "Requirements",
@@ -50,7 +43,7 @@
     "collectionFailure": "{{name}}: {{value2}}"
   },
   "tools": {
-    "transporter": "Transporter",
+    "transporter": "Transporter GB",
     "researchTools": "Research Tools",
     "mysteryGifts": "Mystery Gifts",
     "cartridgeSaves": "Cartridge Saves",

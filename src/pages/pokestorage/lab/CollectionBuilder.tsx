@@ -13,6 +13,7 @@ import {
 } from './builderDraft'
 import { GEN3_RIBBONS, NATURES } from './gen3Data'
 import { PcCombobox } from './PcCombobox'
+import { PcScreenHeader } from './PcScreenHeader'
 
 const getSpeciesLabels = () => getSpeciesOptions().map((option) => option.label)
 const getShiny = (): readonly [ShinyRule, string][] => [
@@ -375,6 +376,7 @@ export function CollectionBuilder({
 
   return (
     <div className="pc-screen-body pc-builder">
+      <PcScreenHeader title={t('CollectionBuilder.title')} />
       <div className="pc-builder-cols">
         <DetailsColumn draft={draft} onChange={onChange} />
         <PokemonColumn

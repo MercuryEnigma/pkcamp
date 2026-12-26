@@ -48,9 +48,11 @@ it('renders all five Spanish game names in the chooser, accessible labels, and s
         gameId={gameId}
         page="Campamento"
         onBack={() => {}}
+        onChangeGame={() => {}}
         onOpenSettings={() => {}}
       />
     )
+    expect(header).toContain(`class="game-cartridge-icon" data-version="${id}"`)
     expect(header).toContain(`class="site-page-game">${name}</span>`)
   }
 })

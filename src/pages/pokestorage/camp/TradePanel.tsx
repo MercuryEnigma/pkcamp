@@ -1,28 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Gen3GameId } from '../../../services/saveLibrary'
-import {
-  esp32TradeDevice,
-  gbLinkTradeDevice,
-} from '../../../services/tradeDevice'
-import { Panel } from '../../hub/Panel'
-import { TradeSidePanel } from '../TradeSidePanel'
-import type { SideName } from '../tradeRules'
+import type { PokemonNode } from '../../../services/pkhex'
+import type { TradeSide } from '../../../services/tradeDevice'
+import { getGameLabel } from '../gameDisplay'
+import { TradeSidePanel, type TradeSidePanelProps } from '../TradeSidePanel'
 import { useTradeSession } from '../useTradeSession'
 
+/** The other side's source, for layouts that choose it outside its panel. */
+export interface TradeCounterpart {
+  value: TradeSide | null
+  choose: (side: TradeSide | null) => void
+  /** The Pokémon last picked on this side; kept after the trade completes. */
+  pokemon: PokemonNode | null
+}
+
 /**
- * The trade section of Camp: the selected game's save on one side and the
- * counterpart (another save, a device or the Camp Sites) on the other.
+ * The trade section of Camp and the Arcade: the selected game's save on one
+ * side and the counterpart (another save, a device or the Camp Sites) on the
+ * other.
  */
 export function TradePanel({
+  children,
   gameId,
   onTraded,
   onEnd,
+  sourceControl,
 }: {
+  children: (
+    left: Omit<TradeSidePanelProps, 'name'>,
+    right: ReactNode,
+    footer: ReactNode,
+    counterpart: TradeCounterpart
+  ) => ReactNode
   gameId: Gen3GameId | null
   /** Called after a trade changed what is stored. */
   onTraded: () => void
   onEnd: () => void
+  /** Replaces the other side's source select (see `TradeSidePanel`). */
+  sourceControl?: TradeSidePanelProps['sourceControl']
 }) {
   const { t } = useTranslation(['trade', 'common'] as const)
 
@@ -40,12 +56,13 @@ export function TradePanel({
     sideProps,
   } = useTradeSession({ initialGameId: gameId ?? undefined, onTraded })
 
+  const [offered, setOffered] = useState('')
+  const [requested, setRequested] = useState('')
+  const [requestedPokemon, setRequestedPokemon] = useState<PokemonNode | null>(
+    null
+  )
   const [stopping, setStopping] = useState(false)
   const [ending, setEnding] = useState(false)
-  const [focusedSide, setFocusedSide] = useState<SideName>('left')
-  const [selectedNames, setSelectedNames] = useState<
-    Partial<Record<SideName, string>>
-  >({})
   useEffect(() => {
     if (!busy && ending) onEnd()
   }, [busy, ending, onEnd])
@@ -56,118 +73,104 @@ export function TradePanel({
     cancelTrade()
   }
 
-  const sides = [
-    { id: 'left', name: t('TradePanel.yourSide'), props: sideProps('left') },
-    { id: 'right', name: t('TradePanel.otherSide'), props: sideProps('right') },
-  ] as const
-
-  const sideSummary = ({ id, props: { value } }: (typeof sides)[number]) => {
-    if (!value) return t('TradeSidePanel.chooseASource')
-    if (value.device === 'gb-link' || value.device === 'esp32') {
-      const device =
-        value.device === 'gb-link' ? gbLinkTradeDevice : esp32TradeDevice
-      if (device.state === 'trading') return t('TradeSidePanel.trading')
-      return device.state === 'connected'
-        ? t('common:status.connected')
-        : t('TradeSidePanel.notConnected')
-    }
-    return (
-      (value.slot && selectedNames[id]) || t('TradePanel.noPokemonSelected')
-    )
+  const left = sideProps('left')
+  const right = sideProps('right')
+  const locked = busy || !!lastTrade
+  const chooseRight = (source: TradeSide | null) => {
+    setRequested('')
+    setRequestedPokemon(null)
+    right.onSource(source)
   }
-
-  return (
-    <Panel label={t('TradePanel.trade')} className="trade-panel">
-      <div
-        className="trade-side-switch"
-        role="group"
-        aria-label={t('TradePanel.tradeSide')}
-      >
-        {sides.map((side) => (
-          <button
-            key={side.id}
-            type="button"
-            aria-pressed={focusedSide === side.id}
-            onClick={() => setFocusedSide(side.id)}
-          >
-            <strong>{side.name}</strong>
-            <span>{sideSummary(side)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="trade-sides">
-        {sides.map(({ id, name, props }) => (
-          <TradeSidePanel
-            key={id}
-            name={name}
-            focused={focusedSide === id}
-            {...props}
-            onSelection={(slot, pokemonName) => {
-              if (busy) return
-              props.onSelection(slot, pokemonName)
-              setSelectedNames((current) => ({ ...current, [id]: pokemonName }))
-            }}
-          />
-        ))}
-      </div>
-
-      <footer className="trade-footer">
-        <div className="trade-status">
-          {message && <p aria-live="polite">{message}</p>}
-          {offline && writesStorage && (
+  return children(
+    {
+      ...left,
+      disabled: locked,
+      onSelection: (slot, name) => {
+        left.onSelection(slot, name)
+        setOffered(name)
+      },
+    },
+    <TradeSidePanel
+      name={t('TradePanel.otherSide')}
+      {...right}
+      sourceControl={sourceControl}
+      onSource={chooseRight}
+      onSelection={(slot, name, pokemon) => {
+        right.onSelection(slot, name)
+        setRequested(name)
+        setRequestedPokemon(pokemon ?? null)
+      }}
+      disabled={locked}
+    />,
+    <footer className="trade-footer" aria-label={t('TradePanel.trade')}>
+      <div className="trade-status">
+        {!message && (
+          <p>
+            {gameId && (
+              <strong>
+                {t('TradePanel.yourSide')} · {getGameLabel(gameId)} ·{' '}
+              </strong>
+            )}
+            {offered || t('TradeSelectionPanels.selectOnePokeMonFromTheBoxes')}
+            {requested && ` ↔ ${requested}`}
+            {offered && !requested && right.value?.device === 'camp-site' && (
+              <> · {t('TradeSelectionPanels.selectOnePokeMonFromACampSite')}</>
+            )}
+          </p>
+        )}
+        {message && <p aria-live="polite">{message}</p>}
+        {offline && writesStorage && (
+          <p>
+            {t(
+              'TradePanel.dropboxIsUnreachableTradesThatChangePkcampStorageArePaused'
+            )}
+          </p>
+        )}
+        {viaSwitch && (
+          <div>
+            <p>{t('TradePanel.onTheSwitchLeadATradeCenterGroupUpstairsIn')}</p>
             <p>
-              {t(
-                'TradePanel.dropboxIsUnreachableTradesThatChangePkcampStorageArePaused'
-              )}
+              {gbaSide?.device === 'gb-link' && gbaSide.gbaGame === 'wireless'
+                ? t('TradePanel.onTheGbaJoinTheGroup')
+                : gbaSide?.device === 'gb-link' && gbaSide.gbaGame === 'cable'
+                  ? t('TradePanel.onTheGbaTalkToTheMiddleCounterUpstairsIn')
+                  : t('TradePanel.chooseTheGameOnTheGba')}
             </p>
-          )}
-          {viaSwitch && (
-            <div>
-              <p>
-                {t('TradePanel.onTheSwitchLeadATradeCenterGroupUpstairsIn')}
-              </p>
-              <p>
-                {gbaSide?.device === 'gb-link' && gbaSide.gbaGame === 'wireless'
-                  ? t('TradePanel.onTheGbaJoinTheGroup')
-                  : gbaSide?.device === 'gb-link' && gbaSide.gbaGame === 'cable'
-                    ? t('TradePanel.onTheGbaTalkToTheMiddleCounterUpstairsIn')
-                    : t('TradePanel.chooseTheGameOnTheGba')}
-              </p>
-              <p>
-                {t('TradePanel.bothPlayersChooseTheirPokeMonOnTheirOwnConsole')}
-              </p>
-            </div>
-          )}
-        </div>
+            <p>
+              {t('TradePanel.bothPlayersChooseTheirPokeMonOnTheirOwnConsole')}
+            </p>
+          </div>
+        )}
+      </div>
 
-        <div className="trade-actions">
-          <button
-            type="button"
-            className="camp-upload-btn camp-upload-btn--primary"
-            disabled={(stopping && busy) || (!busy && !lastTrade && !ready)}
-            onClick={() => {
-              if (busy) stop()
-              else if (lastTrade) onEnd()
-              else {
-                setStopping(false)
-                void startTrade()
-              }
-            }}
-          >
-            {stopping && busy
-              ? t('TradePanel.stopping')
-              : lastTrade
-                ? t('TradePanel.endTrade')
-                : viaSwitch
-                  ? busy
-                    ? t('TradePanel.stopLink')
-                    : t('TradePanel.startLink')
-                  : busy
-                    ? t('TradePanel.cancelTrade')
-                    : t('TradePanel.startTrade')}
-          </button>
-        </div>
-      </footer>
-    </Panel>
+      <div className="trade-actions">
+        <button
+          type="button"
+          className="camp-upload-btn camp-upload-btn--primary"
+          disabled={(stopping && busy) || (!busy && !lastTrade && !ready)}
+          onClick={() => {
+            if (busy) stop()
+            else if (lastTrade) onEnd()
+            else {
+              setStopping(false)
+              void startTrade()
+            }
+          }}
+        >
+          {stopping && busy
+            ? t('TradePanel.stopping')
+            : lastTrade
+              ? t('TradePanel.endTrade')
+              : viaSwitch
+                ? busy
+                  ? t('TradePanel.stopLink')
+                  : t('TradePanel.startLink')
+                : busy
+                  ? t('TradePanel.cancelTrade')
+                  : t('TradePanel.startTrade')}
+        </button>
+      </div>
+    </footer>,
+    { value: right.value, choose: chooseRight, pokemon: requestedPokemon }
   )
 }

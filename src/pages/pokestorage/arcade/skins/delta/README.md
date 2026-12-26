@@ -2,8 +2,10 @@
 
 The Arcade's on-screen controller is a Delta `.deltaskin` (GBA only). pkCamp
 ships one (`default/`, original artwork) and players can import their own from
-the menu's Skins page or the Lab's Settings → Arcade. Nothing is uploaded;
-imported skins are kept in the browser's local store.
+the cabinet's Skins page or the Lab's Settings → Arcade. Nothing is uploaded;
+imported skins are kept in the browser's local store. The default skin's
+middle button is the Guide (`quickSave`); Menu lives on the cabinet, so it
+stays reachable whichever skin is on.
 
 ## Pipeline
 

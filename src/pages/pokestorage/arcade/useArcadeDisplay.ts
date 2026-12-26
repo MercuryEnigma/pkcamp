@@ -51,6 +51,8 @@ export function useArcadeDisplay() {
   const hadDisplayMode = useRef(false)
   const [mode, setMode] = useState<DisplayMode>(null)
   const [mirroringPrompt, setMirroringPrompt] = useState(false)
+  /** Whether the display holds the browser's own fullscreen. */
+  const [native, setNative] = useState(false)
 
   const changeMode = (next: DisplayMode) => {
     const display = displayRef.current
@@ -66,6 +68,7 @@ export function useArcadeDisplay() {
     let wasNative = false
     const onFullscreenChange = () => {
       const display = displayRef.current
+      setNative(Boolean(display) && fullscreenElement() === display)
       if (display && fullscreenElement() === display) {
         wasNative = true
         if (!modeRef.current) exitNativeFullscreen()
@@ -99,6 +102,17 @@ export function useArcadeDisplay() {
     mode,
     changeMode,
     mirroringPrompt,
+    native,
+    /**
+     * Fullscreen needs a click or key press; a mode entered without one (a
+     * controller connecting, a page opened in TV Mode) offers this instead.
+     */
+    canEnterFullscreen:
+      fullscreenDocument().fullscreenEnabled === true ||
+      fullscreenDocument().webkitFullscreenEnabled === true,
+    enterFullscreen: () => {
+      if (displayRef.current) enterNativeFullscreen(displayRef.current)
+    },
     dismissPrompt: () => setMirroringPrompt(false),
     onEscape: () => {
       if (fullscreenElement() === displayRef.current) return

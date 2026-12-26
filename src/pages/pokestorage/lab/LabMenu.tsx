@@ -1,79 +1,66 @@
+import { ModeIcon } from '../../hub/ModeIcon'
 import { useTranslation } from 'react-i18next'
-import type { Gen3GameId } from '../../../services/saveLibrary'
-import { SiteCard } from '../../hub/SiteCard'
-import { SitePage } from '../../hub/SitePage'
+import type { LabMode } from '../../routing'
+import '../toolSelector.css'
 import './labMenu.css'
 
-/** The Lab landing page: four cards and a Patch Notes link, laid out by the
- * proportions in the design (see `labMenu.css`). */
-export function LabMenu({
-  gameId,
-  trainerName,
-  blocked,
-  loading,
-  onBack,
-  onSelectCollections,
-  onSelectTransporter,
-  onSelectResearch,
-  onSelectSettings,
-  onSelectNews,
-}: {
-  blocked: boolean
-  loading: boolean
-  gameId: Gen3GameId | null
-  trainerName?: string | null
-  onBack: () => void
-  onSelectCollections: () => void
-  onSelectTransporter: () => void
-  onSelectResearch: () => void
-  onSelectSettings: () => void
-  onSelectNews: () => void
-}) {
-  const { t } = useTranslation(['lab', 'common', 'arcade'] as const)
+export type CollectionTab = 'home' | 'grid' | 'filters'
+export type OpenLabMode = (mode: LabMode) => void
 
+const BUBBLES = ['home', 'grid', 'filters', 'settings', 'transporter'] as const
+
+/**
+ * The Lab's mode bubbles: the three collection screens, Settings and
+ * Transporter GB. The other GB-Link tools live under Research Tools, in the
+ * PC's footer.
+ */
+export function LabMenu({
+  active,
+  unavailable,
+  filterCount = 0,
+  onSelect,
+  onOpen,
+}: {
+  active: CollectionTab | 'settings' | 'transporter' | null
+  unavailable?: boolean
+  filterCount?: number
+  onSelect: (tab: CollectionTab) => void
+  onOpen: OpenLabMode
+}) {
+  const { t } = useTranslation(['lab', 'collections', 'common'] as const)
+  const labels = {
+    home: t('common:storage.collections'),
+    grid: t('collections:CollectionView.pokeDex'),
+    filters: t('collections:CollectionView.filter', {
+      value1: filterCount
+        ? t('collections:CollectionView.filterCount', { length: filterCount })
+        : '',
+    }),
+    settings: t('common:actions.settings'),
+    transporter: t('tools.transporter'),
+  }
   return (
-    <SitePage
-      page={t('common:storage.lab')}
-      gameId={gameId}
-      trainerName={trainerName}
-      onBack={onBack}
+    <nav
+      className="tool-selector lab-menu"
+      data-active={active}
+      aria-label={t('collections:CollectionView.pokeDexScreens')}
     >
-      <nav className="site-tiles lab-menu" aria-label={t('common:storage.lab')}>
-        <SiteCard
-          className="lab-menu-pc"
-          title={t('LabMenu.pc')}
-          disabled={blocked || loading}
-          description={
-            loading
-              ? t('arcade:adventures.preparing')
-              : blocked
-                ? t('arcade:adventures.incompatible')
-                : t('LabMenu.pokeDexCollectionsAndResearchProgress')
+      {BUBBLES.map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-label={labels[id]}
+          aria-pressed={active === id}
+          disabled={unavailable && id !== 'settings' && id !== 'transporter'}
+          onClick={() =>
+            id === 'settings' || id === 'transporter'
+              ? onOpen(id)
+              : onSelect(id)
           }
-          onClick={onSelectCollections}
-        />
-        <SiteCard
-          className="lab-menu-transporter"
-          title={t('tools.transporter')}
-          description={t('LabMenu.moveGen12PokeMonIntoGen3')}
-          onClick={onSelectTransporter}
-        />
-        <SiteCard
-          className="lab-menu-tools"
-          title={t('tools.researchTools')}
-          description={t('LabMenu.giftsCartridgeSavesAndDumps')}
-          onClick={onSelectResearch}
-        />
-        <SiteCard
-          className="lab-menu-settings"
-          title={t('common:actions.settings')}
-          description={t('LabMenu.backupsAppearanceDataAndHardware')}
-          onClick={onSelectSettings}
-        />
-        <button type="button" className="lab-link" onClick={onSelectNews}>
-          {t('tools.patchNotes')}
+        >
+          <ModeIcon mode={id} />
         </button>
-      </nav>
-    </SitePage>
+      ))}
+    </nav>
   )
 }

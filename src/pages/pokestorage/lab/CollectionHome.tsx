@@ -7,6 +7,7 @@ import { resolveSpriteDisplay, spriteDisplayImageSrc } from '../spriteDisplay'
 import type { CollectionDefinition } from './collectionTypes'
 import { registeredCount } from './collectionTypes'
 import { displayTraits, entrySpriteRequest } from './entryDisplay'
+import { PcScreenHeader } from './PcScreenHeader'
 
 /** A progress bar for registered / total. */
 export function PcMeter({
@@ -65,20 +66,23 @@ export function CollectionHome({
 
   return (
     <div className="pc-screen-body pc-collection-home">
-      <header className="pc-summary">
-        <h2 className="pc-screen-title">{t('researchSystem')}</h2>
-        <span className="pc-label">{t('CollectionHome.researchProgress')}</span>
-        <p className="pc-count" aria-live="polite">
-          <strong>
-            {t('common:format.progress', {
-              completed: formatNumber(registered),
-              total: formatNumber(total),
-            })}
-          </strong>
-          <span className="pc-label">{t('registered')}</span>
-        </p>
+      <PcScreenHeader
+        title={t('researchSystem')}
+        caption={t('CollectionHome.researchProgress')}
+        readout={
+          <p className="pc-count" aria-live="polite">
+            <strong>
+              {t('common:format.progress', {
+                completed: formatNumber(registered),
+                total: formatNumber(total),
+              })}
+            </strong>
+            <span className="pc-label">{t('registered')}</span>
+          </p>
+        }
+      >
         <PcMeter value={registered} total={total} label={t('registered')} />
-      </header>
+      </PcScreenHeader>
       <div className="pc-collection-list">
         {scanning && (
           <p className="pc-empty" role="status">

@@ -1,5 +1,7 @@
 {
   "actions": {
+    "move": "Mover",
+    "more": "Más",
     "close": "Cerrar",
     "back": "Atrás",
     "continue": "Continuar",

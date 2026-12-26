@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#2e78b4"/>
+  <g fill="#2e78b4" stroke="#8fe0d6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <g id="row"><circle cx="28" cy="32" r="11"/><circle cx="46" cy="26" r="4"/></g>
+    <use href="#row" transform="matrix(-1 0 0 1 128 64)"/>
+  </g>
+</svg>

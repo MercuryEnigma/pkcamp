@@ -1,6 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import type { ReactNode } from 'react'
+import { PcScreenHeader } from './PcScreenHeader'
 import './patchNotes.css'
 
 interface Update {
@@ -80,17 +81,20 @@ const getUpdates = (): readonly Update[] => [
   },
 ]
 
-/** A read-only list of updates, newest first, in one centered column. */
+/** A read-only list of updates on the PC screen, newest first. */
 export function PatchNotes() {
-  const { t } = useTranslation(['news', 'common'] as const)
+  const { t } = useTranslation(['news', 'lab', 'common'] as const)
 
   return (
-    <div className="patch-notes">
-      <div className="patch-notes-column">
+    <div className="pc-screen-body patch-notes">
+      <PcScreenHeader title={t('lab:tools.patchNotes')} />
+      <div className="patch-notes-list">
         {getUpdates().map((update) => (
-          <article key={update.date} className="site-panel">
-            <time dateTime={update.date}>{update.date}</time>
-            <h2>{update.title}</h2>
+          <article key={update.date} className="patch-note">
+            <time className="pc-label" dateTime={update.date}>
+              {update.date}
+            </time>
+            <h3>{update.title}</h3>
             {update.body}
             {update.video && (
               <iframe

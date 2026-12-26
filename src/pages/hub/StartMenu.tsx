@@ -1,3 +1,4 @@
+import { useHeaderBubbles } from './useHeaderBubbles'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import { activeGame } from '../../services/activeGame'
@@ -19,6 +20,7 @@ import {
   useDropboxStatus,
 } from '../pokestorage/useStorage'
 import { routeHref } from '../routing'
+import { CartridgeButton } from './CartridgeButton'
 import { DropboxMenu } from './DropboxMenu'
 import { GameCartridge } from './GameCartridge'
 import { useHubStartup } from './useHubStartup'
@@ -41,6 +43,7 @@ export function StartMenu({
   onContinueWithoutSave: () => void
   onCancelGame: () => void
 }) {
+  const bubbles = useHeaderBubbles()
   const { t } = useTranslation(['start', 'common'] as const)
 
   const setupDialog = useRef<HTMLDialogElement>(null)
@@ -208,7 +211,8 @@ export function StartMenu({
       <main className="camp-root hub-root hub-start">
         <section className="site-board hub-start-board hub-acquire">
           <header className="site-start-header">
-            <div className="site-start-actions">
+            <div ref={bubbles} className="site-start-actions">
+              <CartridgeButton gameId={gameId} onChangeGame={onCancelGame} />
               <DropboxMenu onOpenSettings={openStorageSettings} />
             </div>
           </header>
@@ -299,6 +303,7 @@ export function StartMenu({
                 }
                 run={async (task) => {
                   const bytes = await device.readSave({ ...task, gameId })
+                  task.signal.throwIfAborted()
                   await activeGame.replaceSave(bytes)
                   setRefresh((value) => value + 1)
                   onOpenGame(gameId)
@@ -316,12 +321,14 @@ export function StartMenu({
     <main className="camp-root hub-root hub-start">
       <section className="site-board hub-start-board">
         <header className="site-start-header">
-          <div className="site-start-actions">
+          <div ref={bubbles} className="site-start-actions">
             <DropboxMenu onOpenSettings={openStorageSettings} />
           </div>
         </header>
         <div className="hub-start-body">
-          <h1>{t('StartMenu.selectAGameToVisitTheCampsite')}</h1>
+          <h1 className="hub-start-sign">
+            <span>{t('StartMenu.selectAGameToVisitTheCampsite')}</span>
+          </h1>
           {(startup.error || current?.error) && (
             <p role="alert" className="camp-error">
               {startup.error ?? current?.error}{' '}
@@ -528,6 +535,7 @@ export function StartMenu({
                 ...task,
                 gameId: romGameId,
               })
+              task.signal.throwIfAborted()
               await storeRom(romGameId, bytes, `${romGameId}.gba`)
               romDialog.current?.close()
               return t('StartMenu.romAdded')

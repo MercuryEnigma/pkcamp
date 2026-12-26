@@ -1,11 +1,12 @@
 .adventure-body {
   display: flex;
-  flex-direction: column;
+  gap: clamp(0.5rem, 1.3vw, 1rem);
   overflow: hidden;
 }
 
 .adventure-panel {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .adventure-heading {

@@ -1,5 +1,6 @@
 {
   "CollectionBuilder": {
+    "title": "New collection",
     "collectionDetails": "Collection details",
     "name": "Name *",
     "description": "Description",
@@ -38,7 +39,6 @@
   },
   "CollectionView": {
     "pokeDexScreens": "Pokédex screens",
-    "addNewCollection": "Add new collection",
     "pokeDex": "Pokédex",
     "filter": "Filter{{value1}}",
     "activeFilter": "{{value1}}: {{text}}",

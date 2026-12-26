@@ -1,63 +1,11 @@
-/* A responsive Lab workstation built from the Pokédex material palette. */
-.settings-page {
-  display: flex;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 0;
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: 0.75rem;
-  border: 2px solid var(--pc-casing-edge);
-  border-radius: 6px;
-  background: var(--pc-casing);
-  color: var(--pc-text);
-}
-.settings-page > .option-group {
-  flex: 0 0 11rem;
-  min-width: 0;
-}
-.settings-page > .option-group .option {
-  min-height: 3rem;
-  border-color: var(--pc-graphite);
-  border-radius: 4px;
-  background: var(--pc-button);
-  color: var(--pc-text);
-  font-size: 0.875rem;
-}
-.settings-page > .option-group .option[aria-pressed='true'] {
-  border-color: var(--pc-red-edge);
-  background: var(--pc-red);
-  color: var(--pc-on-fill);
-}
-.lab-settings-mobile-heading {
-  display: none;
-}
+/* Settings shares the PC screen's header and tabs (pc.css) with the Pokédex. */
 .lab-settings-workstation.site-panel {
-  flex: 1 1 0;
-  gap: 0.75rem;
-  min-height: 0;
-  padding: 1rem;
-  overflow-y: auto;
-  border: 3px solid var(--pc-graphite);
-  border-radius: 5px;
-  background: var(--pc-screen);
-  box-shadow: inset 0 2px 6px
-    color-mix(in srgb, var(--pc-shadow) 18%, transparent);
-}
-.lab-settings-heading {
-  display: grid;
-  gap: 0.15rem;
-}
-.lab-settings-heading h2 {
-  margin: 0;
-  color: var(--pc-text);
-  font-size: 1.5rem;
-  line-height: 1.25;
-}
-.lab-settings-heading p {
-  color: var(--pc-muted);
-  font-size: 0.875rem;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .lab-settings-module,
 .lab-settings-workstation .camp-cabin-card,
@@ -67,10 +15,9 @@
   padding: 0.75rem;
   border: 1px solid var(--pc-screen-line);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--pc-paper) 48%, transparent);
+  background: var(--pc-paper);
 }
-.lab-settings-module h3,
-.lab-settings-workstation .camp-cabin-name {
+.lab-settings-module h3 {
   margin: 0;
   color: var(--pc-text);
   font-size: 1rem;
@@ -139,7 +86,7 @@
   flex: none;
   width: 1.75rem;
   height: 1.75rem;
-  border: 1px solid var(--pc-casing-edge);
+  border: 1px solid var(--pc-control-edge);
   border-radius: 4px;
   background: var(--pc-well);
 }
@@ -166,10 +113,6 @@
   display: grid;
   gap: 0.75rem;
 }
-.lab-settings-workstation .camp-cabin-status {
-  color: var(--pc-muted);
-  font-size: 0.8125rem;
-}
 .lab-backup-actions {
   padding: 0.5rem !important;
 }
@@ -186,6 +129,9 @@
   border: 1px solid var(--pc-screen-line);
   border-radius: 4px;
   background: var(--pc-paper);
+}
+.lab-settings-workstation .camp-transfer-group:only-child {
+  grid-column: 1 / -1;
 }
 .lab-settings-workstation .camp-transfer-group-label {
   font-size: 0.75rem;
@@ -623,7 +569,13 @@
   min-height: 2.75rem;
 }
 /* Arcade: the pause menu's Controls and Skins views, shown inline. The
-   binding lists are styled by arcade/keyBindingEditor.css. */
+   binding lists are styled by arcade/keyBindingEditor.css. They take the
+   screen's palette from .pc-screen (pc.css), and mark selection and focus in
+   Pokédex red like the tabs above them. */
+.lab-arcade-settings,
+.lab-arcade-skin {
+  --camp-leaf: var(--pc-red);
+}
 .lab-arcade-settings {
   display: grid;
   gap: 1rem;
@@ -631,8 +583,6 @@
 .lab-arcade-skin {
   display: grid;
   gap: 0.6rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--camp-border-soft);
 }
 .lab-arcade-skin h3 {
   color: var(--camp-text);
@@ -640,22 +590,6 @@
   font-weight: 750;
 }
 @media (max-height: 48rem) and (min-width: 45.01rem) {
-  .settings-page {
-    padding: 0.5rem;
-  }
-  .lab-settings-workstation.site-panel {
-    gap: 0.5rem;
-    padding: 0.625rem;
-  }
-  .lab-settings-heading {
-    gap: 0;
-  }
-  .lab-settings-heading h2 {
-    font-size: 1.25rem;
-  }
-  .lab-settings-heading p {
-    font-size: 0.75rem;
-  }
   .lab-settings-appearance {
     gap: 0.5rem;
   }
@@ -713,92 +647,21 @@
     grid-column: auto;
   }
 }
-@media (max-width: 45rem) {
-  .settings-page {
-    flex-direction: column;
-    gap: 0.5rem;
-    height: auto;
-    min-height: 100%;
-    padding: 0.5rem;
-  }
-  .settings-page > .option-group {
-    display: none;
-  }
-  .lab-settings-mobile-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.75rem;
-    gap: 0.5rem;
-  }
-  .lab-settings-mobile-heading h2,
-  .lab-settings-tab-picker {
-    display: grid;
-    box-sizing: border-box;
-    min-height: 2.75rem;
-    place-items: center;
-    margin: 0;
-    border: 1px solid var(--pc-graphite);
-    border-radius: 4px;
-  }
-  .lab-settings-mobile-heading h2 {
-    padding: 0.35rem 0.5rem;
-    border-color: var(--pc-red-edge);
-    background: var(--pc-red);
-    color: var(--pc-on-fill);
-    font-size: 1rem;
-    line-height: 1.2;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .lab-settings-tab-picker {
-    position: relative;
-    background: var(--pc-graphite);
-    color: var(--pc-on-fill);
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-  .lab-settings-tab-picker:has(select:focus-visible) {
-    outline: 3px solid var(--pc-red);
-    outline-offset: 2px;
-  }
-  .lab-settings-tab-picker select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .lab-settings-workstation.site-panel {
-    flex: 1 0 auto;
-    min-height: 0;
-    padding: 0.75rem;
-    overflow: visible;
-    border-width: 2px;
-  }
-  .lab-settings-heading h2,
-  .lab-settings-heading:not(:has(p)) {
-    display: none;
-  }
+@container (max-width: 39rem) {
   .lab-settings-backup {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lab-settings-backup > .camp-cabin-card {
     grid-column: auto;
   }
   .lab-settings-workstation .camp-transfer-groups {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lab-settings-workstation .camp-confirm-btn {
     width: 100%;
   }
 }
 @media (max-width: 20rem) {
-  .settings-page {
-    padding: 0.25rem;
-  }
-  .lab-settings-workstation.site-panel {
-    padding: 0.625rem;
-  }
   .lab-settings-module,
   .lab-settings-workstation .camp-cabin-card,
   .lab-settings-workstation .camp-settings-section {

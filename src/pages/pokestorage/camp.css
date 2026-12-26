@@ -14,12 +14,25 @@
   /* Colors are theme tokens on the document root (services/themes);
      these tints and shadows derive from them. */
   --camp-accent-soft: color-mix(in srgb, var(--camp-accent) 18%, transparent);
-  --camp-shadow: 0 2px 4px color-mix(in srgb, var(--camp-shadow-color) 18%, transparent);
-  --camp-select-red-soft: color-mix(in srgb, var(--camp-select-red) 16%, transparent);
+  --camp-shadow: 0 2px 4px
+    color-mix(in srgb, var(--camp-shadow-color) 18%, transparent);
+  --camp-select-red-soft: color-mix(
+    in srgb,
+    var(--camp-select-red) 16%,
+    transparent
+  );
   /* Blue and green are lighter, brighter base hues than the red/brown,
      so they need a noticeably higher alpha to read as equally bold. */
-  --camp-select-blue-soft: color-mix(in srgb, var(--camp-select-blue) 28%, transparent);
-  --camp-select-green-soft: color-mix(in srgb, var(--camp-select-green) 28%, transparent);
+  --camp-select-blue-soft: color-mix(
+    in srgb,
+    var(--camp-select-blue) 28%,
+    transparent
+  );
+  --camp-select-green-soft: color-mix(
+    in srgb,
+    var(--camp-select-green) 28%,
+    transparent
+  );
   /* The save viewer's left column is pinned to the exact five-row box grid
      width so the two save-side grids (box + move/group target) line up. */
   --camp-save-grid-width: calc(240px + 2rem);
@@ -57,7 +70,8 @@
   align-items: center;
   /* The one other shadow besides .camp-panel's — extremely soft, just
      enough lift off the grass behind it. */
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--camp-leaf-shadow) 14%, transparent);
+  box-shadow: 0 4px 16px
+    color-mix(in srgb, var(--camp-leaf-shadow) 14%, transparent);
 }
 
 /* Both zones share a navigation row above the centered page title. */
@@ -408,14 +422,6 @@
   box-sizing: border-box;
 }
 
-.camp-local-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 40px);
-  grid-auto-rows: 40px;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
 .camp-local-empty,
 .camp-local-filename {
   color: var(--camp-muted);
@@ -501,13 +507,8 @@
   font: inherit;
 }
 
-.camp-trade-picker,
 .camp-trade-hardware {
   margin-top: 1rem;
-}
-
-.camp-trade-grid {
-  margin-top: 0.7rem;
 }
 
 .camp-trade-note {
@@ -641,7 +642,8 @@
    no fill — an empty slot should all but disappear so a Pokémon's sprite
    is what the grid actually shows off. */
 .camp-slot--empty {
-  border: 1px dashed color-mix(in srgb, var(--camp-panel-border) 25%, transparent);
+  border: 1px dashed
+    color-mix(in srgb, var(--camp-panel-border) 25%, transparent);
   background: transparent;
 }
 
@@ -750,14 +752,6 @@
   .camp-storage-layout--save .camp-storage-right--details {
     padding-top: 0;
   }
-}
-
-.camp-storage-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
 }
 
 /* margin-top: auto pins this (and the message/cancel-move below it) to the
@@ -1136,55 +1130,6 @@
   margin: 1.5rem 0 0.6rem;
 }
 
-.camp-nav-btn {
-  background: transparent;
-  color: var(--camp-text);
-  border: 1px solid var(--camp-border-soft);
-  border-radius: 6px;
-  width: 1.9rem;
-  height: 1.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 0.12s ease,
-    border-color 0.12s ease;
-}
-.camp-nav-btn:hover:not(:disabled) {
-  border-color: var(--camp-accent);
-}
-.camp-nav-btn:active:not(:disabled) {
-  animation: camp-bubble-pop 0.22s ease;
-}
-.camp-nav-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.camp-box-label {
-  display: flex;
-  min-width: 10rem;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  color: var(--camp-text);
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-.camp-location-kicker {
-  color: var(--camp-leaf-text);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.camp-location-name {
-  line-height: 1.25;
-}
-
 .camp-select {
   background: var(--camp-panel);
   color: var(--camp-text);
@@ -1346,21 +1291,10 @@
   gap: 0.5rem;
 }
 
-.camp-cabin-name {
-  font-size: 0.95rem;
-  color: var(--camp-leaf-text);
-}
-
 .camp-cabin-date {
   font-size: 0.7rem;
   color: var(--camp-muted);
   white-space: nowrap;
-}
-
-.camp-cabin-status {
-  margin: 0.1rem 0 0;
-  font-size: 0.74rem;
-  color: var(--camp-muted);
 }
 
 /* Into camp / Out of camp — one column each on wide cards, stacked on narrow
@@ -1607,7 +1541,8 @@
   border: 1px solid var(--camp-dropbox-wood);
   background: var(--camp-dropbox-paper);
   color: var(--camp-dropbox-wood);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--camp-shadow-color) 18%, transparent);
+  box-shadow: 0 2px 4px
+    color-mix(in srgb, var(--camp-shadow-color) 18%, transparent);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -1659,7 +1594,8 @@
   border-radius: 8px;
   background: var(--camp-surface);
   color: var(--camp-text);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
 }
 
 .camp-popover-menu button {

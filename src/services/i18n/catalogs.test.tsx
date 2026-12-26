@@ -122,13 +122,21 @@ describe('translated catalogs', () => {
     )
     expect(i18n.t('lab:PokemonView.lv', { level: 42 })).toBe(' Nv. 42')
   })
-  it('renders complete Spanish Transporter instructions and preserves the transfer warning', async () => {
+  it('opens Transporter with Spanish backup instructions and preserves the transfer warning', async () => {
     await i18n.changeLanguage('es')
-    const html = renderToStaticMarkup(<PokeTransporter />)
+    const html = renderToStaticMarkup(
+      <PokeTransporter heading={{ title: i18n.t('lab:tools.transporter') }} />
+    )
     expect(html).toContain(
+      'Crea primero una copia de seguridad de ambos juegos'
+    )
+    const warning = i18n.t(
+      'transporter:PokeTransporter.movedPokeMonLeaveYourOldGameBothSavesWill'
+    )
+    expect(warning).toContain(
       'Los Pokémon transferidos se eliminan del juego de origen para siempre.'
     )
-    expect(html).toContain('Se modificarán ambos juegos.')
+    expect(warning).toContain('Se modificarán ambos juegos.')
     expect(html).not.toContain('copias no oficiales')
     expect(
       i18n.t(

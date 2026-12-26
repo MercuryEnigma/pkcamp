@@ -107,7 +107,7 @@
               }
             },
             {
-              "inputs": ["menu"],
+              "inputs": ["quickSave"],
               "frame": {
                 "x": 141,
                 "y": 3,
@@ -268,7 +268,7 @@
               }
             },
             {
-              "inputs": ["menu"],
+              "inputs": ["quickSave"],
               "frame": {
                 "x": 371,
                 "y": 15,

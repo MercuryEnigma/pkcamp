@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#1f63ad"/>
+  <defs>
+    <g id="fin">
+      <circle r="9"/>
+      <path d="M8.5-3.5 33-9M8.5 3.5 33 9M24-6.5v13M6.5-7l6.5-4.5-.8-3L33-23M6.5 7l6.5 4.5-.8 3L33 23"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#ec5260" stroke-width="3.5" stroke-linejoin="miter">
+    <g id="row">
+      <use href="#fin" transform="matrix(-1 0 0 1 19 32)"/>
+      <use href="#fin" x="45" y="32"/>
+    </g>
+    <use href="#row" x="128"/>
+    <use href="#row" x="64" y="64"/>
+    <use href="#row" x="-64" y="64"/>
+  </g>
+</svg>

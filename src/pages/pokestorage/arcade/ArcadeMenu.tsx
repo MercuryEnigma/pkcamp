@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
 import type { SyncState } from './arcadeSync'
 import type { Bindable, KeyBindings } from './keyBindings'
+import { CabinetCloseButton } from './CabinetPage'
 import { ControllerSettings } from './ControllerSettings'
 import type { DisplayMode } from './useArcadeDisplay'
 import type { useArcadeGamepad } from './useArcadeGamepad'
@@ -40,7 +41,6 @@ interface ArcadeMenuProps {
   changeSpeed(value: Speed): void
   displayMode: DisplayMode
   changeDisplayMode(mode: DisplayMode): void
-  toggleTvMode(): void
   gamepad: ReturnType<typeof useArcadeGamepad>
   exitFromMenu(): void
   openGuide?(): void
@@ -76,7 +76,6 @@ export function ArcadeMenu({
   changeSpeed,
   displayMode,
   changeDisplayMode,
-  toggleTvMode,
   gamepad,
   exitFromMenu,
   openGuide,
@@ -99,18 +98,27 @@ export function ArcadeMenu({
 }: ArcadeMenuProps) {
   const { t } = useTranslation(['arcade', 'common'] as const)
 
+  /** Closes whichever page is open: Menu, Controls or Skins. */
+  const closeButton = <CabinetCloseButton onClose={() => close()} />
+  // Controls and Skins open from the cabinet, so only pages inside them
+  // (Controller, Advanced) lead back.
   const subView = (view: Exclude<MenuView, 'main'>) => (
     <header className="arcade-menu-header">
-      <button
-        type="button"
-        className="arcade-menu-back"
-        onClick={() => setMenuView(view === 'controller' ? 'buttons' : 'main')}
-      >
-        {view === 'controller'
-          ? t('controller.backToControls')
-          : t('ArcadeMenu.menu')}
-      </button>
+      {(view === 'controller' || view === 'advanced') && (
+        <button
+          type="button"
+          className="arcade-menu-back"
+          onClick={() =>
+            setMenuView(view === 'controller' ? 'buttons' : 'main')
+          }
+        >
+          {view === 'controller'
+            ? t('controller.backToControls')
+            : t('ArcadeMenu.menu')}
+        </button>
+      )}
       <h2 id={`arcade-menu-title-${view}`}>{getViewTitle()[view]}</h2>
+      {closeButton}
     </header>
   )
   return (
@@ -118,6 +126,7 @@ export function ArcadeMenu({
       <div className="arcade-menu-view" hidden={menuView !== 'main'}>
         <header className="arcade-menu-header">
           <h2 id="arcade-menu-title-main">{adventureName}</h2>
+          {closeButton}
         </header>
         {(running || sync.status === 'saving' || sync.status === 'saved') && (
           <p className="arcade-menu-save" data-status={sync.status}>
@@ -167,29 +176,6 @@ export function ArcadeMenu({
               />
             </div>
           </div>
-          <button
-            type="button"
-            className="arcade-menu-item"
-            aria-pressed={displayMode === 'fullscreen'}
-            onClick={() => {
-              close()
-              changeDisplayMode(
-                displayMode === 'fullscreen' ? null : 'fullscreen'
-              )
-            }}
-          >
-            {displayMode === 'fullscreen'
-              ? t('ArcadeMenu.leaveFullScreen')
-              : t('ArcadeMenu.fullScreen')}
-          </button>
-          <button
-            type="button"
-            className="arcade-menu-item"
-            aria-pressed={displayMode === 'tv'}
-            onClick={toggleTvMode}
-          >
-            {displayMode === 'tv' ? t('tvMode.exit') : t('tvMode.title')}
-          </button>
           <div
             className="arcade-menu-setting"
             role="group"
@@ -206,17 +192,18 @@ export function ArcadeMenu({
           </div>
           <button
             type="button"
-            className="arcade-menu-item arcade-menu-item--next"
-            onClick={() => setMenuView('buttons')}
+            className="arcade-menu-item"
+            aria-pressed={displayMode === 'fullscreen'}
+            onClick={() => {
+              close()
+              changeDisplayMode(
+                displayMode === 'fullscreen' ? null : 'fullscreen'
+              )
+            }}
           >
-            {t('ArcadeMenu.controls')}
-          </button>
-          <button
-            type="button"
-            className="arcade-menu-item arcade-menu-item--next"
-            onClick={() => setMenuView('skins')}
-          >
-            {t('ArcadeMenu.skins')}
+            {displayMode === 'fullscreen'
+              ? t('ArcadeMenu.leaveFullScreen')
+              : t('ArcadeMenu.fullScreen')}
           </button>
           <button
             type="button"

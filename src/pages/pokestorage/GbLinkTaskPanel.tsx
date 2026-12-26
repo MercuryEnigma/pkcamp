@@ -18,6 +18,8 @@ type GbLinkTaskPanelProps = {
   /** Actions on the console after pressing Start in this panel. */
   afterStartSteps?: ReactNode[]
   note?: ReactNode
+  /** More instructions (what to do once it has run), kept above the action. */
+  children?: ReactNode
   /** Prefixes the percentage while the task reports progress. */
   progressLabel: string
   startLabel?: string
@@ -119,7 +121,7 @@ export function GbLinkTaskPanel(props: GbLinkTaskPanelProps) {
 
   return (
     <div className="camp-gba-task">
-      <p className="camp-gba-task-title">{props.title}</p>
+      <h2 className="camp-gba-task-title">{props.title}</h2>
       <ol className="camp-gba-steps">
         {props.steps.map((step, index) => (
           <li key={index}>{step}</li>
@@ -135,6 +137,7 @@ export function GbLinkTaskPanel(props: GbLinkTaskPanelProps) {
         ))}
       </ol>
       {props.note && <p className="camp-gba-task-note">{props.note}</p>}
+      {props.children}
       <div className="camp-local-actions">
         <button
           type="button"
@@ -151,11 +154,7 @@ export function GbLinkTaskPanel(props: GbLinkTaskPanelProps) {
             onClick={() => {
               if (busy) {
                 abortRef.current?.abort()
-                setStatus(
-                  t(
-                    'common:status.cancellingDeviceChooser'
-                  )
-                )
+                setStatus(t('common:status.cancellingDeviceChooser'))
               } else props.onClose?.()
             }}
           >

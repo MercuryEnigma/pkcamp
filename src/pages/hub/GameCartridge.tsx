@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import { getGameLabel } from '../pokestorage/gameDisplay'
-import cartridgeOutline from '../../assets/gba-cartridge.png'
+import { CartridgeIcon } from './CartridgeButton'
 import './gameCartridge.css'
 
+/** One game on Start: a large bubble holding its cartridge and status. */
 export function GameCartridge({
   gameId,
   saveStatus,
@@ -26,10 +27,10 @@ export function GameCartridge({
   const RomControl = onRom ? 'button' : 'span'
   return (
     <article className="game-cartridge" data-version={gameId}>
-      <img className="game-cartridge-art" src={cartridgeOutline} alt="" />
       {/* The covering save button names the game and save for screen
           readers, so only an actionable ROM row is exposed here. */}
       <div className="game-cartridge-label">
+        <CartridgeIcon gameId={gameId} />
         <span className="game-cartridge-name" aria-hidden>
           {getGameLabel(gameId)}
         </span>
@@ -51,11 +52,11 @@ export function GameCartridge({
               : undefined
           }
         >
-          {romStatus || ' '}
+          {romStatus || ' '}
         </RomControl>
       </div>
-      {/* Covers the whole cartridge, so any click outside the ROM row opens
-          the save. */}
+      {/* Covers the bubble's whole square, so any click outside the ROM row
+          opens the save. */}
       <button
         type="button"
         className="game-cartridge-main"

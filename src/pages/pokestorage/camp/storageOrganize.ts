@@ -601,36 +601,3 @@ export function storageSelectionLabel(
   }
   return values[0] ?? ''
 }
-
-export function storageCriteriaSummary(
-  criteria: StorageCriteria,
-  pokemon: readonly PokemonNode[],
-  definitions: readonly CollectionDefinition[] = []
-): string {
-  const fields = new Map(
-    storageFields(definitions).map((field) => [field.id, field])
-  )
-  const species = criteria.find((criterion) => criterion.field === 'species')
-    ?.values[0]
-  return criteria
-    .flatMap((criterion) => {
-      const field = fields.get(criterion.field)
-      if (!field) return []
-      const holders =
-        field.id === 'form'
-          ? pokemon.filter((node) => String(node.species) === species)
-          : pokemon
-      const value = storageSelectionLabel(
-        field,
-        criterion,
-        field.kind === 'choice' ? field.options(holders) : []
-      )
-      return [
-        i18n.t('camp:StorageOrganize.fieldValue', {
-          field: field.label,
-          value,
-        }),
-      ]
-    })
-    .join(' · ')
-}

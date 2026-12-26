@@ -4,11 +4,11 @@ import { WorldMap } from './hub/WorldMap'
 import { useHubStartup } from './hub/useHubStartup'
 import './pokestorage/camp.css'
 import './hub/hub.css'
-import { PokeStorageMain } from './pokestorage/PokeStorageMain'
+import { CampPage } from './pokestorage/camp/CampPage'
 import { LabMain } from './pokestorage/lab/LabMain'
-import type { CampDestination } from './pokestorage/PokeStorageMain'
+import type { CampDestination } from './pokestorage/campDestination'
 import { useAppNavigation } from './context/appNavigation'
-import { resolveRoute, routeHref } from './routing'
+import { resolveRoute, routeHref, type AppRoute } from './routing'
 import { activeGame } from '../services/activeGame'
 import { collections } from '../services/collections'
 import { useAdventureServices } from './context/useAdventureServices'
@@ -22,31 +22,27 @@ export function Campsite() {
   // A Lab entry opened its Cabin or Camp Site in the Camp Zone. The Lab stays
   // mounted (hidden) so Back returns to the same entry.
   const [fromLab, setFromLab] = useState<{
-    id: number
     destination: CampDestination
+    route: Extract<AppRoute, { page: 'lab' }>
   } | null>(null)
   const [labReturns, setLabReturns] = useState(0)
 
   const openInCamp = (destination: CampDestination) => {
-    setFromLab((current) => ({ id: (current?.id ?? 0) + 1, destination }))
-    const gameId =
-      destination.name === 'cabin'
-        ? destination.gameId
-        : resolved.kind === 'route'
-          ? resolved.route.gameId
-          : null
-    navigate(
-      routeHref('camp', {
-        gameId,
-        mode: destination.name === 'cabin' ? 'move' : 'campsite',
-        run: destination.name === 'cabin' ? destination.adventureId : undefined,
-      })
-    )
+    if (resolved.kind !== 'route' || resolved.route.page !== 'lab') return
+    const route = resolved.route
+    const href = routeHref('camp', {
+      gameId: destination.name === 'cabin' ? destination.gameId : route.gameId,
+      mode: 'summary',
+      run: destination.name === 'cabin' ? destination.adventureId : undefined,
+    })
+    if (navigate(href)) {
+      setFromLab({ destination, route })
+    }
   }
   const returnToLab = () => {
-    setLabReturns((count) => count + 1)
-    const gameId = resolved.kind === 'route' ? resolved.route.gameId : null
-    navigate(routeHref('lab', { gameId, mode: 'collection' }))
+    if (fromLab && navigate(routeHref('lab', fromLab.route))) {
+      setLabReturns((count) => count + 1)
+    }
   }
 
   useEffect(() => {
@@ -58,6 +54,7 @@ export function Campsite() {
       window.location.replace(
         routeHref('arcade', {
           gameId: resolved.route.gameId,
+          mode: resolved.route.mode,
           adventure: resolved.route.trainer,
           hack: resolved.route.hack,
           run: resolved.route.run,
@@ -79,6 +76,14 @@ export function Campsite() {
     resolved.kind === 'route' && resolved.route.page === 'camp'
       ? resolved.route.run
       : undefined
+  // Scope the destination to this visit, including when leaving via browser
+  // history, the cartridge or Settings. A vetoed navigation keeps the visit.
+  if (
+    fromLab &&
+    (routePage !== 'camp' || routeGameId !== fromLab.route.gameId)
+  ) {
+    setFromLab(null)
+  }
   const loadAdventure =
     startup.ready &&
     !!routePage &&
@@ -112,10 +117,8 @@ export function Campsite() {
   if (route.page !== 'start' && (!startup.ready || !startup.sourceId))
     return null
 
-  const toHub = () => {
-    setFromLab(null)
-    navigate(routeHref('hub', { gameId: route.gameId }))
-  }
+  const labRoute = route.page === 'lab' ? route : fromLab?.route
+  const toHub = () => navigate(routeHref('hub', { gameId: route.gameId }))
 
   return (
     <>
@@ -133,9 +136,15 @@ export function Campsite() {
         <WorldMap
           gameId={route.gameId}
           onCamp={() =>
-            navigate(routeHref('camp', { gameId: route.gameId, mode: 'move' }))
+            navigate(
+              routeHref('camp', { gameId: route.gameId, mode: 'summary' })
+            )
           }
-          onLab={() => navigate(routeHref('lab', { gameId: route.gameId }))}
+          onLab={() =>
+            navigate(
+              routeHref('lab', { gameId: route.gameId, mode: 'collection' })
+            )
+          }
           onArcade={
             route.gameId
               ? () =>
@@ -148,15 +157,16 @@ export function Campsite() {
         />
       )}
       {route.page === 'camp' && (
-        <PokeStorageMain
-          key={fromLab?.id ?? 'camp'}
-          onBack={toHub}
+        <CampPage
+          key={route.gameId}
+          onBack={fromLab ? returnToLab : toHub}
+          onOpenMap={toHub}
           destination={fromLab?.destination}
-          onReturn={fromLab ? returnToLab : undefined}
         />
       )}
-      {(route.page === 'lab' || fromLab) && (
+      {labRoute && (
         <LabMain
+          route={labRoute}
           hidden={route.page !== 'lab'}
           onBack={toHub}
           onOpenInCamp={openInCamp}

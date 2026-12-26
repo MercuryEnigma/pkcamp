@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useId, useRef, useState } from 'react'
 import type { SkinLibraryState } from './useSkinLibrary'
+import { CoverPicker } from '../covers/CoverPicker'
 import './skinManager.css'
 
 /**
@@ -31,6 +32,8 @@ export function SkinManager({ library }: { library: SkinLibraryState }) {
 
   return (
     <div className="skin-manager">
+      <CoverPicker />
+      <strong>{t('SkinManager.controllerSkins')}</strong>
       <ul
         className="skin-manager-list"
         aria-label={t('SkinManager.controllerSkins')}

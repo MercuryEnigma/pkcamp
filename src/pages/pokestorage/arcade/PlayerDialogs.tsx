@@ -33,6 +33,7 @@ export function PlayerDialogs({
     <>
       <dialog
         ref={exitRef}
+        closedby="closerequest"
         className="arcade-menu arcade-dialog arcade-exit"
         aria-labelledby="arcade-exit-title"
         onClose={exitClosed}
@@ -91,6 +92,7 @@ export function PlayerDialogs({
 
       <dialog
         ref={restartRef}
+        closedby="closerequest"
         className="arcade-menu arcade-dialog arcade-restart"
         aria-labelledby="arcade-restart-title"
         onClose={restartClosed}

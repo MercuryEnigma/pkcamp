@@ -8,6 +8,7 @@ import {
 } from './entryFilter'
 import { PcCombobox } from './PcCombobox'
 import { TYPE_COLORS, TYPE_NAMES } from './gen3Data'
+import { PcScreenHeader } from './PcScreenHeader'
 
 const getPlaceholder = (): Record<EntryFilterField, string> => ({
   name: i18n.t('common:actions.selectAPokemon'),
@@ -55,6 +56,7 @@ export function PcFilterScreen({
         )
       }}
     >
+      <PcScreenHeader title={t('CollectionView.filter', { value1: '' })} />
       <div className="pc-filter-fields">
         {getFilterFields().map(([field, label], index) => (
           <fieldset key={field} className="pc-filter-field">

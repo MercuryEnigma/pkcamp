@@ -24,6 +24,11 @@ if (resolved.kind === 'redirect') {
       <React.StrictMode>{view}</React.StrictMode>
     )
   const open = async () => {
+    if (!route.run && route.mode === 'trade') {
+      const { ArcadeTrade } = await import('./ArcadeTrade')
+      mount(<ArcadeTrade route={route} />)
+      return
+    }
     if (!route.run) {
       const { ArcadePicker } = await import('./ArcadePicker')
       mount(<ArcadePicker route={route} />)
@@ -31,7 +36,13 @@ if (resolved.kind === 'redirect') {
     }
     if (!(await enableIsolation())) return
     const { ArcadePlayer } = await import('./ArcadePlayer')
-    mount(<ArcadePlayer gameId={route.gameId} run={route.run} />)
+    mount(
+      <ArcadePlayer
+        gameId={route.gameId}
+        run={route.run}
+        tv={route.mode === 'tv'}
+      />
+    )
   }
   void open().catch((cause) => {
     root.setAttribute('role', 'alert')

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigationGuard } from './navigationGuard'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import {
   esp32TradeDevice,
@@ -23,15 +23,9 @@ import {
 import type { TradeSidePanelProps } from './TradeSidePanel'
 import { useStorageOffline } from './useStorage'
 
-/** Props shared by every two-sided trade page. */
-export interface TradeViewProps {
-  /** Receives the box open for `initialGameId`, to reopen in its Cabin. */
-  onBack?: (box?: number) => void
-  /** Called after a trade changed what is stored. */
-  onTraded?: () => void
+interface TradeSessionOptions {
   initialGameId?: Gen3GameId
-  /** Box to open for `initialGameId`, e.g. the one open in its Cabin. */
-  initialBox?: number
+  onTraded: () => void
 }
 
 /**
@@ -39,11 +33,9 @@ export interface TradeViewProps {
  * receipt, and cancellation. Pages only lay out the result and supply its text.
  */
 export function useTradeSession({
-  onBack,
   onTraded,
   initialGameId,
-  initialBox,
-}: TradeViewProps) {
+}: TradeSessionOptions) {
   const { t } = useTranslation(['trade', 'common'] as const)
 
   const [left, setLeft] = useState<TradeSide | null>(
@@ -51,10 +43,7 @@ export function useTradeSession({
   )
   const [right, setRight] = useState<TradeSide | null>(null)
   const [busy, setBusy] = useState(false)
-  const confirmLeave = useNavigationGuard(
-    busy,
-    t('useTradeSession.cancelTheActiveTradeAndGoBack')
-  )
+  useNavigationGuard(busy, t('useTradeSession.cancelTheActiveTradeAndGoBack'))
   const [message, setMessage] = useState<string | null>(null)
   // Bumped after a completed trade so the selection panels reload their data
   // in place, keeping the box each side is viewing.
@@ -145,7 +134,7 @@ export function useTradeSession({
     } finally {
       if (abortRef.current === controller) abortRef.current = null
       setBusy(false)
-      if (storageChanged) onTraded?.()
+      if (storageChanged) onTraded()
     }
   }
 
@@ -160,27 +149,13 @@ export function useTradeSession({
     )
   }
 
-  const boxRef = useRef(initialBox)
-  const handleBoxChange = useCallback((box: number) => {
-    boxRef.current = box
-  }, [])
-
-  const handleBack = () => {
-    if (!confirmLeave()) return
-    onBack?.(boxRef.current)
-  }
-
   /** Everything a side's panel needs except its visible name. */
   const sideProps = (name: SideName): Omit<TradeSidePanelProps, 'name'> => {
     const value = name === 'left' ? left : right
     const other = name === 'left' ? right : left
-    const fromCabin =
-      value?.device === 'save-backup' && value.gameId === initialGameId
     return {
       reload,
       value,
-      initialBox: fromCabin ? initialBox : undefined,
-      onBoxChange: fromCabin ? handleBoxChange : undefined,
       other,
       disabled: busy,
       keysReady: switchKeysReady,
@@ -206,7 +181,6 @@ export function useTradeSession({
   }
 
   return {
-    initialGameId,
     viaSwitch,
     gbaSide,
     writesStorage,
@@ -217,7 +191,6 @@ export function useTradeSession({
     offline,
     startTrade,
     cancelTrade,
-    handleBack,
     sideProps,
   }
 }

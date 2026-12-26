@@ -1,3 +1,5 @@
+@import './bubbles.css';
+@import './wood.css';
 /* Site frame: every page fills the viewport edge to edge and never scrolls
    as a whole. Long content scrolls inside its own panel instead. */
 body #root {
@@ -47,11 +49,7 @@ button {
   gap: 0.65rem;
 }
 .site-start-actions .camp-dropbox-badge {
-  position: static;
   overflow: visible;
-}
-.site-start-actions .camp-source-link {
-  order: -1;
 }
 
 /* ---- Shared page board, header and body ---- */
@@ -114,9 +112,9 @@ button {
 /* ---- Start ---- */
 
 .hub-start-board {
-  /* The board shrinks with the viewport; the cartridges take what's left. */
-  --cart-ratio: 0.389;
-  --cart-extra: 1.2rem;
+  /* The board shrinks with the viewport; the game bubbles take what's left,
+     less room for their hover lift. */
+  --cart-extra: 0.5rem;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -134,7 +132,7 @@ button {
   min-height: 4rem;
   box-sizing: border-box;
   padding: 0.5rem 0.85rem;
-  border-bottom: 2px solid var(--camp-panel-border);
+  border-bottom: clamp(6px, 1.4cqmin, 12px) solid var(--camp-panel-hover);
   background: var(--camp-panel);
 }
 .hub-start-body {
@@ -155,6 +153,77 @@ button {
   line-height: 1.15;
   text-align: center;
 }
+/* The title is a wooden sign screwed to the board, edged like Camp's
+   clipboard. Its letters are cut into the wood: the fill is the groove,
+   its upper edge falls in shadow and its lower lip catches the light. */
+.hub-start-body > .hub-start-sign {
+  position: relative;
+  align-self: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.3em 1.45em 0.36em;
+  border: 1px solid var(--camp-wood-edge);
+  border-radius: 0.32em;
+  background: var(--board-wood);
+  box-shadow:
+    inset 0 2px 1px
+      color-mix(in srgb, var(--camp-on-leaf-warm) 50%, transparent),
+    inset 0 -3px 1px
+      color-mix(in srgb, var(--camp-shadow-color) 38%, transparent),
+    0 3px 0 var(--camp-wood-edge),
+    0 6px 10px color-mix(in srgb, var(--camp-shadow-color) 16%, transparent);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+/* A little grain shows through the cut, so it reads as wood, not ink. */
+.hub-start-sign > span {
+  color: color-mix(in srgb, var(--camp-on-wood) 90%, transparent);
+  text-shadow:
+    0 -0.03em 0 color-mix(in srgb, var(--camp-shadow-color) 40%, transparent),
+    0 0.04em 0 color-mix(in srgb, var(--camp-on-leaf-warm) 50%, transparent);
+}
+/* Slotted brass screws at each end. */
+.hub-start-sign::before,
+.hub-start-sign::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 0.3em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: 0 -50%;
+  background:
+    linear-gradient(
+      -35deg,
+      transparent 42%,
+      color-mix(in srgb, var(--camp-shadow-color) 70%, transparent) 42% 58%,
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 35% 30%,
+      color-mix(
+          in srgb,
+          var(--camp-on-leaf-warm) 70%,
+          var(--camp-on-leaf-accent)
+        )
+        15%,
+      var(--camp-on-leaf-accent) 50%,
+      color-mix(
+        in srgb,
+        var(--camp-on-leaf-accent) 55%,
+        var(--camp-shadow-color)
+      )
+    );
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--camp-shadow-color) 35%, transparent),
+    0 1px 1px color-mix(in srgb, var(--camp-on-leaf-warm) 45%, transparent);
+}
+.hub-start-sign::before {
+  left: 0.55em;
+}
+.hub-start-sign::after {
+  right: 0.55em;
+}
 .hub-start-carts {
   display: grid;
   flex: 1 1 0;
@@ -165,7 +234,6 @@ button {
 .hub-start-carts .game-cartridge-grid {
   width: min(100cqw, (100cqh - var(--cart-extra)) / var(--cart-ratio));
 }
-.hub-continue-without,
 .hub-primary-action,
 .hub-acquire-actions button,
 .hub-dialog button:where(:not(.camp-upload-btn, .option, .site-card)) {
@@ -182,10 +250,9 @@ button {
   align-self: center;
   width: 60%;
   margin-top: clamp(0.75rem, 2.5svh, 1.25rem);
-  padding-block: clamp(0.5rem, 1.6svh, 0.8rem);
+  padding: clamp(0.5rem, 1.6svh, 0.8rem) 1rem;
   font-weight: 700;
 }
-.hub-continue-without:hover,
 .hub-primary-action:hover,
 .hub-acquire-actions button:hover,
 .hub-dialog button:where(:not(.camp-upload-btn, .option, .site-card)):hover {
@@ -254,85 +321,176 @@ button {
 
 /* ---- Hub ---- */
 
-/* Tracks are 20% of the body each way: Arcade 40 × 80 top left, Change game
-   40 × 20 below it, Camp 60 × 60 top right, Lab 60 × 40 directly below Camp. */
+/* The map fills the body beside the zones' rail of bubbles, as in the Lab. */
+.site-body.hub-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(0.5rem, 1.3vw, 1rem);
+}
+/* Each bubble wears its zone's tint, as on that zone's own rail; a bubble
+   whose tile is highlighted lifts with it. */
+.tool-selector.hub-rail > button[data-zone='arcade'] {
+  --mode-tint: var(--cab-casing);
+  --mode-edge: var(--cab-on-marquee);
+}
+.tool-selector.hub-rail > button[data-zone='camp'] {
+  --mode-tint: var(--camp-leaf-glow);
+  --mode-edge: var(--camp-leaf-edge);
+}
+.tool-selector.hub-rail > button[data-zone='lab'] {
+  --mode-tint: var(--pc-red);
+  --mode-edge: var(--pc-red-edge);
+}
+.tool-selector.hub-rail > button[data-open] {
+  border-color: var(--glint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool-selector.hub-rail > button[data-open] {
+    scale: 1.08;
+  }
+}
+@media (max-width: 42rem), (max-height: 32rem) {
+  .site-body.hub-body {
+    padding: 0.5rem;
+  }
+  .hub-rail {
+    --tool-size: 2.5rem;
+  }
+}
+
+/* Tracks are 20% of the body each way, and the areas shrink in the rail's
+   order, Camp, Lab, Arcade: Camp, the main area, 60 × 80 on the right with
+   Change game 60 × 20 below it, Lab 40 × 60 top left, and Arcade 40 × 40
+   below the Lab. Each illustration fits its own area. */
 .hub-map {
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
   grid-template-areas:
+    'lab lab camp camp camp'
+    'lab lab camp camp camp'
+    'lab lab camp camp camp'
     'arcade arcade camp camp camp'
-    'arcade arcade camp camp camp'
-    'arcade arcade camp camp camp'
-    'arcade arcade lab lab lab'
-    'change change lab lab lab';
-}
-.hub-map-change {
-  grid-area: change;
-  justify-self: center;
-  align-self: center;
-  min-width: 8rem;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--camp-surface) 46%, transparent);
-  color: var(--camp-text);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 650;
-  text-align: center;
-  cursor: pointer;
-}
-.hub-map-change span {
-  margin-right: 0.35rem;
-}
-.hub-map-change:hover {
-  border-color: var(--camp-border-soft);
-  background: var(--camp-surface);
-  color: var(--camp-leaf-text);
+    'arcade arcade change change change';
 }
 .hub-map-arcade {
+  --zone-tint: var(--cab-casing);
+  --zone-title: var(--cab-link);
   grid-area: arcade;
 }
 .hub-map-camp {
+  --zone-tint: var(--camp-leaf);
+  --zone-title: var(--camp-leaf-text);
   grid-area: camp;
 }
 .hub-map-lab {
+  --zone-tint: var(--pc-red);
+  --zone-title: var(--pc-red-text);
   grid-area: lab;
 }
-.hub-map-camp {
-  border-color: var(--camp-leaf-edge);
-  background: linear-gradient(145deg, var(--camp-leaf-glow), var(--camp-leaf));
-  color: var(--camp-on-leaf-warm);
-  box-shadow:
-    inset 0 1px color-mix(in srgb, var(--camp-highlight) 14%, transparent),
-    0 5px 12px color-mix(in srgb, var(--camp-leaf-shadow) 28%, transparent);
+.hub-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 1.6cqmin, 0.9rem);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(0.5rem, 2cqmin, 1.25rem);
+  font: inherit;
 }
-.hub-map-camp:hover:not(:disabled) {
-  border-color: var(--camp-leaf-hover-edge);
-  background: linear-gradient(
-    145deg,
-    var(--camp-leaf-hover-glow),
-    var(--camp-leaf-hover)
-  );
-  box-shadow:
-    inset 0 1px color-mix(in srgb, var(--camp-highlight) 18%, transparent),
-    0 8px 16px color-mix(in srgb, var(--camp-leaf-shadow) 30%, transparent);
+@media (prefers-reduced-motion: no-preference) {
+  .hub-tile {
+    transition:
+      translate 220ms cubic-bezier(0.2, 1.8, 0.4, 1),
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+  .hub-tile[data-open] {
+    translate: 0 -2px;
+  }
 }
-.hub-map-camp strong {
-  font-size: clamp(2rem, 7cqmin, 4.25rem);
+.hub-tile-art {
+  width: min(48%, 10rem);
+  min-height: 0;
 }
-.hub-map-camp strong::after {
-  background: var(--camp-panel);
+.hub-map-camp .hub-tile-art {
+  width: min(52%, 15rem);
 }
-.hub-map-camp span {
-  color: color-mix(in srgb, var(--camp-on-leaf-warm) 82%, transparent);
-  font-size: clamp(0.9rem, 2.2cqmin, 1.15rem);
+.hub-map-arcade .hub-tile-art {
+  max-width: 22cqh;
 }
-.hub-map-lab {
-  background: linear-gradient(145deg, var(--camp-surface), var(--camp-panel));
+.hub-tile-sign {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 100%;
+  text-align: center;
 }
-.hub-map-arcade:disabled {
-  filter: saturate(0.55);
+/* Keep the labels aligned when the two smaller tiles sit side by side. */
+@media (max-aspect-ratio: 4 / 5) {
+  .hub-map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, auto) minmax(0, auto) auto;
+    grid-template-areas:
+      'camp camp'
+      'lab arcade'
+      'change change';
+    align-content: center;
+    gap: clamp(1.25rem, 5cqmin, 3rem) clamp(0.5rem, 2cqmin, 1.5rem);
+  }
+  .hub-tile {
+    padding-block: clamp(0.75rem, 5cqmin, 2.5rem);
+  }
+  .hub-tile-art {
+    width: min(65%, 10rem);
+  }
+  .hub-tile-sign {
+    min-height: 3.4em;
+  }
+}
+.hub-tile-sign strong {
+  font-size: clamp(1.1rem, 3.6cqmin, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.hub-tile-sign span {
+  max-width: 24ch;
+  color: var(--camp-muted);
+  font-size: clamp(0.8rem, 2cqmin, 1rem);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.hub-tile[data-open] .hub-tile-sign strong {
+  color: color-mix(in srgb, var(--zone-title) 70%, var(--camp-text));
+}
+
+/* Change game: Start's stretched bubble (bubbles.css), holding the
+   current cartridge. */
+.hub-map-change {
+  grid-area: change;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  place-self: center;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  width: min(100%, 22rem);
+  min-height: 3.25rem;
+  padding: 0.55rem 1.25rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.hub-map-change .game-cartridge-icon {
+  flex: none;
+  width: 2.1rem;
+  height: auto;
 }
 
 .hub-dialog {
@@ -394,30 +552,8 @@ button {
   .hub-dialog--setup .hub-source-label {
     margin: 0.75rem 0;
   }
-  .hub-start-board {
-    /* Two columns, three rows (see gameCartridge.css). */
-    --cart-ratio: 0.875;
-    --cart-extra: 2.4rem;
-  }
   .hub-start-footer {
     align-items: flex-start;
-  }
-  .hub-map {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      'camp camp'
-      'arcade lab'
-      'change change';
-    align-content: start;
-    height: auto;
-  }
-  .hub-map-camp {
-    aspect-ratio: 2 / 1;
-  }
-  .hub-map-arcade,
-  .hub-map-lab {
-    aspect-ratio: 1;
   }
 }
 
@@ -458,31 +594,17 @@ button {
   .hub-start-body > h1 {
     margin-bottom: 0.5rem;
   }
-  .hub-start-carts {
-    flex: 1 0 auto;
-    min-height: 0;
-    container-type: normal;
-  }
-  .hub-start-carts .game-cartridge-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.5rem;
-    width: 100%;
-  }
-  .hub-start-carts .game-cartridge {
-    grid-column: auto;
-    width: 100%;
-  }
   .hub-continue-without {
     margin-top: 0.5rem;
   }
-  .hub-map .site-card {
-    gap: 0.3rem;
-    padding: 0.5rem;
+  .hub-tile-sign {
+    min-height: 0;
   }
-  .hub-map .site-card strong {
-    font-size: clamp(1.1rem, 6cqmin, 1.8rem);
+  .hub-tile-sign span {
+    display: none;
   }
-  .hub-map .site-card strong::after {
-    margin-top: 0.25rem;
+  .hub-map-change {
+    min-height: 2.5rem;
+    padding-block: 0.35rem;
   }
 }

@@ -1,11 +1,12 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '../../../services/i18n'
-import { useState } from 'react'
-import { OptionGroup } from '../../hub/OptionGroup'
+import { useAppNavigation } from '../../context/appNavigation'
+import { routeHref, type SettingsTab } from '../../routing'
 import { Panel } from '../../hub/Panel'
 import type { Gen3GameId } from '../../../services/saveLibrary'
 import { GbLinkFirmwareSettings } from '../GbLinkFirmwareSettings'
-import { useConfirmNavigation } from '../navigationGuard'
+import { useStorageProvider, useStorageOffline } from '../useStorage'
 import {
   CabinBackupCard,
   CabinPicker,
@@ -16,13 +17,14 @@ import {
   ThemePicker,
   BackupStatusCard,
 } from '../SettingsSections'
-import { useSettingsForm, type SettingsTab } from '../useSettingsForm'
+import { useSettingsForm } from '../useSettingsForm'
 import { ArcadeControlsSettings, ArcadeSkinSettings } from './ArcadeSettings'
 import { AdventureSettings } from './AdventureSettings'
 import { LabCollectionData } from './LabCollectionData'
+import { PcScreenHeader } from './PcScreenHeader'
+import { PcTabs } from './PcTabs'
+import { pcTabPanel } from './pcTabPanel'
 import './labSettings.css'
-
-export type { SettingsTab }
 
 const getTabs = (): ReadonlyArray<{
   id: SettingsTab
@@ -40,129 +42,65 @@ const getTabs = (): ReadonlyArray<{
   { id: 'arcade-skin', label: i18n.t('settings:LabSettings.arcadeSkin') },
 ]
 
-/** Every site setting, in tabs. Settings logic lives in `useSettingsForm`. */
-export function LabSettings({
-  tab,
-  gameId,
-  onTabChange,
-}: {
-  /** The tab named by the URL. */
-  tab: SettingsTab
-  gameId: Gen3GameId | null
-  onTabChange: (tab: SettingsTab) => void
-}) {
+type SettingsProps = { tab: SettingsTab; gameId: Gen3GameId | null }
+
+export function LabSettings({ tab: active, gameId }: SettingsProps) {
+  const { provider } = useStorageProvider()
+  const offline = useStorageOffline()
+  const { navigate } = useAppNavigation()
   const { t } = useTranslation(['settings', 'arcade', 'common'] as const)
 
-  const confirmLeave = useConfirmNavigation()
-  const form = useSettingsForm({
-    initialTab: tab,
-    initialCabin: gameId ?? undefined,
-    savedMessage: t('LabSettings.settingsSaved'),
-  })
-  const { selectedCabin, offline, message } = form
-  const active = form.tab
   const tabs = getTabs()
   const activeLabel = tabs.find((item) => item.id === active)?.label ?? ''
   const settingsLabel = t('common:actions.settings')
 
-  // A link such as the Dropbox badge can change the tab while this is open.
-  const [shownTab, setShownTab] = useState(tab)
-  if (shownTab !== tab) {
-    setShownTab(tab)
-    form.setTab(tab)
+  const panelId = useId()
+  const intros: Partial<Record<SettingsTab, string>> = {
+    backups: t('LabSettings.manageTheSaveBackupForEachGame'),
+    appearance: t('LabSettings.chooseColorsAndHowPokeMonAppear'),
+    storage: t(
+      'LabSettings.whereYourBackupsCampingPokeMonCollectionsAndSettingsAre'
+    ),
+    'arcade-controls': t('arcade:actions.rebindHint'),
   }
+  const intro = intros[active]
 
-  const choose = (next: SettingsTab) => {
-    if (next === active) return
-    if ((active === 'hardware' || active === 'backups') && !confirmLeave())
-      return
-    onTabChange(next)
+  const choose = (tab: SettingsTab) => {
+    if (tab !== active) {
+      navigate(routeHref('lab', { gameId, mode: 'settings', tab }), {
+        replace: true,
+      })
+    }
   }
 
   return (
-    <div className="settings-page">
-      <header className="lab-settings-mobile-heading">
-        <h2>{activeLabel}</h2>
-        <label className="lab-settings-tab-picker">
-          <span aria-hidden="true">…</span>
-          <select
-            aria-label={settingsLabel}
-            value={active}
-            onChange={(event) => choose(event.target.value as SettingsTab)}
-          >
-            {tabs.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
-      <OptionGroup
-        label={settingsLabel}
-        layout="rail"
-        options={tabs.map(({ id, label }) => [id, label] as const)}
-        value={active}
-        onChange={choose}
-      />
+    <div className="settings-page pc-screen-body">
+      <PcScreenHeader title={settingsLabel}>
+        <PcTabs
+          label={settingsLabel}
+          options={tabs.map(({ id, label }) => [id, label] as const)}
+          value={active}
+          onChange={choose}
+          panelId={panelId}
+        />
+      </PcScreenHeader>
       <Panel
         className="lab-settings-workstation"
         resetScrollOn={active}
         label={activeLabel}
+        {...pcTabPanel(panelId, active)}
       >
-        <header className="lab-settings-heading">
-          <h2>{activeLabel}</h2>
-          {active === 'backups' && (
-            <p>{t('LabSettings.manageTheSaveBackupForEachGame')}</p>
-          )}
-          {active === 'appearance' && (
-            <p>{t('LabSettings.chooseColorsAndHowPokeMonAppear')}</p>
-          )}
-          {active === 'storage' && (
-            <p>
-              {t(
-                'LabSettings.whereYourBackupsCampingPokeMonCollectionsAndSettingsAre'
-              )}
-            </p>
-          )}
-          {active === 'arcade-controls' && (
-            <p>{t('arcade:actions.rebindHint')}</p>
-          )}
-        </header>
+        {intro && <p className="pc-screen-intro">{intro}</p>}
 
-        {active === 'backups' && (
-          <div className="lab-settings-backup">
-            <div className="lab-settings-module lab-settings-cabin">
-              <CabinPicker form={form} />
-            </div>
-            {selectedCabin === 'campsites' ? (
-              <>
-                <CampsitesStatusCard form={form} />
-                <CampsitesCard form={form} />
-              </>
-            ) : (
-              <>
-                <BackupStatusCard form={form} gameId={selectedCabin} />
-                <CabinBackupCard form={form} gameId={selectedCabin} />
-              </>
-            )}
-          </div>
+        {(active === 'backups' ||
+          active === 'appearance' ||
+          active === 'storage') && (
+          <SettingsFormPanel
+            key={`${active}:${provider.id}:${gameId ?? ''}`}
+            active={active}
+            gameId={gameId}
+          />
         )}
-
-        {active === 'appearance' && (
-          <div className="lab-settings-appearance">
-            <ThemePicker form={form} />
-            <SpriteSourcePicker form={form} />
-          </div>
-        )}
-
-        {active === 'storage' && (
-          <div className="lab-settings-data">
-            <DataStorageControls form={form} />
-            <LabCollectionData offline={offline} />
-          </div>
-        )}
-
         {active === 'hardware' && (
           <div className="lab-settings-hardware">
             <GbLinkFirmwareSettings />
@@ -180,10 +118,64 @@ export function LabSettings({
               {t('LabSettings.dropboxIsUnreachableYourDataIsReadOnlyUntilIt')}
             </p>
           )}
-        {message && active !== 'backups' && (
-          <p className="camp-status">{message}</p>
-        )}
       </Panel>
     </div>
+  )
+}
+
+/** Only tabs that edit stored settings need a draft or a save guard. */
+function SettingsFormPanel({
+  active,
+  gameId,
+}: {
+  active: 'backups' | 'appearance' | 'storage'
+  gameId: Gen3GameId | null
+}) {
+  const { t } = useTranslation('settings')
+  const form = useSettingsForm({
+    includeBackups: active === 'backups',
+    initialCabin: gameId ?? undefined,
+    savedMessage: t('LabSettings.settingsSaved'),
+  })
+  const { selectedCabin, offline, message } = form
+  return (
+    <>
+      {active === 'backups' && (
+        <div className="lab-settings-backup">
+          <div className="lab-settings-module lab-settings-cabin">
+            <CabinPicker form={form} />
+          </div>
+          {selectedCabin === 'campsites' ? (
+            <>
+              <CampsitesStatusCard form={form} />
+              <CampsitesCard form={form} />
+            </>
+          ) : (
+            <>
+              <BackupStatusCard form={form} gameId={selectedCabin} />
+              <CabinBackupCard form={form} gameId={selectedCabin} />
+            </>
+          )}
+        </div>
+      )}
+
+      {active === 'appearance' && (
+        <div className="lab-settings-appearance">
+          <ThemePicker form={form} />
+          <SpriteSourcePicker form={form} />
+        </div>
+      )}
+
+      {active === 'storage' && (
+        <div className="lab-settings-data">
+          <DataStorageControls form={form} />
+          <LabCollectionData offline={offline} />
+        </div>
+      )}
+
+      {message && active !== 'backups' && (
+        <p className="camp-status">{message}</p>
+      )}
+    </>
   )
 }

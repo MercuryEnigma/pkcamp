@@ -2,16 +2,9 @@ import { i18n } from '../i18n'
 /**
  * Public adapter boundary for reading Pokemon save files.
  *
- * FOLLOW-UP: there is no real backend yet. The long-term plan is to fork
- * PKHeX.Core / PKHeX.Facade (see
- * https://github.com/arleypadua/PKHeX.Everywhere/tree/main/src/PKHeX.Facade)
- * and compile it to WASM via .NET tooling, then implement
- * `PokemonSaveBackend` (backend.ts) against it. That is out of scope here.
- * This module defines the contract such a backend must satisfy, plus the
- * normalized-type public API (types.ts) that the rest of the app should code
- * against — nothing in this file's public surface should need to change when
- * the real backend lands, only the `backend` passed into
- * `initializePokemonSaveAdapter`.
+ * initializePokemonSaveAdapter accepts a PokemonSaveBackend. The app supplies
+ * pkhexWasmBackend.ts and tests can supply mockBackend.ts. Both expose the
+ * same normalized models from types.ts to the rest of the app.
  */
 
 import type { PokemonSaveBackend } from './backend.ts'

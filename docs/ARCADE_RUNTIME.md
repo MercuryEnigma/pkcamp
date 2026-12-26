@@ -6,31 +6,23 @@ not final browser support. Private ROMs and saves are not fixtures.
 
 ## Running the browser checks
 
-The checks drive headless Chrome through Playwright against a production
-build. Start a preview server in one terminal and run them from another:
+Run `npm run test:browser` to build the site and run all browser tests.
+To run only [Arcade](../tests/browser/arcade.test.mjs) after a build, use
+`node --test tests/browser/arcade.test.mjs`. The suite starts its own Vite
+preview server. It covers first-visit isolation, returning to the main app,
+cartridge selection, booting mGBA with a generated test ROM, responsive
+layout and fullscreen. A simulated core and controller make pause, save,
+remapping and disconnect checks repeatable.
 
-```sh
-npm run build && npm run preview -- --host 127.0.0.1
-npm run verify:arcade
-```
+Optional environment variables
 
-`verify-arcade-bootstrap` repeats 20 fresh first visits and checks isolation,
-refresh, and that the main app stays outside the worker. `verify-game-choose`
-covers the five Start cartridges, direct Arcade entry, Exit, and an invalid `?game=`.
-`verify-arcade-layout` checks overflow, the 3:2 display, 44-pixel touch targets,
-desktop control alignment, and the three menu views at seven viewports.
-
-Optional environment variables:
-
-- `ARCADE_ROM`, `ARCADE_SAVE`: paths to your own `.gba` and `.sav`. With
-  `ARCADE_ROM` set, the chooser check also boots the real core; without it,
-  that step prints `SKIP`. Files stay in a temporary browser profile.
-- `ARCADE_GAME`: the game to open (default `ruby`).
-- Set `ARCADE_HACK_ROM` to a local patched `.gba` to exercise upload and replay
-  with that game. By default the check uses a small generated ROM.
-- `ARCADE_BASE_URL`: another server, such as a deployment
-  (default `http://127.0.0.1:4173/pkcamp/`).
-- `ARCADE_BROWSER_CHANNEL`: the Playwright browser channel (default `chrome`).
+- `ARCADE_ROM` and `ARCADE_SAVE` point to your own local `.gba` and `.sav`.
+  Setting `ARCADE_ROM` adds a boot and pause test. The save is optional.
+- `ARCADE_GAME` selects the player game (default `ruby`).
+- `ARCADE_HACK_ROM` selects a local patched `.gba` for upload and replay
+  in place of the small generated ROM.
+- `ARCADE_BROWSER_CHANNEL` selects the Playwright browser channel for all
+  suites (default `chrome`).
 
 ## 2026-10-17 local production build
 
@@ -64,7 +56,7 @@ commit button it replaced; the same complete-snapshot check now gates sync.
 All runs used `npm run build` + `vite preview` and headless Chrome, with the
 player-owned `Pokemon Ruby.gba` (AXVE, 16 MiB) and a 131,072-byte save from
 the gitignored `src/assets/saves/`. Neither is committed. The scripts used
-then lived outside the repository; `scripts/verify-arcade-*.mjs` replaces them.
+then lived outside the repository. Current tests cover the flows described above.
 
 - **Save callback.** mGBA ignores `addCoreCallbacks` until a core exists, and
   every `loadGame` creates a new core. The adapter now registers after each

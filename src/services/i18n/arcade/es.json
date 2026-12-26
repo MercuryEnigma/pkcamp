@@ -107,7 +107,6 @@
     "soundOff": "Sonido desactivado",
     "speed": "Velocidad ×{{next}}",
     "closeGuide": "Cerrar guía",
-    "chooseSpecies": "Elige un Pokémon para ver sus datos en la ROM.",
     "unavailableInThisBrowser": "No disponible en este navegador",
     "playing": "Jugando",
     "readyToPlay": "Listo para jugar",
@@ -166,6 +165,17 @@
     "gbaControls": "Controles de GBA"
   },
   "SkinManager": {
+    "cover": "Carcasa",
+    "covers": {
+      "ruby": "Magma rubí",
+      "sapphire": "Vapor zafiro",
+      "emerald": "Cristal esmeralda",
+      "fairy": "Música lunar",
+      "crimson": "Rojo carmesí",
+      "pine": "Verde pino",
+      "aqua": "Azul agua",
+      "electric": "Amarillo eléctrico"
+    },
     "controllerSkins": "Diseños de controles",
     "confirm": "¿Eliminar?",
     "importDeltaSkin": "Importar diseño Delta…",
@@ -236,6 +246,22 @@
     "title": "Modo TV",
     "exit": "Salir del modo TV",
     "instructions": "Abre el Centro de control → Duplicar pantalla → Elige tu televisor.",
-    "dismiss": "Cerrar"
+    "dismiss": "Cerrar",
+    "needsController": "El modo TV se juega con un mando Bluetooth."
+  },
+  "trade": {
+    "title": "Intercambiar",
+    "offerTitle": "Elige un Pokémon para ofrecer",
+    "offerStep": "Ofrecer",
+    "partnerTitle": "Intercambiar con…",
+    "next": "Siguiente",
+    "change": "Cambiar",
+    "offering": "Ofreces",
+    "changeOffer": "Elegir otro Pokémon para ofrecer",
+    "changePartner": "Elegir otro destino de intercambio",
+    "hackBlocked": "Un $t(common:storage.romHack) no puede intercambiar. Elige primero una aventura original.",
+    "noSave": "Guarda en el juego para intercambiar desde esta aventura.",
+    "receiving": "Recibes",
+    "chosenOnConsole": "Se elige en la otra consola."
   }
 }

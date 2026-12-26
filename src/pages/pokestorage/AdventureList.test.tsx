@@ -33,32 +33,20 @@ it.each(['loading', 'ready'])(
       />
     )
     const lab = renderToStaticMarkup(
-      <LabMenu
-        gameId="emerald"
-        blocked
-        loading={status === 'loading'}
-        onBack={click}
-        onSelectCollections={click}
-        onSelectTransporter={click}
-        onSelectResearch={click}
-        onSelectSettings={click}
-        onSelectNews={click}
-      />
+      <LabMenu active={null} unavailable onSelect={click} onOpen={click} />
     )
-    for (const menu of [hub, lab]) {
-      if (status === 'loading') {
-        expect(menu).toContain('Preparing…')
-        expect(menu).not.toContain('This adventure is incompatible.')
-      } else {
-        expect(menu).toContain('This adventure is incompatible.')
-        expect(menu).not.toContain('Preparing…')
-      }
+    if (status === 'loading') {
+      expect(hub).toContain('Preparing…')
+      expect(hub).not.toContain('This adventure is incompatible.')
+    } else {
+      expect(hub).toContain('This adventure is incompatible.')
+      expect(hub).not.toContain('Preparing…')
     }
     expect(hub).toMatch(/hub-map-camp"[^>]*disabled/)
     expect(hub).not.toMatch(/hub-map-(arcade|lab)"[^>]*disabled/)
-    expect(lab).toMatch(/lab-menu-pc"[^>]*disabled/)
-    expect(lab).toMatch(/lab-menu-transporter">/)
-    expect(lab).not.toMatch(/lab-menu-settings"[^>]*disabled/)
+    expect(lab).toMatch(/aria-label="Collections"[^>]*disabled/)
+    expect(lab).toContain('Transporter')
+    expect(lab).not.toMatch(/aria-label="Settings"[^>]*disabled/)
   }
 )
 

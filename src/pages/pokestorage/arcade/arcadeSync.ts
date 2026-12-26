@@ -172,9 +172,7 @@ export function exitDecision(state: SyncState, running: boolean): ExitDecision {
       download,
     }) as const
   if (state.status === 'conflict' && state.pending) {
-    return warn(
-      i18n.t('arcade:arcadeSync.campChangedElsewhere')
-    )
+    return warn(i18n.t('arcade:arcadeSync.campChangedElsewhere'))
   }
   if (state.status === 'failed' && state.pending) {
     return warn(

@@ -28,6 +28,7 @@ import { StorageBoxPreviews } from './StorageBoxPreviews'
 export function StorageGrid({
   label,
   title,
+  titleControl,
   source,
   gameId,
   slots = [],
@@ -37,14 +38,13 @@ export function StorageGrid({
   onNext,
   onSlot,
   boxNavigation,
-  boxSelection,
-  toolbar,
   matches,
 }: {
   /** Accessible name of the panel, e.g. "Save" or "Camp Site". */
   label: string
   /** The pill: "Box 1", "Party", "Camp 1". */
   title: string
+  titleControl?: ReactNode
   /** A visual cue for the save cartridge or the Camp Sites. */
   source: 'save' | 'camp'
   gameId?: Gen3GameId | null
@@ -54,17 +54,11 @@ export function StorageGrid({
   onPrevious?: () => void
   onNext?: () => void
   onSlot?: (slot: number) => void
-  toolbar?: ReactNode
   matches?: (pokemon: NonNullable<SaveSlot>) => boolean
   boxNavigation?: {
     boxes: readonly BoxNode[]
     current: number
     matchCounts?: readonly number[]
-    onSelect: (box: number) => void
-  }
-  boxSelection?: {
-    boxes: readonly BoxNode[]
-    selected: ReadonlySet<number>
     onSelect: (box: number) => void
   }
 }) {
@@ -86,7 +80,6 @@ export function StorageGrid({
   const currentBoxButton = useRef<HTMLButtonElement>(null)
   const overview = showBoxes ? boxNavigation : undefined
   const overviewOpen = Boolean(overview)
-  const boxPreviews = boxSelection ?? overview
 
   useLayoutEffect(() => {
     if (overviewOpen) currentBoxButton.current?.focus()
@@ -98,19 +91,12 @@ export function StorageGrid({
   }
 
   return (
-    <Panel
-      label={label}
-      className={
-        boxSelection
-          ? 'storage-grid storage-grid--box-selection'
-          : 'storage-grid'
-      }
-    >
+    <Panel label={label} className="storage-grid">
       <div className="storage-grid-nav">
         <button
           type="button"
           aria-label={t('common:storage.previous', { label: label })}
-          disabled={Boolean(boxPreviews) || !onPrevious}
+          disabled={Boolean(overview) || !onPrevious}
           onClick={onPrevious}
         >
           <span aria-hidden="true">◀</span>
@@ -143,44 +129,42 @@ export function StorageGrid({
               <span className="storage-grid-chevron" aria-hidden="true" />
             </button>
           ) : (
-            title
+            (titleControl ?? title)
           )}
         </h2>
         <span className="storage-grid-counterweight" aria-hidden="true" />
         <button
           type="button"
           aria-label={t('common:storage.next', { label: label })}
-          disabled={Boolean(boxPreviews) || !onNext}
+          disabled={Boolean(overview) || !onNext}
           onClick={onNext}
         >
           <span aria-hidden="true">▶</span>
         </button>
       </div>
-      {toolbar}
       <div className="storage-grid-body">
         <div
           className={
-            boxPreviews ? 'storage-slots storage-slots--boxes' : 'storage-slots'
+            overview ? 'storage-slots storage-slots--boxes' : 'storage-slots'
           }
           style={
-            boxPreviews &&
-            ({ '--box-count': boxPreviews.boxes.length } as CSSProperties)
+            overview &&
+            ({ '--box-count': overview.boxes.length } as CSSProperties)
           }
           id={gridId}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && overview) closeOverview()
           }}
         >
-          {boxPreviews ? (
+          {overview ? (
             <StorageBoxPreviews
-              boxes={boxPreviews.boxes}
-              current={overview?.current}
+              boxes={overview.boxes}
+              current={overview.current}
               currentRef={currentBoxButton}
-              matchCounts={overview?.matchCounts}
-              selected={boxSelection?.selected}
+              matchCounts={overview.matchCounts}
               onSelect={(index) => {
-                if (index !== overview?.current) boxPreviews.onSelect(index)
-                if (overview) closeOverview()
+                if (index !== overview.current) overview.onSelect(index)
+                closeOverview()
               }}
             />
           ) : (

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { PopoverMenu } from '../../hub/PopoverMenu'
+import { MoreMenu } from '../MoreMenu'
 
 /** Search, Filter, and Sort for one storage area shown on the Camp page. */
 export interface StorageToolTarget {
@@ -18,20 +18,7 @@ export function StorageToolsMenu({
 }) {
   const { t } = useTranslation('camp')
   return (
-    <PopoverMenu
-      label={t('StorageOrganize.tools')}
-      className="camp-upload-btn camp-tools-button"
-      placement="above"
-      button={
-        <svg viewBox="0 0 24 12" aria-hidden="true" focusable="false">
-          <g fill="currentColor">
-            <circle cx="4" cy="6" r="2.5" />
-            <circle cx="12" cy="6" r="2.5" />
-            <circle cx="20" cy="6" r="2.5" />
-          </g>
-        </svg>
-      }
-    >
+    <MoreMenu>
       {targets.map(({ label, onSearch, onFilter, onSort }) => {
         const item = (name: string, action: () => void) => (
           <button type="button" role="menuitem" onClick={action}>
@@ -51,6 +38,6 @@ export function StorageToolsMenu({
           </div>
         )
       })}
-    </PopoverMenu>
+    </MoreMenu>
   )
 }

@@ -1,0 +1,24 @@
+/* Planed wood with a soft sheen and fine grain, shared by Camp's clipboard
+   and the sign over Start's game choices. */
+:where(.camp-page, .hub-start-sign) {
+  --board-wood:
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--camp-on-leaf-warm) 20%, transparent),
+      transparent 40%,
+      color-mix(in srgb, var(--camp-shadow-color) 8%, transparent)
+    ),
+    repeating-linear-gradient(
+      3deg,
+      color-mix(in srgb, var(--camp-shadow-color) 5%, transparent) 0 1px,
+      transparent 1px 5px
+    ),
+    repeating-linear-gradient(
+      178deg,
+      var(--camp-wood-grain),
+      var(--camp-wood-light) 9px,
+      var(--camp-wood-grain) 17px,
+      color-mix(in srgb, var(--camp-wood-grain) 65%, var(--camp-wood-edge)) 19px,
+      var(--camp-wood-grain) 29px
+    );
+}

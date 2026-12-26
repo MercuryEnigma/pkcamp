@@ -1,9 +1,3 @@
-.tool-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  height: 100%;
-}
 .tool-columns {
   display: flex;
   flex: 1;
@@ -15,19 +9,21 @@
 }
 .lab-unsupported-tool.site-panel {
   flex: 1;
-  height: 100%;
-  background: var(--pc-screen);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .lab-unsupported-warning {
   padding: 0.75rem 1rem;
-  border: 1px solid var(--camp-danger);
+  border: 1px solid var(--pc-danger-text);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--camp-danger) 10%, var(--camp-surface));
-  color: var(--camp-danger-text);
+  background: color-mix(in srgb, var(--pc-danger-text) 10%, var(--pc-paper));
+  color: var(--pc-danger-text);
   font-weight: 700;
 }
 
-@media (max-width: 42rem) {
+@container (max-width: 40rem) {
   .tool-columns {
     flex-direction: column;
     overflow: auto;
@@ -35,5 +31,62 @@
   .tool-columns > .site-panel {
     flex: none;
     overflow: visible;
+  }
+  /* The columns scroll as one here, so the bar pins to their bottom edge. */
+  .tool-columns .camp-gba-task > .camp-local-actions {
+    bottom: 0;
+  }
+  /* Two keys a row; a long label wraps onto a second line. */
+  .tool-page .tool-columns .option-group--grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  }
+}
+
+/* A tool's choices stay compact: short labels share a row of small keys
+   rather than towering over the instructions beside them. */
+.tool-columns .option-group--grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+}
+.tool-columns .option-group--grid .option {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+.tool-columns .camp-gba-steps {
+  line-height: 1.4;
+}
+
+/* The task fills its panel and keeps its action bar at the bottom. When the
+   steps run long the bar stays pinned in view while they scroll beneath it. */
+.tool-columns .camp-gba-task {
+  flex: 1 0 auto;
+}
+.tool-columns .camp-gba-task > .camp-local-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--tool-pad, 0px));
+  z-index: 1;
+  margin: auto calc(-1 * var(--tool-pad, 0px)) calc(-1 * var(--tool-pad, 0px));
+  padding: 0.5rem var(--tool-pad, 0px);
+  border-top: 1px solid var(--pc-screen-line);
+  background: var(--pc-paper);
+}
+/* Anything said after the action (a status, a question) sits above the
+   bar's closing padding instead of under it. */
+.tool-columns .camp-gba-task > .camp-local-actions:not(:last-child) {
+  margin-bottom: 0;
+}
+
+/* Short screens (a laptop with toolbars, a phone on its side) trade breathing
+   room for the steps. */
+@container (max-height: 34rem) or (max-width: 40rem) {
+  .pc-screen .tool-columns > .site-panel {
+    gap: 0.5rem;
+  }
+  .tool-columns .camp-gba-task {
+    gap: 0.35rem;
+  }
+  .tool-columns :is(.camp-gba-steps, .site-panel p) {
+    font-size: 0.875rem;
+    line-height: 1.35;
   }
 }

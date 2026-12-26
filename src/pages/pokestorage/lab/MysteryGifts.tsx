@@ -7,7 +7,10 @@ import {
   getMysteryGifts,
 } from '../../../services/mysteryGift/gifts'
 import { openSwitchGift } from '../../../services/mysteryGift/switchGift'
-import { esp32TradeDevice, gbLinkTradeDevice } from '../../../services/tradeDevice'
+import {
+  esp32TradeDevice,
+  gbLinkTradeDevice,
+} from '../../../services/tradeDevice'
 import type {
   GiftDecision,
   GiftLink,
@@ -18,7 +21,7 @@ import type {
 import { gbLinkErrorMessage } from '../gbLinkTask'
 import { useNavigationGuard } from '../navigationGuard'
 import { OptionGroup } from '../../hub/OptionGroup'
-import { ToolPage } from './ToolPage'
+import { ToolPage, type ToolHeading } from './ToolPage'
 
 const getTargets = (): readonly (readonly [GiftTarget, string])[] => [
   ['gba', 'GBA'],
@@ -74,9 +77,7 @@ interface Message {
 }
 
 function statusMessage(status: GiftStatus, target: GiftTarget): Message | null {
-  const who =
-    status.player?.name ||
-    getConsole()[target]
+  const who = status.player?.name || getConsole()[target]
   switch (status.stage) {
     case 'open':
       return { headline: getWhere()[target] }
@@ -127,9 +128,7 @@ function statusMessage(status: GiftStatus, target: GiftTarget): Message | null {
 }
 
 function resultMessage(result: GiftResult, target: GiftTarget): Message {
-  const who =
-    result.player?.name ||
-    getConsole()[target]
+  const who = result.player?.name || getConsole()[target]
   const name =
     result.event?.label ?? i18n.t('mystery-gifts:MysteryGifts.wonderCard')
   switch (result.outcome) {
@@ -216,7 +215,7 @@ const describeError = (cause: unknown) =>
   )
 
 /** Sends one of PkCamp's Mystery Gifts to a GBA (GB-Link) or the Switch (ESP32). */
-export function MysteryGifts() {
+export function MysteryGifts({ heading }: { heading: ToolHeading }) {
   const { t } = useTranslation(['mystery-gifts', 'common', 'services'] as const)
 
   const [target, setTarget] = useState<GiftTarget>(() =>
@@ -383,9 +382,7 @@ export function MysteryGifts() {
     // The browser owns its chooser. Keep this attempt busy until it settles.
     if (!link) {
       setMessage({
-        headline: t(
-          'common:status.cancellingDeviceChooser'
-        ),
+        headline: t('common:status.cancellingDeviceChooser'),
       })
       return
     }
@@ -405,6 +402,7 @@ export function MysteryGifts() {
 
   return (
     <ToolPage
+      heading={heading}
       label={t('MysteryGifts.chooseYourHardware')}
       options={getTargets()}
       value={target}
@@ -422,10 +420,10 @@ export function MysteryGifts() {
             )
           : undefined
       }
+      choicesTitle={t('MysteryGifts.chooseAGift')}
       choices={
         <>
-          <p>{getGames()[target]}</p>
-          <h2>{t('MysteryGifts.chooseAGift')}</h2>
+          <p className="pc-screen-intro">{getGames()[target]}</p>
           <OptionGroup
             label={t('MysteryGifts.chooseAGift')}
             layout="grid"
@@ -448,9 +446,9 @@ export function MysteryGifts() {
       }
       task={
         <div className="camp-gba-task">
-          <p className="camp-gba-task-title">
+          <h2 className="camp-gba-task-title">
             {t('MysteryGifts.send', { label: gift.label })}
-          </p>
+          </h2>
           <ol className="camp-gba-steps">
             {getSteps()[target].map((step) => (
               <li key={step}>{step}</li>

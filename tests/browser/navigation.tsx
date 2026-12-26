@@ -10,7 +10,10 @@ import {
 import { CampPage } from '../../src/pages/pokestorage/camp/CampPage'
 import { activeGame } from '../../src/services/activeGame'
 import { DropboxBadge } from '../../src/pages/pokestorage/DropboxBadge'
-import { useSpriteResolver } from '../../src/pages/pokestorage/useStorage'
+import {
+  useSpriteResolver,
+  useSpriteStartup,
+} from '../../src/pages/pokestorage/useStorage'
 import { storage } from '../../src/services/storage'
 import { dropboxAccount } from '../../src/services/storage/dropbox'
 import {
@@ -40,14 +43,28 @@ export function SpriteConsumer({ id }: { id: string }) {
   return <output data-testid={id}>{resolver.sourceId}</output>
 }
 export function Harness() {
+  useSpriteStartup()
   const [mode, setMode] = useState('idle')
   const [opened, setOpened] = useState(0)
   const [saveReady, setSaveReady] = useState(false)
   const confirmLeave = useConfirmNavigation()
+  const leaveCamp = () => {
+    if (confirmLeave()) setMode('idle')
+  }
   const uploadDraft = async (file: File) => {
     await activeGame.select('emerald', storage, adapter)
     await activeGame.replaceSave(new Uint8Array(await file.arrayBuffer()))
-    activeGame.movePokemon({ box: 0, slot: 0 }, { box: 0, slot: 1 })
+    const { save, camp } = activeGame.getSnapshot()
+    if (!save || !camp) throw new Error('Missing Camp fixture')
+    const sites = camp.sites.map((site) => [...site])
+    sites[1][7] = {
+      id: 'camp-fixture',
+      fileName: 'egg.pk3',
+      bytes: adapter.exportPokemonFile(save.boxes[0].slots[2]!),
+      importedAt: new Date().toISOString(),
+    }
+    await activeGame.replaceCamp({ ...camp, sites })
+    activeGame.movePokemon({ box: 0, slot: 0 }, { box: 1, slot: 5 })
     setSaveReady(true)
   }
   return (
@@ -56,7 +73,7 @@ export function Harness() {
       <button onClick={() => setMode('trade')}>Active trade</button>
       <button onClick={() => setMode('hidden')}>Hidden Lab</button>
       <button onClick={() => setMode('idle')}>Idle</button>
-      <button onClick={() => setMode('save')}>Save viewer</button>
+      <button onClick={() => setMode('save')}>Camp draft</button>
       <Blocker active={mode === 'dirty'} message="Unsaved edits" />
       <Blocker active={mode === 'trade'} message="Active trade" />
       <NavigationScopeProvider value={false}>
@@ -83,13 +100,7 @@ export function Harness() {
               if (file) void uploadDraft(file)
             }}
           />
-          {saveReady && (
-            <CampPage
-              onBack={() => {
-                if (confirmLeave()) setMode('idle')
-              }}
-            />
-          )}
+          {saveReady && <CampPage onOpenMap={leaveCamp} onBack={leaveCamp} />}
         </section>
       )}
     </>

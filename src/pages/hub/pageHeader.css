@@ -1,42 +1,30 @@
-/* The shared page header: Back and the game on the light side, then a diagonal
-   edge into the page name and the GitHub, language and Dropbox buttons. */
 .site-page-actions {
   display: flex;
   gap: 0.65rem;
 }
 .site-page-actions .camp-dropbox-badge {
-  position: static;
   overflow: visible;
-}
-.site-page-actions .camp-source-link {
-  order: -1;
 }
 
 .site-page-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   flex: none;
   align-items: stretch;
   background: var(--camp-panel);
 }
-.site-page-back {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.85rem 1.25rem;
-  border: 0;
-  background: transparent;
-  color: var(--camp-text);
-  font-weight: 700;
-  cursor: pointer;
+:is(.site-page-actions, .site-start-actions) .camp-language-code {
+  transform: translate(15%, 30%);
+  -webkit-text-stroke: 3px var(--camp-leaf);
 }
-.site-page-back:hover {
-  background: var(--camp-panel-hover);
+.site-start-actions .camp-language-code {
+  -webkit-text-stroke-color: var(--camp-leaf);
 }
 .site-page-game {
-  flex: 1;
+  min-width: 0;
   align-self: center;
   overflow: hidden;
-  padding-left: 0.25rem;
+  padding-left: 1rem;
   font-weight: 700;
   text-align: left;
   text-overflow: ellipsis;
@@ -44,57 +32,53 @@
 }
 /* The diagonal edge divides the light side from the page name and badges. */
 .site-page-right {
-  display: grid;
-  grid-template-columns: minmax(7rem, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: 1rem;
-  min-width: min(24rem, 45vw);
-  padding: 0.5rem 0.85rem 0.5rem 3.25rem;
+  min-width: 0;
+  padding: 0.5rem 0.85rem 0.5rem 1.9rem;
   background: var(--camp-leaf);
-  clip-path: polygon(1.6rem 0, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 1.6rem 100%);
   color: var(--camp-on-leaf);
 }
+.site-page-zone {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
 .site-page-title {
+  flex: 1;
   margin: 0;
   color: inherit;
   font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.015em;
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 34rem) {
-  .site-page-back {
-    justify-content: center;
-    align-self: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    margin: 0.5rem;
-    padding: 0;
-    border: 1px solid var(--camp-panel-border);
-    border-radius: 50%;
-  }
-  .site-page-back-label,
+@media (max-width: 56rem) {
   .site-page-game {
-    display: none;
+    padding-left: 0.5rem;
+    font-size: 0.8rem;
   }
   .site-page-right {
-    /* Wrap the actions under longer translated titles before clipping the game. */
-    display: flex;
-    flex: 1 1 0;
+    gap: 0.5rem;
+    padding-inline: 1.25rem 0.5rem;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0.85rem 100%);
+  }
+  .site-page-zone {
+    min-width: 0;
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.15rem 0.5rem;
-    min-width: 0;
-    padding-inline: 1.25rem 0.5rem;
-    clip-path: polygon(0.85rem 0, 100% 0, 100% 100%, 0 100%);
   }
   .site-page-actions {
     gap: 0.35rem;
   }
   .site-page-title {
-    flex: 1 0 auto;
+    flex: 1 0 max-content;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -115,15 +99,7 @@
   content: ' · ';
 }
 
-@media (max-width: 34rem) {
-  .site-page-game:has(.site-page-trainer) {
-    display: block;
-    flex: 0 0 auto;
-    max-width: 28vw;
-    min-width: 0;
-    padding: 0;
-    font-size: 0.8rem;
-  }
+@media (max-width: 42rem) {
   .site-page-trainer {
     display: block;
     overflow: hidden;
@@ -131,5 +107,48 @@
   }
   .site-page-trainer::before {
     content: none;
+  }
+}
+
+@media (max-width: 32rem) {
+  .site-page-zone {
+    container-type: inline-size;
+    flex-direction: column;
+  }
+  .site-page-title {
+    flex: none;
+  }
+  .site-page-actions {
+    min-height: 2.25rem;
+    align-items: center;
+    gap: min(1cqi, 0.35rem);
+  }
+  .site-page-actions:has(.site-mode-button):has(.site-cartridge-button) {
+    --badge-width: 13.4cqi;
+  }
+  .site-page-actions .camp-dropbox-badge {
+    width: min(var(--badge-width, 15.8cqi), 2.25rem);
+    height: min(var(--badge-width, 15.8cqi), 2.25rem);
+    padding: min(2cqi, 0.4rem);
+  }
+  .site-page-actions .camp-dropbox-badge-dot {
+    width: 28%;
+    height: 28%;
+    border-width: 1px;
+  }
+  .site-page-actions .camp-language-code {
+    font-size: min(3.8cqi, 0.65rem);
+    -webkit-text-stroke-width: 2px;
+  }
+}
+
+@media (max-width: 22rem) {
+  .site-page-right {
+    padding-inline: 0.85rem 0.25rem;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0.6rem 100%);
+  }
+  .site-page-actions:has(.site-mode-button):has(.site-cartridge-button) {
+    gap: 0.5cqi;
+    --badge-width: 13.85cqi;
   }
 }

@@ -1,4 +1,4 @@
-import { collectionDisplay } from './collectionDisplay'
+import { LabMenu, type CollectionTab, type OpenLabMode } from './LabMenu'
 import { displayTerm } from '../../../services/i18n'
 import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -11,7 +11,7 @@ import type {
 } from '../../../services/storage'
 import { usePkHex } from '../../context/PkHexContext'
 import { useActiveGame } from '../../context/useActiveGame'
-import type { CampDestination } from '../PokeStorageMain'
+import type { CampDestination } from '../campDestination'
 import {
   CollectionEditsContext,
   useCollectionEdits,
@@ -44,7 +44,7 @@ import { GEN_3_GAMES } from './labStore'
 import { useLabData } from './useLabData'
 import { guide } from '../../../services/guide'
 import { useGuide } from '../../context/useGuide'
-import './pc.css'
+import { LabScreen } from './LabScreen'
 
 /** Entry ids in group order, then any entry no group lists. */
 function entryIds(definition: CollectionDefinition): string[] {
@@ -62,7 +62,7 @@ function entryIds(definition: CollectionDefinition): string[] {
   return ordered
 }
 
-type Screen = 'home' | 'grid' | 'entry' | 'filters' | 'builder'
+export type CollectionScreen = CollectionTab | 'entry' | 'builder'
 
 /** The entry screen's collection and results, as the player last saw them. */
 interface HeldEntry {
@@ -79,9 +79,15 @@ interface HeldEntry {
  * draft last while this page is mounted.
  */
 export function CollectionView({
+  screen,
+  setScreen,
+  onOpen,
   onOpenInCamp,
   campReturns,
 }: {
+  screen: CollectionScreen
+  setScreen: (screen: CollectionScreen) => void
+  onOpen: OpenLabMode
   /** Opens a Camp screen; this page stays mounted underneath. */
   onOpenInCamp: (destination: CampDestination) => void
   /** Bumped each time the player comes back from Camp. */
@@ -117,12 +123,9 @@ export function CollectionView({
     activeSave.status === 'loading' ||
     adapterLoading
   const resolver = useSpriteResolver()
-  const [screen, setScreen] = useState<Screen>('home')
   const [draft, setDraft] = useState(emptyDraft)
   const [entryFilters, setEntryFilters] = useState<EntryFilters>({})
   const filters = useMemo(() => activeFilters(entryFilters), [entryFilters])
-  // The Pokédex button names the collection once one has been opened.
-  const [opened, setOpened] = useState(false)
   const reference = useGuide()
 
   const currentId = state.currentId ?? state.enabledIds[0] ?? null
@@ -279,12 +282,12 @@ export function CollectionView({
     () => filterOptions(ids.map(filterSubject)),
     [filterSubject, ids]
   )
-  const active: Screen = screen === 'entry' && !shown ? 'grid' : screen
+  const active: CollectionScreen =
+    screen === 'entry' && !shown ? 'grid' : screen
 
   const addCollection = (id: string) => {
     collections.setEnabled([...collections.getSnapshot().enabledIds, id])
     collections.openCollection(id)
-    setOpened(true)
     setScreen('grid')
   }
   const uploadCollection = async (file: File) => {
@@ -320,50 +323,12 @@ export function CollectionView({
 
   return (
     <CollectionEditsContext.Provider value={edits}>
-      <div className="pc">
-        <nav className="pc-nav" aria-label={t('CollectionView.pokeDexScreens')}>
+      <LabScreen
+        onOpen={onOpen}
+        action={
           <button
             type="button"
-            aria-pressed={active === 'home'}
-            onClick={() => setScreen('home')}
-          >
-            {t('common:storage.collections')}
-          </button>
-          {hydrated && active === 'builder' && (
-            <button type="button" aria-pressed>
-              {t('CollectionView.addNewCollection')}
-            </button>
-          )}
-          <button
-            type="button"
-            aria-pressed={active === 'grid' || active === 'entry'}
-            disabled={!hydrated}
-            onClick={() => {
-              setOpened(true)
-              setScreen('grid')
-            }}
-          >
-            {opened
-              ? collectionDisplay(definition).name
-              : t('CollectionView.pokeDex')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={active === 'filters'}
-            disabled={!hydrated}
-            onClick={() => setScreen('filters')}
-          >
-            {t('CollectionView.filter', {
-              value1:
-                filters.length > 0
-                  ? t('collections:CollectionView.filterCount', {
-                      length: filters.length,
-                    })
-                  : '',
-            })}
-          </button>
-          <button
-            type="button"
+            className="camp-upload-btn camp-upload-btn--primary"
             disabled={!edits.dirty || edits.saving || offline}
             onClick={() => void save()}
           >
@@ -371,139 +336,140 @@ export function CollectionView({
               ? t('common:actions.saving')
               : t('common:actions.save')}
           </button>
-        </nav>
-        <div className="pc-screen">
-          {saveError && edits.dirty && <p role="alert">{t('updateError')}</p>}
-          {state.error && (
-            <p className="pc-empty" role="alert">
-              {state.error.message}{' '}
-              <button type="button" onClick={() => void collections.retry()}>
-                {t('common:actions.retry')}
-              </button>
-            </p>
-          )}
-          {sourceError && (
-            <p className="pc-empty" role="alert">
-              {sourceError.message}{' '}
-              <button type="button" onClick={retrySource}>
-                {t('common:actions.retry')}
-              </button>
-            </p>
-          )}
-          {!hydrated && !state.error && (
-            <p className="pc-empty" role="status">
-              {t('LabCollectionData.loadingCollections')}
-            </p>
-          )}
-          {hydrated && active === 'home' && (
-            <CollectionHome
-              definitions={enabledDefinitions}
-              results={state.results}
-              registered={state.registered}
-              total={state.total}
-              scanning={scanning}
-              firstEntryIds={firstEntryIds}
-              resolver={resolver}
-              onOpen={(id) => {
-                collections.openCollection(id)
-                setOpened(true)
-                setScreen('grid')
-              }}
-              available={available}
-              onAdd={addCollection}
-              onNew={() => setScreen('builder')}
-            />
-          )}
-          {hydrated && active === 'builder' && (
-            <CollectionBuilder
-              draft={draft}
-              errors={uploadErrors}
-              onChange={setDraft}
-              onCreate={async (file) => {
-                const added = await uploadCollection(file)
-                if (added) setDraft(emptyDraft())
-                return added
-              }}
-              onCancel={() => {
-                setDraft(emptyDraft())
-                setScreen('home')
-              }}
-            />
-          )}
-          {hydrated && active === 'filters' && (
-            <PcFilterScreen
-              filters={entryFilters}
-              options={options}
-              onApply={(next) => {
-                setEntryFilters(next)
-                setScreen('grid')
-              }}
-              onReset={() => setEntryFilters({})}
-            />
-          )}
-          {hydrated && active === 'grid' && (
-            <CollectionGrid
-              key={definition.id}
-              definition={definition}
-              rows={rows}
-              entries={result?.entries}
-              registered={result ? registeredCount(result) : 0}
-              total={result?.total ?? ids.length}
-              selectedId={selectedId}
-              query={query}
-              filter={filter}
-              scanning={scanning}
-              resolver={resolver}
-              initialScroll={workspace?.scrollTop ?? 0}
-              restoreKey={campReturns}
-              onScrollChange={saveScroll}
-              onQuery={(next) => patch({ query: next })}
-              onFilter={(next) => patch({ filter: next })}
-              onSelect={(id) => {
-                patch({ selectedEntryId: id })
-                setScreen('entry')
-              }}
-              filters={filters.map(({ field, text }) => ({
-                field,
-                label: t('CollectionView.activeFilter', {
-                  value1: getFilterFields().find(
-                    ([name]) => name === field
-                  )?.[1],
-                  text: displayTerm(field, text),
-                }),
-              }))}
-              onClearFilter={(field) =>
-                setEntryFilters((current) => ({ ...current, [field]: '' }))
-              }
-              onBack={() => setScreen('home')}
-            />
-          )}
-          {hydrated && active === 'entry' && shown && selectedId && (
-            <PokemonView
-              definition={shown.definition}
-              entryId={selectedId}
-              registered={isRegistered(shownEntry?.status)}
-              matches={shownEntry?.matches ?? []}
-              resolver={resolver}
-              referenceSpecies={referenceSpecies}
-              referenceStatus={referenceStatus}
-              referenceTitle={reference.dataset?.game.title ?? null}
-              referenceDataset={
-                reference.gameId === gameId ? reference.dataset : null
-              }
-              canOpen={canOpen}
-              lastKnown={selectedLast}
-              onOpenInCamp={open}
-              onBack={() => setScreen('grid')}
-            />
-          )}
-        </div>
-        <footer className="pc-footer">
-          <span className="pc-footer-strip" aria-hidden="true" />
-          <span>{'pkcamp'}</span>
-          <span className="pc-label">{t('researchSystem')}</span>
-        </footer>
-      </div>
+        }
+      >
+        {saveError && edits.dirty && <p role="alert">{t('updateError')}</p>}
+        {state.error && (
+          <p className="pc-empty" role="alert">
+            {state.error.message}{' '}
+            <button type="button" onClick={() => void collections.retry()}>
+              {t('common:actions.retry')}
+            </button>
+          </p>
+        )}
+        {sourceError && (
+          <p className="pc-empty" role="alert">
+            {sourceError.message}{' '}
+            <button type="button" onClick={retrySource}>
+              {t('common:actions.retry')}
+            </button>
+          </p>
+        )}
+        {!hydrated && !state.error && (
+          <p className="pc-empty" role="status">
+            {t('LabCollectionData.loadingCollections')}
+          </p>
+        )}
+        {hydrated && active === 'home' && (
+          <CollectionHome
+            definitions={enabledDefinitions}
+            results={state.results}
+            registered={state.registered}
+            total={state.total}
+            scanning={scanning}
+            firstEntryIds={firstEntryIds}
+            resolver={resolver}
+            onOpen={(id) => {
+              collections.openCollection(id)
+              setScreen('grid')
+            }}
+            available={available}
+            onAdd={addCollection}
+            onNew={() => setScreen('builder')}
+          />
+        )}
+        {hydrated && active === 'builder' && (
+          <CollectionBuilder
+            draft={draft}
+            errors={uploadErrors}
+            onChange={setDraft}
+            onCreate={async (file) => {
+              const added = await uploadCollection(file)
+              if (added) setDraft(emptyDraft())
+              return added
+            }}
+            onCancel={() => {
+              setDraft(emptyDraft())
+              setScreen('home')
+            }}
+          />
+        )}
+        {hydrated && active === 'filters' && (
+          <PcFilterScreen
+            filters={entryFilters}
+            options={options}
+            onApply={(next) => {
+              setEntryFilters(next)
+              setScreen('grid')
+            }}
+            onReset={() => setEntryFilters({})}
+          />
+        )}
+        {hydrated && active === 'grid' && (
+          <CollectionGrid
+            key={definition.id}
+            definition={definition}
+            rows={rows}
+            entries={result?.entries}
+            canOpen={canOpen}
+            registered={result ? registeredCount(result) : 0}
+            total={result?.total ?? ids.length}
+            selectedId={selectedId}
+            query={query}
+            filter={filter}
+            scanning={scanning}
+            resolver={resolver}
+            initialScroll={workspace?.scrollTop ?? 0}
+            restoreKey={campReturns}
+            onScrollChange={saveScroll}
+            onQuery={(next) => patch({ query: next })}
+            onFilter={(next) => patch({ filter: next })}
+            onSelect={(id) => {
+              patch({ selectedEntryId: id })
+              setScreen('entry')
+            }}
+            filters={filters.map(({ field, text }) => ({
+              field,
+              label: t('CollectionView.activeFilter', {
+                value1: getFilterFields().find(([name]) => name === field)?.[1],
+                text: displayTerm(field, text),
+              }),
+            }))}
+            onClearFilter={(field) =>
+              setEntryFilters((current) => ({ ...current, [field]: '' }))
+            }
+            onBack={() => setScreen('home')}
+          />
+        )}
+        {hydrated && active === 'entry' && shown && selectedId && (
+          <PokemonView
+            definition={shown.definition}
+            entryId={selectedId}
+            registered={isRegistered(shownEntry?.status)}
+            matches={shownEntry?.matches ?? []}
+            resolver={resolver}
+            referenceSpecies={referenceSpecies}
+            referenceStatus={referenceStatus}
+            referenceTitle={reference.dataset?.game.title ?? null}
+            referenceDataset={
+              reference.gameId === gameId ? reference.dataset : null
+            }
+            canOpen={canOpen}
+            lastKnown={selectedLast}
+            onOpenInCamp={open}
+            onBack={() => setScreen('grid')}
+          />
+        )}
+      </LabScreen>
+      <LabMenu
+        active={
+          active === 'entry' ? 'grid' : active === 'builder' ? 'home' : active
+        }
+        unavailable={!hydrated}
+        filterCount={filters.length}
+        onSelect={setScreen}
+        onOpen={onOpen}
+      />
     </CollectionEditsContext.Provider>
   )
 }

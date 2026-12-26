@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react'
 
 /** A bordered surface that scrolls its own content, never the page. */
 export function Panel({
@@ -6,7 +6,8 @@ export function Panel({
   className = '',
   resetScrollOn,
   children,
-}: {
+  ...attributes
+}: Omit<HTMLAttributes<HTMLElement>, 'aria-label'> & {
   label: string
   className?: string
   /** Reset a preserved panel's scroll position when its view changes. */
@@ -18,7 +19,12 @@ export function Panel({
     panel.current?.scrollTo({ top: 0 })
   }, [resetScrollOn])
   return (
-    <section ref={panel} className={`site-panel ${className}`} aria-label={label}>
+    <section
+      {...attributes}
+      ref={panel}
+      className={`site-panel ${className}`}
+      aria-label={label}
+    >
       {children}
     </section>
   )

@@ -13,9 +13,11 @@
     "pkcampAreas": "pkCamp areas",
     "playYourAdventure": "Play your adventure",
     "selectAGameFirst": "Select a game first",
-    "moveAndTradePokeMon": "Move and trade Pokémon",
-    "collectionsAndResearch": "Collections and research",
-    "changeGame": "Change game"
+    "moveAndTradePokeMon": "Manage and arrage Pokemon",
+    "collectionsAndResearch": "View Pokedex and Settings",
+    "openMap": "{{zone}} — Open map",
+    "changeGame": "Change adventure",
+    "chooseAGame": "Choose a game"
   },
   "LanguageMenu": {
     "language": "Language"

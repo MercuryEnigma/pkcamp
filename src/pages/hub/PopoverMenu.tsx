@@ -8,8 +8,7 @@ import {
 } from 'react'
 
 /**
- * A button that opens a menu in the top layer, below it in headers or above
- * it in footers, aligned to whichever edge of the screen the button is near.
+ * Opens a top-layer menu below a header button or left of the Camp tools.
  */
 export function PopoverMenu({
   label,
@@ -22,7 +21,7 @@ export function PopoverMenu({
   /** Accessible name of the button and its menu. */
   label: string
   className?: string
-  placement?: 'below' | 'above'
+  placement?: 'below' | 'left'
   /** Selects the item to focus when the menu opens. */
   focus?: string
   button: ReactNode
@@ -69,10 +68,17 @@ export function PopoverMenu({
         onClick={() => {
           const rect = trigger.current!.getBoundingClientRect()
           const { innerWidth, innerHeight } = window
+          if (placement === 'left') {
+            setPosition({
+              right: innerWidth - rect.left + 6,
+              bottom: Math.min(innerHeight - rect.bottom, innerHeight * 0.35),
+              maxWidth: rect.left - 12,
+              boxSizing: 'border-box',
+            })
+            return
+          }
           setPosition({
-            ...(placement === 'below'
-              ? { top: rect.bottom + 6 }
-              : { bottom: innerHeight - rect.top + 6 }),
+            top: rect.bottom + 6,
             ...(rect.left + rect.width / 2 < innerWidth / 2
               ? { left: rect.left }
               : { right: innerWidth - rect.right }),

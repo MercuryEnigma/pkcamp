@@ -3,6 +3,14 @@
 Source for [mercuryenigma.github.io/pkcamp](https://mercuryenigma.github.io/pkcamp) —
 a static site about Pokémon game internals.
 
+## Explore the app
+
+[Rebuild a trip from the Hub to Camp](docs/LEARNING.md) to follow a click
+through React, browser history and storage. The [architecture map](ARCHITECTURE.md)
+links to each feature and its services. After setup, run `npm run dev` for the
+site, `npm test` for Vitest and `npm run test:browser` for the
+[Chrome journeys](docs/BUILD.md#running-tests).
+
 ## License and credits
 
 Copyright (C) 2026 MercuryEnigma and pkCamp contributors.
@@ -51,29 +59,7 @@ revisions for deployed versions. No source archives are created or published by
 the site license packager. See [docs/LICENSING.md](docs/LICENSING.md) for release
 checks and attribution records.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Interface text
 
 UI copy lives in `src/services/i18n/{page}/en.json`. Run `npm run check:i18n`
 to check JSX text and presentation attributes. See the

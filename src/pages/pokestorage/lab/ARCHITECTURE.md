@@ -1,15 +1,34 @@
 # Lab architecture
 
-`LabMain` is route-driven (`/lab/?mode=`) and switches between Celio's menu,
-the PC, Poké Transporter GB, Research Tools, Settings, and Patch Notes. The PC
-(`CollectionView`) reads and writes its tabs, filters, selected entry, and match
-through the shared `collections` service, which rescans the selected committed
-save plus Camp Sites whenever `activeGame` commits a change. The entry screen
-(`PokemonView`) adds a Reference tab with `guide` data. Source choices, uploads, and rebuildable
-results/history live in active storage; Settings → Data deletes them. Visiting a
-source location keeps the Lab mounted (hidden) with its navigation guards
-suspended, so Back returns to the same entry. Settings reuses Camp's shared
-sections; trading lives only in Camp.
+`LabMain` is route-driven (`/lab/?mode=`) and opens Collections by default.
+The right-hand menu switches between Collections, Pokédex, Filter, Settings and
+Transporter GB. `LabScreen` supplies the shared PC casing, screen and footer for
+every mode. The footer opens Research Tools and Patch Notes and marks the one on
+screen. Research Tools leads to Mystery Gifts, Cartridge Saves and the ROM and
+BIOS dumps, which link and go Back to it. The site header always reads Lab.
+Every screen opens with `PcScreenHeader`: an optional back link, the screen
+title and caption, an optional readout, and one bottom rule. The rule is a
+progress meter, a `PcTabs` strip for screens with sibling views (Settings, the
+tools, a Pokédex entry) or a plain line. Red segmented `OptionGroup`s are
+reserved for choices and filters inside a screen. In the Pokédex grid a Poké
+Ball marks a registered entry (grey once no source holds it) and the Camp tent
+beside it marks one Visiting: a match that opens in Camp.
+
+`Campsite` passes the resolved Lab route and retains it during a Camp visit.
+`LabSettings` reads its active tab from the route. The form panel owns draft
+edits through `useSettingsForm` and only loads backup data on Backup & Restore.
+Hardware tools own their task state. `LabHardware` checks device availability
+and releases the GB-Link session when leaving the hardware area.
+
+`LabMain` owns the current collection screen so the mode bubble and Back
+button follow the selection. `CollectionView` owns temporary filters and the
+builder draft.
+The `collections` service retains collection workspaces and rescans committed
+saves and Camp Sites when `activeGame` publishes changes. `PokemonView` gets
+reference material from `guide`. Storage providers own durable data and the
+shared PKHeX runtime handles save parsing. Visiting a source location keeps
+the Lab mounted with its navigation guards suspended so Back returns to the
+same entry.
 
 Research Tools opens saves, dumps, Mystery Gifts, and transporter workspaces.
 `GbLinkTaskPanel` and `gbLinkTask` share task presentation, instructions,

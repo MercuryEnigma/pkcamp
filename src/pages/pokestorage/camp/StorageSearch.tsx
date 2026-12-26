@@ -5,6 +5,7 @@ import type { PokemonNode } from '../../../services/pkhex'
 import type { Gen3GameId } from '../../../services/saveLibrary'
 import type { SpriteResolver } from '../../../services/sprites'
 import { speciesName } from '../lab/entryDisplay'
+import { getDetailsViewLabel } from '../pokemonDetailsPages'
 import { GRID_SIZE } from './groupMove'
 import { StorageGrid } from './StorageGrid'
 import { StorageOptionPicker } from './StorageOptionPicker'
@@ -175,8 +176,9 @@ function CriteriaInput({
   )
 }
 
+// Fields sit on the summary page that shows them; collections join Overview.
 const SEARCH_GROUPS = {
-  pokemon: [
+  overview: [
     'species',
     'form',
     'type',
@@ -185,18 +187,13 @@ const SEARCH_GROUPS = {
     'shiny',
     'egg',
     'gender',
-  ],
-  details: [
-    'collections',
-    'move',
-    'ability',
-    'nature',
-    'item',
-    'ribbon',
     'nickname',
     'trainer',
     'trainerId',
+    'ribbon',
+    'collections',
   ],
+  movesTraits: ['move', 'ability', 'nature', 'item'],
 } as const
 type SearchGroup = keyof typeof SEARCH_GROUPS | 'stats'
 
@@ -217,10 +214,11 @@ export function StorageCriteriaEditor({
     'camp',
     'pokemon-details',
     'common',
+    'collections',
   ] as const)
   const { definitions } = useCollectionView()
   const [draft, setDraft] = useState(initial)
-  const [group, setGroup] = useState<SearchGroup>('pokemon')
+  const [group, setGroup] = useState<SearchGroup>('overview')
   // Field labels follow the language; keeping the fields lets each picker keep its options.
   const language = i18n.resolvedLanguage
   const { fields, byId } = useMemo(() => {
@@ -245,17 +243,36 @@ export function StorageCriteriaEditor({
     ({ values, max }) => values[0] && max && Number(values[0]) > Number(max)
   )
   const count = pokemon.filter(storageMatches(applied, definitions)).length
+  // The same page names as the summary, so each filter page mirrors one.
+  const pageLabels = getDetailsViewLabel()
   const categories: [SearchGroup, string][] = [
-    ['pokemon', t('StorageOrganize.pokemon')],
-    ['details', t('StorageOrganize.detailedSettings')],
-    ['stats', t('common:pokemon.stats')],
+    ['overview', pageLabels.overview],
+    ['movesTraits', pageLabels.movesTraits],
+    ['stats', pageLabels.statsTraining],
   ]
   const stats = fields.filter(({ id }) => id.includes('.'))
+  const activeFields = new Set(applied.map(({ field }) => field))
+  const counts = {
+    overview: SEARCH_GROUPS.overview.filter((id) => activeFields.has(id))
+      .length,
+    movesTraits: SEARCH_GROUPS.movesTraits.filter((id) => activeFields.has(id))
+      .length,
+    stats: stats.filter(({ id }) => activeFields.has(id)).length,
+  }
   const visible =
     group === 'stats'
       ? stats.map(({ id }) => id).filter((id) => criteria.has(id))
       : SEARCH_GROUPS[group]
   const statOptions = stats.filter(({ id }) => !criteria.has(id))
+  // Categories turn like the summary pages, wrapping at either end.
+  const groupIndex = categories.findIndex(([id]) => id === group)
+  const groupLabel = categories[groupIndex][1]
+  const stepGroup = (delta: number) =>
+    setGroup(
+      categories[
+        (groupIndex + delta + categories.length) % categories.length
+      ][0]
+    )
   const addStat = t('StorageOrganize.addStat')
 
   const update = (criterion: StorageCriterion) => {
@@ -285,22 +302,6 @@ export function StorageCriteriaEditor({
       }}
     >
       <p className="camp-storage-scope">{scopeLabel}</p>
-      <div
-        className="camp-search-tabs"
-        role="group"
-        aria-label={t('StorageOrganize.searchSettings')}
-      >
-        {categories.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={group === id}
-            onClick={() => setGroup(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       <div className="camp-search-body" key={group}>
         {group === 'stats' && (
           <StorageOptionPicker
@@ -356,6 +357,33 @@ export function StorageCriteriaEditor({
           })}
         </div>
       </div>
+      <div
+        className="camp-mode-nav camp-view-nav camp-search-pages"
+        role="group"
+        aria-label={t('StorageOrganize.searchSettings')}
+      >
+        <button
+          type="button"
+          aria-label={t('StorageOrganize.previousSearchPage')}
+          onClick={() => stepGroup(-1)}
+        >
+          <span aria-hidden="true">◀</span>
+        </button>
+        <p className="camp-mode-pill" aria-live="polite">
+          {groupLabel}
+          {counts[group] > 0 &&
+            t('collections:CollectionView.filterCount', {
+              length: counts[group],
+            })}
+        </p>
+        <button
+          type="button"
+          aria-label={t('StorageOrganize.nextSearchPage')}
+          onClick={() => stepGroup(1)}
+        >
+          <span aria-hidden="true">▶</span>
+        </button>
+      </div>
       <div className="camp-storage-dialog-actions">
         {invalid && <p role="alert">{t('StorageOrganize.invalidRange')}</p>}
         <output>{t('StorageOrganize.foundCount', { count })}</output>
@@ -366,11 +394,7 @@ export function StorageCriteriaEditor({
         >
           {t('StorageOrganize.resetSearch')}
         </button>
-        <button
-          className="camp-upload-btn--primary"
-          type="submit"
-          disabled={invalid}
-        >
+        <button type="submit" data-primary disabled={invalid}>
           {mode === 'search'
             ? t('StorageOrganize.search')
             : t('StorageOrganize.showResults')}
@@ -381,6 +405,7 @@ export function StorageCriteriaEditor({
 }
 
 export function StorageFilterResults({
+  mode,
   matches,
   scope,
   gameId,
@@ -390,6 +415,7 @@ export function StorageFilterResults({
   onEdit,
   onClear,
 }: {
+  mode: 'search' | 'filter'
   matches: readonly StorageMatch[]
   scope: StorageScope
   gameId: Gen3GameId | null
@@ -421,72 +447,76 @@ export function StorageFilterResults({
   }
 
   return (
-    <StorageGrid
-      label={t('StorageOrganize.filterResults')}
-      source={scope}
-      gameId={gameId}
-      title={t('StorageOrganize.filterPage', {
-        current: currentPage + 1,
-        total: pageCount,
-      })}
-      slots={current.map(({ pokemon }) => pokemon)}
-      resolver={resolver}
-      selection={(slot) => slot === matchIndex}
-      onSlot={(slot) => setSelected(current[slot])}
-      onPrevious={
-        currentPage > 0 ? () => changePage(currentPage - 1) : undefined
-      }
-      onNext={
-        currentPage + 1 < pageCount
-          ? () => changePage(currentPage + 1)
-          : undefined
-      }
-      toolbar={
-        <div className="camp-storage-toolbar">
-          <div className="camp-storage-actions">
-            <button type="button" data-active="true" onClick={onEdit}>
-              {t('StorageOrganize.editFilter')}
-            </button>
-            <button type="button" onClick={onClear}>
-              {t('StorageOrganize.clearFilter')}
-            </button>
-          </div>
-          <div className="camp-storage-active camp-filter-location">
-            <p role="status">
-              {match ? (
-                <>
-                  <strong>
-                    {match.pokemon.nickname ||
-                      speciesName(match.pokemon.species)}
-                  </strong>
-                  {' · '}
-                  {t('StorageOrganize.location', {
-                    box: pageName(match.page),
-                    slot: match.slot + 1,
-                  })}
-                  {' · '}
-                  {t('StorageOrganize.originValue', {
-                    game: originGameLabel(match.pokemon.originGame),
-                  })}
-                </>
-              ) : matches.length ? (
-                t('StorageOrganize.matchCount', { count: matches.length })
-              ) : (
-                t('StorageOrganize.noMatches')
-              )}
-            </p>
-            {match && (
-              <button
-                type="button"
-                className="camp-upload-btn--primary"
-                onClick={() => onJump(match)}
-              >
-                {t('StorageOrganize.openLocation')}
-              </button>
+    <>
+      <StorageGrid
+        label={
+          mode === 'search'
+            ? t('StorageOrganize.searchResults')
+            : t('StorageOrganize.filterResults')
+        }
+        source={scope}
+        gameId={gameId}
+        title={t(
+          mode === 'search'
+            ? 'StorageOrganize.searchPage'
+            : 'StorageOrganize.filterPage',
+          {
+            current: currentPage + 1,
+            total: pageCount,
+          }
+        )}
+        slots={current.map(({ pokemon }) => pokemon)}
+        resolver={resolver}
+        selection={(slot) => slot === matchIndex}
+        onSlot={(slot) => {
+          setSelected(current[slot])
+          onJump(current[slot])
+        }}
+        onPrevious={
+          currentPage > 0 ? () => changePage(currentPage - 1) : undefined
+        }
+        onNext={
+          currentPage + 1 < pageCount
+            ? () => changePage(currentPage + 1)
+            : undefined
+        }
+      />
+      <footer className="camp-side-footer camp-storage-actions">
+        <div className="camp-filter-location">
+          <p role="status">
+            {match ? (
+              <>
+                <strong>
+                  {match.pokemon.nickname || speciesName(match.pokemon.species)}
+                </strong>
+                {' · '}
+                {t('StorageOrganize.location', {
+                  box: pageName(match.page),
+                  slot: match.slot + 1,
+                })}
+                {' · '}
+                {t('StorageOrganize.originValue', {
+                  game: originGameLabel(match.pokemon.originGame),
+                })}
+              </>
+            ) : matches.length ? (
+              t('StorageOrganize.matchCount', { count: matches.length })
+            ) : (
+              t('StorageOrganize.noMatches')
             )}
-          </div>
+          </p>
         </div>
-      }
-    />
+        <button type="button" onClick={onEdit}>
+          {mode === 'search'
+            ? t('StorageOrganize.editSearch')
+            : t('StorageOrganize.editFilter')}
+        </button>
+        <button type="button" data-primary onClick={onClear}>
+          {mode === 'search'
+            ? t('StorageOrganize.clearSearch')
+            : t('StorageOrganize.clearFilter')}
+        </button>
+      </footer>
+    </>
   )
 }

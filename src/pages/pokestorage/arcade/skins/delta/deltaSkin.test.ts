@@ -278,9 +278,11 @@ describe('default skin', () => {
       expect(skin.buttons.some((button) => button.kind === 'dpad')).toBe(true)
       const byAction = (action: string) =>
         skin.buttons.find((button) => button.actions.includes(action as never))
-      const [restart, menu, speed] = ['restart', 'menu', 'speed'].map(byAction)
+      // The cabinet carries Menu, so the skin's middle button is the Guide.
+      const [restart, menu, speed] = ['restart', 'guide', 'speed'].map(byAction)
       expect(restart && menu && speed).toBeTruthy()
-      // Same row, Menu in the middle.
+      expect(byAction('menu')).toBeUndefined()
+      // Same row, Guide in the middle.
       expect(restart!.frame.x + restart!.frame.width).toBeLessThanOrEqual(
         menu!.frame.x
       )

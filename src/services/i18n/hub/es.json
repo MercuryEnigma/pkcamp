@@ -15,7 +15,9 @@
     "selectAGameFirst": "Selecciona un juego primero",
     "moveAndTradePokeMon": "Mueve e intercambia Pokémon",
     "collectionsAndResearch": "Colecciones e investigación",
-    "changeGame": "Cambiar de juego"
+    "openMap": "{{zone}} — Abrir mapa",
+    "changeGame": "Cambiar de juego",
+    "chooseAGame": "Elige un juego"
   },
   "LanguageMenu": {
     "language": "Idioma"

@@ -1,12 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../services/i18n'
-import type { SpriteResolver } from '../../../services/sprites'
 import { makeNode } from '../lab/testHelpers'
 import { StorageSort } from './StorageSort'
 
 describe('Camp box sort', () => {
-  it('keeps selection and exit actions in the toolbar above the boxes', () => {
+  it('keeps box selection above the rules and actions below the panel', () => {
     const html = renderToStaticMarkup(
       <StorageSort
         boxes={[
@@ -14,23 +13,20 @@ describe('Camp box sort', () => {
           { name: 'Box 2', slots: [null, null] },
         ]}
         currentBox={0}
-        gameId="emerald"
-        resolver={{} as SpriteResolver}
         onSort={vi.fn()}
         onCancel={vi.fn()}
       />
     )
-    const toolbar = html.slice(
-      html.indexOf('camp-storage-toolbar'),
-      html.indexOf('storage-grid-body')
+    expect(html.indexOf('Select all')).toBeLessThan(
+      html.indexOf('camp-sort-boxes')
     )
-    expect(
-      [...toolbar.matchAll(/<button\b[^>]*>([^<]*)<\/button>/g)].map(
-        ([, label]) => label
-      )
-    ).toEqual(['Select all', 'Cancel sort'])
-    expect(html.slice(html.indexOf('camp-sort-controls'))).toMatch(
-      /<button\b[^>]*camp-upload-btn--primary[^>]*>Sort<\/button>/
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).toContain('aria-pressed="false"')
+    expect(html.indexOf('camp-sort-controls')).toBeLessThan(
+      html.indexOf('</section>')
+    )
+    expect(html.slice(html.indexOf('<footer'))).toMatch(
+      /Cancel sort<\/button>.*>Sort<\/button>/
     )
   })
 })

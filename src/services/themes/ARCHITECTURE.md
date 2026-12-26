@@ -29,7 +29,7 @@ no per-token fallback, because mixing light and dark tokens breaks contrast.
 | `common`  | `--{key}`  | `index.css` root text, headings, page background and `#root` border        |
 | `camp`    | `--camp-*` | Shared Camp look: Start, hub, Camp, Lab chrome, Arcade zone, header badges |
 | `pc`      | `--pc-*`   | Lab Pokédex terminal and the Settings workstation built from it            |
-| `cabinet` | `--cab-*`  | Arcade player cabinet, power button and pause menu                         |
+| `cabinet` | `--cab-*`  | Arcade cabinet frame and screen, power button and pause menu               |
 
 ## Tokens
 
@@ -68,10 +68,8 @@ cream cards), and the almost-flat surface gradients became flat fills. Night kee
 dim surfaces, moonlit text and a firelight accent. Both use flat fills; the
 remaining gradients are Campsite's existing glows, kept as `*-glow` tokens.
 
-Known gaps carried over from before themes: Campsite's stat "lowered" blue
-(`select-blue-text`) is 2.9:1 on its row, below WCAG AA, and the Arcade
-message banner references `--cab-paper`, which nothing defines, so it has no
-fill.
+Campsite's stat "lowered" blue (`select-blue-text`) is 2.9:1 on its row,
+below WCAG AA.
 
 ## Adding a color or a theme
 

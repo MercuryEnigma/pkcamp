@@ -1,8 +1,8 @@
 /* Emulator controls and display layout inside SitePage. */
 .arcade-player {
   --cab-focus-on-dark: var(--camp-panel-hover);
-  --cab-edge: var(--camp-panel-border);
-  --cab-focus: var(--camp-accent);
+  --cab-edge: var(--cab-control-edge);
+  --cab-focus: var(--cab-spark);
 }
 
 .arcade-player .arcade-player-body {
@@ -11,13 +11,23 @@
   container-type: normal;
 }
 
+.arcade-play-area {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: clamp(0.5rem, 1.3vw, 1rem);
+}
+.arcade-play-area > .arcade-display {
+  min-width: 0;
+}
+
 .arcade-message button {
   font: inherit;
   cursor: pointer;
   font-weight: 800;
   border: 1px solid var(--cab-button-edge);
-  background: var(--camp-leaf);
-  color: var(--camp-on-leaf-warm);
+  background: var(--cab-casing);
+  color: var(--cab-on-casing);
   box-shadow: 0 2px 0 var(--cab-button-edge);
   min-height: 2.75rem;
   padding: 0 1rem;
@@ -30,7 +40,8 @@
   box-shadow: 0 1px 0 var(--cab-button-edge);
   translate: 0 2px;
 }
-.arcade-player-body button:disabled:not(:where(.arcade-menu *)) {
+.arcade-player-body
+  button:disabled:not(:where(.arcade-menu *, .tool-selector *)) {
   opacity: 0.45;
   box-shadow: none;
   cursor: default;
@@ -51,9 +62,9 @@
 }
 .arcade-message {
   border: 1px solid var(--cab-edge);
-  border-left: 4px solid var(--camp-accent);
-  background: var(--cab-paper);
-  color: var(--camp-text);
+  border-left: 4px solid var(--cab-casing);
+  background: color-mix(in srgb, var(--cab-spark) 18%, var(--cab-on-casing));
+  color: var(--cab-on-marquee);
   text-align: left;
   border-radius: 8px;
   padding: 0.35rem 0.7rem;
@@ -70,7 +81,7 @@
   justify-items: center;
   gap: 0.45rem;
 }
-:is(.arcade-power, .arcade-start-tv) {
+.arcade-power {
   min-width: 10rem;
   min-height: 3.5rem;
   font: inherit;
@@ -85,17 +96,11 @@
   border: 1px solid var(--cab-button-edge);
   box-shadow: 0 3px var(--cab-button-edge);
 }
-.arcade-start-tv {
-  min-width: 7.5rem;
-  min-height: 2.75rem;
-  padding-inline: 1rem;
-  font-size: 1rem;
-}
-.arcade-player :is(.arcade-power, .arcade-start-tv):enabled:active {
+.arcade-player .arcade-power:enabled:active {
   box-shadow: 0 1px 0 var(--cab-edge);
   translate: 0 3px;
 }
-.arcade-player :is(.arcade-power, .arcade-start-tv):disabled {
+.arcade-player .arcade-power:disabled {
   opacity: 1;
   color: var(--cab-power-off-text);
   background: var(--cab-power-off);
@@ -150,8 +155,60 @@
   }
 }
 @media (orientation: portrait) and (max-height: 44rem) {
-  :is(.arcade-power, .arcade-start-tv) {
+  .arcade-power {
     min-width: 0;
     padding-inline: 1rem;
   }
+}
+
+/* TV Mode waiting for a controller before it goes full screen: it covers
+   the whole screen, the touch controls included. */
+.arcade-display:not([data-mode]) {
+  position: relative;
+  /* Keeps the panel's z-index inside the display, under the mode labels. */
+  isolation: isolate;
+}
+.arcade-tv-pairing {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--cab-screen);
+  color: var(--cab-text);
+  text-align: center;
+}
+.arcade-tv-pairing h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.arcade-tv-pairing p {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--cab-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.arcade-tv-pairing .arcade-tv-pairing-status {
+  color: var(--cab-link);
+  font-weight: 700;
+}
+.arcade-tv-pairing button {
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--cab-control-edge);
+  border-radius: 8px;
+  background: var(--cab-button);
+  color: var(--cab-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }

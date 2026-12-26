@@ -32,19 +32,36 @@ flowchart TB
 ## Page frame and shared components
 
 Every page except Start is `SitePage`: one board that fills the viewport, the
-shared `PageHeader` (Back, the game, a diagonal divider into the page name and
-the GitHub and Dropbox badges), and a body that takes the remaining height. The
+shared `PageHeader` (game, trainer, a diagonal divider, Back, the page name,
+then the active zone, selected cartridge, Dropbox, language and GitHub), and a body that takes the remaining height. The
 page never scrolls as a whole; long content scrolls inside a `Panel`.
 
 | Component     | Role                                                                                                 |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
 | `SitePage`    | Frame and header. Uses app navigation or document links, with optional guarded callbacks for Arcade. |
 | `PageHeader`  | Shared navigation and badges inside the frame.                                                       |
-| `SiteCard`    | A large pressable tile (Hub, Lab menu, Research Tools).                                              |
+| `SiteCard`    | A large pressable tile (the Arcade's adventure picker).                                              |
 | `Panel`       | A bordered surface that scrolls its own content.                                                     |
 | `OptionGroup` | One-of-many buttons: a toggle (`row`), a settings list (`rail`), or a `grid`.                        |
 | `Dialog`      | A modal `<dialog>` controlled by `open`.                                                             |
 
 Styles live in `siteComponents.css` (cards, panels, options), `pageHeader.css`
-and `hub.css` (frame, Start, Hub). The Hub and Lab menus position their cards
-with one `grid-template-areas`; the other pages use flex ratios.
+and `hub.css` (frame, Start, Hub). `bubbles.css` styles every bubble button:
+the header badges, Camp's tools, Start's game bubbles and Continue button, and
+the Hub's zone and Change game buttons. Those last rest light brown and, when
+hovered, focused or open, wash lightly in their own color: a game in its
+cartridge's, a zone in its zone's, the others in Camp's green. `wood.css` holds the board grain shared by Start's sign
+and Camp's clipboard. Other pages use flex ratios.
+
+## Hub
+
+`WorldMap` pairs each zone tile with a button on the right rail. `HubArt`
+draws the same subjects as the rail's `ZoneIcon` in flat theme colors with
+rounded outlines like Start's cartridges. Camp is the main tile on the right,
+with Change game below it. Lab and Arcade stack on the left. Portrait boards
+set Camp above the other two.
+
+Hovering or focusing either control highlights both. The rail handles keyboard
+and screen-reader navigation, with each button described by its tile's status
+line. The tiles are additional pointer targets. With no game, the Arcade is
+disabled, and Camp waits while its adventure prepares.

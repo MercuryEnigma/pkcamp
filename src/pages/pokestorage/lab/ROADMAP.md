@@ -75,7 +75,7 @@
 - [x] Check responsive hub/tool/Back navigation, transporter backup selection, launch gating, and overflow at 320×568, 390×844, 768×500, and 1144×703.
 - [x] Test restore game/size mismatch, backup-before-write order, storage failure before write, and interrupted upload.
 - [x] Add a browser regression script for cancellation, leave-warning veto/accept, late chooser/results, and gift shutdown/failure.
-- [ ] Run [verify-hardware-lifecycle.mjs](../../../../scripts/verify-hardware-lifecycle.mjs).
+- [ ] Run [the hardware browser tests](../../../../tests/browser/hardware.test.mjs).
 - [ ] Complete keyboard, focus, screen-reader status, long-description, and post-upload instruction checks.
 - [ ] Broaden browser automation for capability gating, storage-provider failures, and local-only downloads.
 - [ ] Verify tool/Back navigation and active-operation guards from the production/static deployment.

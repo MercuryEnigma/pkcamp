@@ -2,9 +2,13 @@ import { collectionDisplay } from './collectionDisplay'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SpriteResolver } from '../../../services/sprites'
-import type { StoredCollectionResult } from '../../../services/storage'
+import type {
+  StoredCollectionMatch,
+  StoredCollectionResult,
+} from '../../../services/storage'
 import { OptionGroup } from '../../hub/OptionGroup'
-import { resolveSpriteDisplay, spriteDisplayImageSrc } from '../spriteDisplay'
+import { DexTile } from '../guide/DexTile'
+import { resolveSpriteDisplay } from '../spriteDisplay'
 import type { CollectionDefinition } from './collectionTypes'
 import { PcMeter } from './CollectionHome'
 import type { EntryFilterField } from './entryFilter'
@@ -16,12 +20,14 @@ import {
   entrySpriteRequest,
   type StatusFilter,
 } from './entryDisplay'
+import { PcScreenHeader } from './PcScreenHeader'
 
 /** Screen 2: one collection's entries as a searchable grid of tiles. */
 export function CollectionGrid({
   definition,
   rows,
   entries,
+  canOpen,
   registered,
   total,
   selectedId,
@@ -43,6 +49,8 @@ export function CollectionGrid({
   /** Entry ids after search and filter. */
   rows: readonly string[]
   entries?: StoredCollectionResult['entries']
+  /** Whether a match can be opened in Camp: the entry is Visiting. */
+  canOpen: (match: StoredCollectionMatch) => boolean
   registered: number
   total: number
   selectedId: string | null
@@ -76,21 +84,20 @@ export function CollectionGrid({
 
   return (
     <div className="pc-screen-body pc-collection-grid">
-      <header className="pc-grid-header">
-        <button type="button" className="pc-back" onClick={onBack}>
-          {t('CollectionGrid.collections')}
-        </button>
-        <h2 className="pc-screen-title">
-          {collectionDisplay(definition).name}
-        </h2>
-        <p className="pc-count" aria-live="polite">
-          <strong>
-            {registered} / {total}
-          </strong>
-          <span className="pc-label">{t('registered')}</span>
-        </p>
+      <PcScreenHeader
+        back={{ label: t('CollectionGrid.collections'), onClick: onBack }}
+        title={collectionDisplay(definition).name}
+        readout={
+          <p className="pc-count" aria-live="polite">
+            <strong>
+              {registered} / {total}
+            </strong>
+            <span className="pc-label">{t('registered')}</span>
+          </p>
+        }
+      >
         <PcMeter value={registered} total={total} label={t('registered')} />
-      </header>
+      </PcScreenHeader>
       <div
         className="pc-filters"
         data-search-focused={searchFocused}
@@ -166,37 +173,38 @@ export function CollectionGrid({
       >
         {rows.map((id) => {
           const status = entries?.[id]?.status ?? 'unseen'
+          const visiting = entries?.[id]?.matches?.some(canOpen) ?? false
           const last = entries?.[id]?.lastKnown
           const display = displayTraits(definition.pokemon[id], last)
           const dex = entryDexNumber(display)
           return (
-            <li key={id}>
-              <button
-                type="button"
-                className="pc-cell"
-                data-status={status}
-                aria-pressed={id === selectedId}
-                onClick={() => onSelect(id)}
-              >
-                {dex !== null && (
-                  <span className="pc-cell-number">
-                    #{String(dex).padStart(3, '0')}
-                  </span>
-                )}
-                <img
-                  src={spriteDisplayImageSrc(
-                    resolveSpriteDisplay(
-                      resolver,
-                      entrySpriteRequest(id, display)
-                    )
+            <DexTile
+              key={id}
+              dex={dex}
+              name={collectionEntryLabel(definition, id, last)}
+              display={resolveSpriteDisplay(
+                resolver,
+                entrySpriteRequest(id, display)
+              )}
+              status={status}
+              selected={id === selectedId}
+              onSelect={() => onSelect(id)}
+            >
+              {status !== 'unseen' && (
+                <span className="pc-cell-marks">
+                  {visiting && (
+                    <span
+                      className="pc-cell-visiting"
+                      role="img"
+                      aria-label={t('entryDisplay.visiting')}
+                      title={t('entryDisplay.visiting')}
+                    >
+                      {/* The Camp zone's tent: this one can be opened there. */}
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 3l12 17H3L15 3M8 20l4-7 4 7" />
+                      </svg>
+                    </span>
                   )}
-                  alt=""
-                  loading="lazy"
-                />
-                <span className="pc-cell-name">
-                  {collectionEntryLabel(definition, id, last)}
-                </span>
-                {status !== 'unseen' && (
                   <span
                     className="pc-cell-badge"
                     role="img"
@@ -205,10 +213,15 @@ export function CollectionGrid({
                         ? t('common:storage.owned')
                         : t('previouslyOwned')
                     }
+                    title={
+                      status === 'owned'
+                        ? t('common:storage.owned')
+                        : t('previouslyOwned')
+                    }
                   />
-                )}
-              </button>
-            </li>
+                </span>
+              )}
+            </DexTile>
           )
         })}
         {rows.length === 0 && (

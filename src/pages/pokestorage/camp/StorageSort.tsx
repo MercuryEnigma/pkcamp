@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BoxNode, PokemonMove } from '../../../services/pkhex'
-import type { Gen3GameId } from '../../../services/saveLibrary'
-import type { SpriteResolver } from '../../../services/sprites'
-import { StorageGrid } from './StorageGrid'
+import { StorageBoxPreviews } from './StorageBoxPreviews'
 import { planBoxSort, storageSortKeys, type SortRule } from './storageOrganize'
 
 /** Keys listed first, before the grouped advanced keys. */
@@ -28,8 +26,8 @@ function SortKeyPicker({
   const advanced = keys.filter((key) => !basic.includes(key))
   const groups = new Set(advanced.map((key) => key.group))
   return (
-    <fieldset className="camp-sort-rule">
-      <legend>{label}</legend>
+    <div className="camp-sort-rule">
+      <span>{label}</span>
       <select
         aria-label={label}
         value={rule.key}
@@ -67,22 +65,20 @@ function SortKeyPicker({
         <option value="asc">{t('StorageOrganize.ascending')}</option>
         <option value="desc">{t('StorageOrganize.descending')}</option>
       </select>
-    </fieldset>
+    </div>
   )
 }
 
 export function StorageSort({
   boxes,
   currentBox,
-  gameId,
-  resolver,
+  onPreview,
   onSort,
   onCancel,
 }: {
   boxes: readonly BoxNode[]
   currentBox: number
-  gameId: Gen3GameId | null
-  resolver: SpriteResolver
+  onPreview?: (box: number) => void
   /** Applies the moves to the Camp draft; throws to keep the sort view open. */
   onSort: (moves: readonly PokemonMove[]) => void
   onCancel: () => void
@@ -119,69 +115,80 @@ export function StorageSort({
     }
   }
 
+  const all = selected.size === boxes.length
   return (
-    <div
-      className="camp-stage camp-sort-view"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) onCancel()
-      }}
-    >
-      <StorageGrid
-        label={t('StorageOrganize.selectBoxes')}
-        title={t('StorageOrganize.selectedBoxes', { count: selected.size })}
-        source="save"
-        gameId={gameId}
-        resolver={resolver}
-        boxSelection={{ boxes, selected, onSelect: toggle }}
-        toolbar={
-          <div className="camp-storage-toolbar">
-            <div className="camp-storage-actions">
-              <button
-                type="button"
-                disabled={selected.size === boxes.length}
-                onClick={() =>
-                  setSelected(new Set(boxes.map((_, index) => index)))
-                }
-              >
-                {t('StorageOrganize.selectAllBoxes')}
-              </button>
-              <button type="button" onClick={onCancel}>
-                {t('StorageOrganize.cancelSort')}
-              </button>
-            </div>
-          </div>
-        }
-      />
-      <div className="camp-sort-controls">
-        <SortKeyPicker
-          label={t('StorageOrganize.sortBy')}
-          rule={primary}
-          excluded=""
-          onChange={(rule) => {
-            setPrimary(rule)
-            if (rule.key === secondary.key)
-              setSecondary({ ...secondary, key: '' })
-          }}
-        />
-        <SortKeyPicker
-          label={t('StorageOrganize.thenBy')}
-          rule={secondary}
-          excluded={primary.key}
-          optional
-          onChange={setSecondary}
-        />
-        {error && <p role="alert">{error}</p>}
-        <div className="camp-storage-actions camp-sort-actions">
+    <>
+      <section
+        aria-label={t('StorageOrganize.selectBoxes')}
+        className="camp-sort-view"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) onCancel()
+        }}
+      >
+        <header className="storage-grid-nav camp-tool-heading">
+          <h2 className="storage-grid-pill">{t('StorageOrganize.sort')}</h2>
+        </header>
+        <div className="camp-sort-selection">
+          <strong aria-live="polite">
+            {t('StorageOrganize.selectedBoxes', { count: selected.size })}
+          </strong>
           <button
             type="button"
-            className="camp-upload-btn--primary"
-            disabled={!selected.size}
-            onClick={sort}
+            onClick={() =>
+              setSelected(new Set(all ? [] : boxes.map((_, index) => index)))
+            }
           >
-            {t('StorageOrganize.applySort')}
+            {all
+              ? t('StorageOrganize.deselectAllBoxes')
+              : t('StorageOrganize.selectAllBoxes')}
           </button>
         </div>
-      </div>
-    </div>
+        <div className="camp-sort-options">
+          <div className="camp-sort-boxes">
+            <StorageBoxPreviews
+              boxes={boxes}
+              selected={selected}
+              onSelect={(index) => {
+                onPreview?.(index)
+                toggle(index)
+              }}
+            />
+          </div>
+          <div className="camp-sort-controls">
+            <SortKeyPicker
+              label={t('StorageOrganize.sortBy')}
+              rule={primary}
+              excluded=""
+              onChange={(rule) => {
+                setPrimary(rule)
+                if (rule.key === secondary.key)
+                  setSecondary({ ...secondary, key: '' })
+              }}
+            />
+            <SortKeyPicker
+              label={t('StorageOrganize.thenBy')}
+              rule={secondary}
+              excluded={primary.key}
+              optional
+              onChange={setSecondary}
+            />
+          </div>
+        </div>
+      </section>
+      <footer className="camp-side-footer camp-storage-actions">
+        {error && <p role="alert">{error}</p>}
+        <button type="button" onClick={onCancel}>
+          {t('StorageOrganize.cancelSort')}
+        </button>
+        <button
+          type="button"
+          data-primary
+          disabled={!selected.size}
+          onClick={sort}
+        >
+          {t('StorageOrganize.applySort')}
+        </button>
+      </footer>
+    </>
   )
 }

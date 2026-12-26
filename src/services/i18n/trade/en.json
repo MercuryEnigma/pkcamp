@@ -3,8 +3,6 @@
     "loadingBackup": "Loading backup…",
     "pkhexFailedToLoad": "PKHeX failed to load: {{message}}",
     "noBackupIsStoredYet": "No {{value1}} backup is stored yet.",
-    "room": "Box",
-    "onePokeMonSelected": "One Pokémon selected.",
     "selectOnePokeMonFromTheBoxes": "Select one Pokémon from the boxes.",
     "loadingCampSites": "Loading Camp Sites…",
     "selectOnePokeMonFromACampSite": "Select one Pokémon from a Camp Site.",
@@ -36,7 +34,8 @@
     "connectTheGbLinkToThisComputerAndTheLink": "Connect to the GB-Link by USB and to the GBA by a GB link cable.",
     "connectTheEsp32ByUsb": "Connect the ESP32 by USB.",
     "chooseASource": "Choose a source…",
-    "chooseTheGameOrStorageSourceForThisSide": "Choose the game or storage source for this side.",
+    "chooseTheGameOrStorageSourceForThisSide": "Use the menu above to choose another save, a Camp Site, or a device.",
+    "reviewTrade": "Choose the other Pokémon here or on the connected device. Check both choices before starting the trade.",
     "gameOnTheGba": "Game on the GBA",
     "chooseTheGame": "Choose the game…",
     "fireredLeafgreenOrEmerald": "$t(common:games.firered), $t(common:games.leafgreen) or $t(common:games.emerald)",
@@ -79,8 +78,6 @@
     "dropboxIsUnreachableTradesThatChangePkcampStorageArePaused": "Dropbox is unreachable. Trades that change pkCamp storage are paused until it reconnects.",
     "yourSide": "Your side",
     "otherSide": "Other side",
-    "tradeSide": "Trade side",
-    "noPokemonSelected": "No Pokémon selected",
     "endTrade": "End trade",
     "stopping": "Stopping…"
   }

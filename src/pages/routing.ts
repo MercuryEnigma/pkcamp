@@ -3,7 +3,7 @@ import { ADVENTURE_ID } from '../services/storage/adventureStore'
 
 export const SUPPORTED_GAMES = new Set(ROSTER[3] as readonly Gen3GameId[])
 
-export type CampMode = 'move' | 'campsite' | 'trade'
+export type CampMode = 'summary' | 'group' | 'move' | 'campsite' | 'trade'
 export type LabMode =
   | 'collection'
   | 'transporter'
@@ -24,6 +24,11 @@ export type SettingsTab =
 
 export type ArcadeRoute = {
   page: 'arcade'
+  /**
+   * `adventure` keeps the picker open; `trade` opens Trade, which never runs a
+   * game; `tv` opens a run in TV Mode.
+   */
+  mode?: 'adventure' | 'trade' | 'tv'
   gameId: Gen3GameId
   trainer?: string
   hack?: string
@@ -45,7 +50,13 @@ export type AppRoute =
 export type RouteResolution =
   { kind: 'route'; route: AppRoute } | { kind: 'redirect'; href: string }
 
-const CAMP_MODES = new Set<CampMode>(['move', 'campsite', 'trade'])
+const CAMP_MODES = new Set<CampMode>([
+  'summary',
+  'group',
+  'move',
+  'campsite',
+  'trade',
+])
 const LAB_MODES = new Set<LabMode>([
   'collection',
   'transporter',
@@ -98,7 +109,7 @@ export function routeHref(
   page: AppRoute['page'],
   options: {
     gameId?: Gen3GameId | null
-    mode?: CampMode | LabMode | null
+    mode?: CampMode | LabMode | ArcadeRoute['mode'] | null
     tab?: SettingsTab | null
     adventure?: string
     trainer?: string
@@ -152,14 +163,14 @@ export function resolveRoute(
       if (mode === null) {
         return {
           kind: 'redirect',
-          href: routeHref('camp', { gameId, mode: 'move' }, base),
+          href: routeHref('camp', { gameId, mode: 'summary' }, base),
         }
       }
       if (!CAMP_MODES.has(mode as CampMode)) return toStart()
       if (mode === 'campsite' && gameId === null) {
         return {
           kind: 'redirect',
-          href: routeHref('camp', { mode: 'move' }, base),
+          href: routeHref('camp', { mode: 'summary' }, base),
         }
       }
       const run = single(params, 'run')
@@ -191,7 +202,14 @@ export function resolveRoute(
       }
     }
     case 'arcade': {
-      if (mode !== null || tab !== null) return toStart()
+      if (
+        (mode !== null &&
+          mode !== 'adventure' &&
+          mode !== 'trade' &&
+          mode !== 'tv') ||
+        tab !== null
+      )
+        return toStart()
       if (gameId === null) {
         return {
           kind: 'redirect',
@@ -243,6 +261,10 @@ export function resolveRoute(
         route: {
           page,
           gameId,
+          ...((mode === 'adventure' || mode === 'trade') && !safeRun
+            ? { mode }
+            : {}),
+          ...(mode === 'tv' && safeRun ? { mode } : {}),
           ...(safeOt ? { trainer: safeOt } : {}),
           ...(safeHack ? { hack: safeHack } : {}),
           ...(safeRun ? { run: safeRun } : {}),

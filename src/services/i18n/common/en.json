@@ -1,5 +1,7 @@
 {
   "actions": {
+    "move": "Move",
+    "more": "More",
     "close": "Close",
     "back": "Back",
     "continue": "Continue",

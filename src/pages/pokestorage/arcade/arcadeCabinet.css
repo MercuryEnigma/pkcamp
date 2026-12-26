@@ -1,0 +1,389 @@
+/*
+ * The Arcade cabinet, an electric machine: blue laminate trimmed with a lit
+ * T-molding, a backlit marquee tube, a CRT that hums blue at the rim, and two
+ * glowing coin slots. The screen inside stays flat.
+ *
+ * No containment or transforms here: the player's TV and full-screen views
+ * are fixed to the viewport from inside the screen.
+ */
+.cab {
+  --cab-frame: clamp(6px, min(1vw, 1.6vh), 14px);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--cab-frame);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--cab-frame);
+  border: 3px solid var(--cab-molding);
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--cab-on-casing) 7%, transparent),
+      transparent 40%
+    ),
+    var(--cab-casing);
+  box-shadow:
+    0 0 0 1px var(--cab-casing-edge),
+    inset 0 0 0 1px var(--cab-casing-edge),
+    0 0 0.9rem color-mix(in srgb, var(--cab-spark) 24%, transparent),
+    0 4px 0 var(--cab-casing-edge);
+  color: var(--cab-on-casing);
+}
+
+/* Marquee with paired neon tubes on either side of the title. */
+.cab-marquee {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 2.1rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  grid-template-columns: minmax(1.25em, 1fr) minmax(0, auto) minmax(1.25em, 1fr);
+  gap: clamp(0.3rem, 1.3vw, 1rem);
+  background: linear-gradient(var(--cab-on-marquee), var(--cab-casing-edge));
+  box-shadow: 0 0 0 2px var(--cab-casing-edge);
+  color: var(--cab-marquee);
+  text-shadow: 0 0 0.55em color-mix(in srgb, var(--cab-lamp) 32%, transparent);
+  font-size: clamp(0.8rem, 1.5vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.cab-marquee::before,
+.cab-marquee::after {
+  content: '';
+  width: 100%;
+  height: clamp(2px, 0.16em, 3px);
+  border-radius: 999px;
+  background: var(--cab-spark);
+  translate: 0 -0.25em;
+  box-shadow:
+    0 0 0.22em var(--cab-molding),
+    0 0 0.6em var(--cab-molding),
+    0 0.5em var(--cab-marquee),
+    0 0.5em 0.22em color-mix(in srgb, var(--cab-lamp) 75%, transparent),
+    0 0.5em 0.6em color-mix(in srgb, var(--cab-lamp) 45%, transparent);
+}
+.cab-marquee-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Screen: a dark CRT in a black bezel, its rim glowing electric blue. */
+.cab-screen {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  border: 5px solid var(--cab-casing-edge);
+  border-radius: 12px;
+  background: var(--cab-screen);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--cab-spark) 28%, transparent),
+    inset 0 0 1.5rem color-mix(in srgb, var(--cab-spark) 14%, transparent);
+  color: var(--cab-text);
+  --text-h: var(--cab-text);
+  /* Camp-styled pieces on the screen take the cabinet's palette. */
+  --camp-leaf: var(--cab-marquee);
+  --camp-on-leaf: var(--cab-on-marquee);
+  --camp-on-leaf-warm: var(--cab-on-marquee);
+  --camp-board: var(--cab-screen);
+  --camp-surface: var(--cab-screen);
+  --camp-panel: var(--cab-button);
+  --camp-panel-glow: var(--cab-screen-line);
+  --camp-panel-hover: var(--cab-screen-line);
+  --camp-panel-hover-glow: var(--cab-button-hover);
+  --camp-text: var(--cab-text);
+  --camp-muted: var(--cab-muted);
+  --camp-border-soft: var(--cab-screen-line);
+  --camp-panel-border: var(--cab-control-edge);
+  --camp-leaf-text: var(--cab-link);
+  --camp-accent: var(--cab-molding);
+  --camp-accent-soft: color-mix(in srgb, var(--cab-molding) 22%, transparent);
+  --camp-mode-nav: var(--cab-button);
+  --camp-mode-nav-edge: var(--cab-molding);
+}
+.cab-screen .camp-upload-btn--primary {
+  color: var(--cab-on-marquee);
+  background: var(--cab-marquee);
+  border-color: var(--cab-lamp);
+}
+.cab-screen > .site-panel {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Cover: the player's chosen art (skins/covers) is the screen's background.
+   In Play it shows at full strength, framing the skin's black screen, whose
+   buttons stay on it. Behind pages (Choose an adventure, Menu, Skins, the
+   Guide) the screen's colour tints it, so headings and notes that sit on it
+   stay legible; rows and buttons keep their solid plates. */
+.cab {
+  --cab-cover: var(--cover-art, none) center / 9rem auto repeat;
+  --cab-glass:
+    linear-gradient(color-mix(in srgb, var(--cab-screen) 78%, transparent) 0 0),
+    var(--cab-cover), var(--cab-screen);
+}
+.cab
+  :is(
+    .cab-screen,
+    .cab-screen :is(.adventure-dialog, .arcade-menu, .pokedex-guide),
+    .arcade-tv-pairing
+  ) {
+  background: var(--cab-glass);
+}
+.cab .cab-screen:has(.arcade-display) {
+  background: var(--cab-cover), var(--cab-screen);
+}
+
+/* Base: the buttons sit at either end, as in the Lab's footer, around a coin
+   door of two lit slots. Each button is a dark plate, legible on any cover. */
+.cab-deck {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  min-height: 2rem;
+}
+/* Groups grow to share the base but never shrink under their buttons, so a
+   narrow phone wraps Menu to its own row instead of stacking plates. */
+.cab-deck-group {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cab-deck-group:last-child {
+  justify-content: flex-end;
+}
+.cab-deck-group > button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--cab-on-casing) 18%, transparent);
+  border-radius: 6px;
+  background: var(--cab-casing-edge);
+  color: var(--cab-on-casing);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cab-deck-group > button:hover {
+  text-decoration-color: currentColor;
+}
+/* The page on screen: its button lights like the marquee tube. */
+.cab-deck-group > button[aria-pressed='true'] {
+  border-color: var(--cab-spark);
+  text-decoration-color: var(--cab-spark);
+  text-decoration-thickness: 2px;
+  box-shadow: 0 0 0.45rem color-mix(in srgb, var(--cab-spark) 45%, transparent);
+}
+.cab-deck-group > button:focus-visible {
+  outline: 2px solid var(--cab-spark);
+  outline-offset: 2px;
+}
+.cab-coins {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 1.25rem;
+}
+.cab-coin {
+  position: relative;
+  width: 1.6rem;
+  height: 1.05rem;
+  border-radius: 3px;
+  background: var(--cab-casing-edge);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--cab-on-casing) 16%, transparent);
+}
+.cab-coin::after {
+  content: '';
+  position: absolute;
+  inset: 22% 44%;
+  border-radius: 2px;
+  background: var(--cab-lamp);
+  box-shadow: 0 0 0.45rem color-mix(in srgb, var(--cab-lamp) 75%, transparent);
+}
+
+@media (max-width: 42rem) {
+  .cab {
+    --cab-frame: 0.35rem;
+    border-width: 2px;
+  }
+  .cab-marquee {
+    min-height: 1.6rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.07em;
+    padding-inline: 0.25rem;
+  }
+  .cab-screen {
+    border-width: 3px;
+    border-radius: 9px;
+  }
+  .cab-coins {
+    display: none;
+  }
+  .cab-deck {
+    min-height: 0;
+  }
+  .cab-slot {
+    width: 2.4rem;
+    height: 1.9rem;
+  }
+}
+/* A phone on its side keeps every pixel for the game. */
+@media (max-height: 30rem) {
+  .cab-marquee,
+  .cab-coins {
+    display: none;
+  }
+  .cab-deck-group > button {
+    min-height: 1.6rem;
+    padding-block: 0;
+  }
+}
+/* Without its coins, a base with no buttons keeps no room. */
+@media (max-width: 42rem), (max-height: 30rem) {
+  .cab-deck:not(:has(button)) {
+    display: none;
+  }
+}
+
+/*
+ * Loading an adventure: its cartridge drops into a slot on top of the
+ * marquee, the marquee comes up bright with the adventure's title, and the
+ * screen goes dark for the game. Reduced motion skips all of it in script.
+ */
+.cab-slot {
+  /* The slot is cut just into the marquee's face, so a cartridge fits in
+     the little room a phone leaves above the cabinet. */
+  --cab-slot-depth: 0.3rem;
+  position: absolute;
+  bottom: calc(100% - var(--cab-slot-depth));
+  left: 50%;
+  z-index: 5;
+  width: 3.75rem;
+  height: 3rem;
+  overflow: hidden;
+  translate: -50% 0;
+  color: var(--cab-casing-edge);
+  pointer-events: none;
+}
+.cab-slot::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cab-casing-edge);
+}
+.cab-slot > svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  animation: cab-insert 0.6s cubic-bezier(0.55, 0, 0.75, 0.2) both;
+}
+@keyframes cab-insert {
+  0% {
+    opacity: 0;
+    translate: 0 -45%;
+  }
+  30%,
+  45% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 100%;
+  }
+}
+.cab[data-load='lit'] .cab-marquee {
+  animation: cab-light 0.5s ease-out both;
+}
+@keyframes cab-light {
+  from {
+    filter: none;
+  }
+  to {
+    filter: brightness(1.12);
+    box-shadow:
+      0 0 0 2px var(--cab-casing-edge),
+      inset 0 0 0.6rem color-mix(in srgb, var(--cab-spark) 60%, transparent),
+      0 0 1.6rem color-mix(in srgb, var(--cab-spark) 55%, transparent);
+  }
+}
+.cab[data-load='lit'] .cab-screen > * {
+  animation: cab-screen-off 0.45s ease-in both;
+}
+@keyframes cab-screen-off {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Cabinet pages replace the visible contents without detaching the emulator.
+   The display itself becomes the containing block in fullscreen and TV mode. */
+.cab-screen,
+.arcade-display {
+  position: relative;
+}
+.cab-screen :is(.adventure-dialog, .arcade-menu, .pokedex-guide) {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--cab-screen);
+  color: var(--cab-text);
+  box-shadow: inset 0 0 1.5rem
+    color-mix(in srgb, var(--cab-spark) 12%, transparent);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  container: cabinet-page / size;
+}
+.cab-screen:has(> .adventure-dialog[open]) > .adventure-panel,
+.arcade-display:has(> dialog[open])
+  > :is(.arcade-stage, .arcade-display-controls),
+.arcade-display > dialog[open]:has(~ dialog[open]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.cab-screen .adventure-dialog {
+  padding: clamp(0.65rem, 2vw, 1.4rem);
+}
+.cab-screen .adventure-dialog > * {
+  max-width: 45rem;
+  margin-inline: auto;
+}
+.cab-screen .adventure-dialog h2 {
+  color: var(--cab-link);
+}

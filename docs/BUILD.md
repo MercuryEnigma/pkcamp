@@ -15,13 +15,27 @@ Arcade isolation service worker controls them. The `deploy.yml` workflow (Node
 24, .NET 10, `wasm-tools`) runs setup, install, `check:i18n`, lint, tests, and
 build, then deploys `dist/` to Pages.
 
-Vitest covers `src/` only; real-save and real-ROM tests skip without local
-fixtures, which are never committed. Browser checks use Playwright with Chrome:
-`verify-navigation.mjs` (navigation and guards) and
-`verify-hardware-lifecycle.mjs` (simulated devices on the real tool pages) run
-against the dev server; `npm run verify:arcade` (bootstrap/isolation, Start
-cartridge selection, player layout) runs against `npm run preview`. See
-[Arcade runtime evidence](ARCADE_RUNTIME.md) for its options.
+## Running tests
+
+Run these from the repository root after setup.
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Vitest runs the tests next to the code in `src/`. Some checks require private save or ROM fixtures and skip when absent. |
+| `npm run test:browser` | Builds the site, then runs all browser journeys using Playwright and an installed Chrome. |
+| `npm run lint` and `npm run check:i18n` | Check source code, interface text and translation keys. |
+
+[The browser harness](../tests/browser/browser.mjs) starts and stops its own
+Vite servers and gives each test fresh browser storage. [Navigation](../tests/browser/navigation.test.mjs)
+and [hardware](../tests/browser/hardware.test.mjs) use the dev server so a test can
+substitute a parser or device module. The [component harness](../tests/browser/navigation.tsx)
+sets up draft and guard states without a cloud account. [Arcade](../tests/browser/arcade.test.mjs)
+uses the production build with Vite preview. See [Arcade runtime evidence](ARCADE_RUNTIME.md)
+for browser and ROM options.
+
+To run one suite, use `node --test tests/browser/navigation.test.mjs`.
+For Arcade, run `npm run build` first and rebuild after source edits.
+The browser suites are local checks. The deployment workflow runs Vitest.
 
 ```mermaid
 flowchart TB
@@ -29,7 +43,9 @@ flowchart TB
   Install --> Checks["check:i18n · lint · vitest"]
   Checks --> Build["tsc -b · vite build (5 entries)<br/>PKHeX WASM · arcade/mgba · arcade/workers"]
   Build --> Licenses["package-licenses → dist/licenses"]
-  Licenses --> Pages["dist/ → GitHub Pages"]
-  Dev["npm run dev"] --> DevChecks["verify-navigation · verify-hardware-lifecycle"]
-  Preview["npm run preview"] --> ArcadeChecks["verify:arcade"]
+  Licenses -->|Deploy workflow| Pages["dist/ → GitHub Pages"]
+  Browser["npm run test:browser"] --> Build
+  Licenses -->|Local browser checks| BrowserTests["Node test runner + Playwright"]
+  BrowserTests --> Dev["Vite dev · navigation and hardware"]
+  BrowserTests --> Preview["Vite preview · Arcade"]
 ```

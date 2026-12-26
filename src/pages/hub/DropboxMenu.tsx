@@ -37,11 +37,11 @@ export function DropboxMenu({
 
   return (
     <>
-      <SourceLink />
-      <LanguageMenu />
       <DropboxBadge
         onOpen={onOpenSettings ?? (() => dialog.current?.showModal())}
       />
+      <LanguageMenu />
+      <SourceLink />
       <dialog
         ref={dialog}
         className="hub-dialog"

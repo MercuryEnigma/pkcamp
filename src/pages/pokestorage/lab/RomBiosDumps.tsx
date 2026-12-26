@@ -16,7 +16,7 @@ import {
   taskErrorMessage,
 } from '../gbLinkTask'
 import { cartridgeFileName, downloadFile } from './downloadFile'
-import { ToolPage } from './ToolPage'
+import { ToolPage, type ToolHeading } from './ToolPage'
 
 type DumpTask = 'rom' | 'bios'
 
@@ -39,7 +39,7 @@ const getDumperror = () =>
   })
 
 /** Downloads a GBA cartridge ROM or the GBA BIOS over GB-Link. */
-export function RomBiosDumps() {
+export function RomBiosDumps({ heading }: { heading: ToolHeading }) {
   const { t } = useTranslation(['rom-bios-dumps', 'common'] as const)
 
   const [task, setTask] = useState<DumpTask>('rom')
@@ -60,6 +60,7 @@ export function RomBiosDumps() {
 
   return (
     <ToolPage
+      heading={heading}
       label={t('common:actions.chooseATask')}
       options={getTasks()}
       value={task}

@@ -1,0 +1,157 @@
+/* Two reflected lights and a translucent rim leave the center clear for art. */
+:is(.site-start-actions, .site-page-actions) {
+  position: relative;
+  --camp-dropbox-paper: var(--camp-leaf);
+  --bubble-tint: color-mix(in srgb, var(--camp-select-blue) 12%, transparent);
+}
+.site-start-actions {
+  --bubble-tint: var(--camp-leaf);
+}
+:is(.site-page-actions, .site-start-actions)
+  :is(.camp-dropbox-badge, .bubble-merge),
+.tool-selector > button,
+.game-cartridge {
+  --glint: var(--camp-on-leaf);
+  --rim: color-mix(in srgb, var(--glint) 65%, transparent);
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  color: var(--glint);
+  background:
+    radial-gradient(
+      ellipse 10% 5% at 34% 13%,
+      var(--glint) 20%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle at 19% 25%,
+      var(--bubble-dot, var(--rim)) 2%,
+      transparent 5%
+    ),
+    radial-gradient(
+      circle at 50% 45%,
+      transparent 52%,
+      color-mix(in srgb, var(--glint) 23%, transparent) 68%,
+      transparent 72%
+    ),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--glint) 23%, transparent),
+      transparent 42%
+    ),
+    var(--bubble-tint);
+  box-shadow:
+    inset 0 -2px 3px color-mix(in srgb, var(--glint) 35%, transparent),
+    0 2px 4px color-mix(in srgb, var(--camp-shadow-color) 19%, transparent);
+}
+:is(.site-page-actions, .site-start-actions) .camp-dropbox-badge {
+  position: relative;
+  inset: auto;
+}
+:is(.site-page-actions, .site-start-actions)
+  .camp-dropbox-badge:is(:hover, :focus-visible) {
+  border-color: var(--glint);
+  background-color: color-mix(in srgb, var(--bubble-tint) 86%, var(--glint));
+}
+.bubble-merge {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  height: 100%;
+  aspect-ratio: 1;
+  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+}
+.bubble-merge:has(.game-cartridge-icon) {
+  padding: 0.35rem;
+}
+.bubble-merge svg {
+  width: 100%;
+  height: 100%;
+}
+/* Start's and the Hub's choices rest light brown. Hovered, focused or open,
+   one washes lightly in its own color and takes it as its rim: a game in its
+   cartridge's color, a zone in its zone's tint (hub.css), and the ways on
+   without a game or back to Start in Camp's green. The way on without a
+   game, the Hub's way back to Start and the Hub's zones are the same bubble
+   stretched into a rounded rectangle, so its lights sit at fixed offsets
+   instead of scaling. */
+.game-cartridge,
+:is(.hub-continue-without, .hub-map-change, .hub-tile) {
+  --glint: var(--camp-highlight);
+  --rim: color-mix(in srgb, var(--camp-panel-border) 75%, transparent);
+  --bubble-dot: var(--glint);
+  --bubble-tint: var(--camp-panel);
+  color: var(--camp-text);
+  box-shadow:
+    inset 0 -3px 5px color-mix(in srgb, var(--glint) 50%, transparent),
+    0 3px 6px color-mix(in srgb, var(--camp-shadow-color) 22%, transparent);
+}
+.game-cartridge {
+  --zone-tint: var(--arcade-version);
+}
+:is(.hub-continue-without, .hub-map-change) {
+  --zone-tint: var(--camp-leaf);
+}
+.game-cartridge:is(:hover, :has(:focus-visible)),
+:is(.hub-continue-without, .hub-map-change):not(:disabled):is(
+    :hover,
+    :focus-visible
+  ),
+.hub-tile[data-open] {
+  --rim: var(--zone-tint);
+  --bubble-tint: color-mix(in srgb, var(--zone-tint) 16%, var(--camp-panel));
+}
+:is(.hub-continue-without, .hub-map-change):not(:disabled):is(
+    :hover,
+    :focus-visible
+  ) {
+  color: color-mix(in srgb, var(--zone-tint) 70%, var(--camp-text));
+}
+:is(.hub-continue-without, .hub-map-change, .hub-tile) {
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      ellipse 1.4rem 0.22rem at 2.2rem 0.42rem,
+      var(--glint) 20%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle 0.2rem at 0.8rem 0.7rem,
+      var(--bubble-dot, var(--rim)) 40%,
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--glint) 23%, transparent),
+      transparent 48%
+    ),
+    var(--bubble-tint);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.site-page-actions, .site-start-actions) .camp-dropbox-badge {
+    transition: translate 220ms cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+  :is(.site-page-actions, .site-start-actions)
+    .camp-dropbox-badge:is(:hover, :focus-visible) {
+    translate: 0 -2px;
+  }
+  .game-cartridge,
+  :is(.hub-continue-without, .hub-map-change) {
+    transition:
+      translate 220ms cubic-bezier(0.2, 1.8, 0.4, 1),
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .game-cartridge:is(:hover, :has(:focus-visible)) {
+    translate: 0 -4px;
+  }
+  :is(.hub-continue-without, .hub-map-change):not(:disabled):is(
+      :hover,
+      :focus-visible
+    ) {
+    translate: 0 -2px;
+  }
+}

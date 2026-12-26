@@ -43,11 +43,6 @@ const EXCEPTIONS: {
     reason: 'Game version colors',
   },
   {
-    file: 'pages/hub/gameCartridge.css',
-    selector: /^\.game-cartridge-(mark|label)$/,
-    reason: 'GBA cartridge plastic and label art',
-  },
-  {
     file: 'pages/pokestorage/arcade/arcadeStage.css',
     selector: /^(\.arcade-border-screen|\.arcade-display\[data-mode\])$/,
     reason: 'Emulator screen surround',
@@ -63,11 +58,6 @@ const EXCEPTIONS: {
     reason: 'Skin hit-area debug overlay',
   },
 ]
-
-/** Pre-existing references with no definition; they render as unset. */
-const UNDEFINED_REFERENCES = new Map([
-  ['--cab-paper', 'The Arcade message banner has never had a fill'],
-])
 
 function cssFiles(): { file: string; text: string }[] {
   return readdirSync(SRC, { recursive: true, encoding: 'utf8' })
@@ -163,16 +153,9 @@ describe('page CSS colors', () => {
       )
     )
     const missing = [...referenced].filter(
-      (name) =>
-        themed.test(name) &&
-        !tokens.has(name) &&
-        !defined.has(name) &&
-        !UNDEFINED_REFERENCES.has(name)
+      (name) => themed.test(name) && !tokens.has(name) && !defined.has(name)
     )
     expect(missing).toEqual([])
-    for (const name of UNDEFINED_REFERENCES.keys()) {
-      expect(tokens.has(name) || defined.has(name), name).toBe(false)
-    }
   })
 
   it('uses every theme token', () => {
