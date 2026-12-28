@@ -107,7 +107,6 @@
     "soundOff": "Sonido desactivado",
     "speed": "Velocidad ×{{next}}",
     "closeGuide": "Cerrar guía",
-    "unavailableInThisBrowser": "No disponible en este navegador",
     "playing": "Jugando",
     "readyToPlay": "Listo para jugar",
     "noRomInCamp": "Aún no hay una ROM de {{game}} en el Campamento.",
@@ -157,9 +156,6 @@
     "backspace": "Retroceso",
     "num": "Num {{value1}}",
     "start": "START"
-  },
-  "playerMain": {
-    "arcadeIsolationFailed": "Ha fallado el aislamiento del Arcade: {{value1}}"
   },
   "DeltaSkinController": {
     "gbaControls": "Controles de GBA"

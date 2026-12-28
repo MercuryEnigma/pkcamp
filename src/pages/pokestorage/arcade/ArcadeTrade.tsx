@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PokemonNode } from '../../../services/pkhex'
-import type { Gen3GameId } from '../../../services/saveLibrary'
 import { tradeSideKey, type TradeSide } from '../../../services/tradeDevice'
-import { PkHexProvider } from '../../context/PkHexProvider'
+import { useAppNavigation } from '../../context/appNavigation'
 import { useAdventureSelection } from '../../context/useAdventureSelection'
 import { ModeIcon } from '../../hub/ModeIcon'
 import { Panel } from '../../hub/Panel'
@@ -11,18 +10,11 @@ import { SitePage } from '../../hub/SitePage'
 import { routeHref, type ArcadeRoute } from '../../routing'
 import { TradePanel } from '../camp/TradePanel'
 import { getGameLabel } from '../gameDisplay'
-import {
-  NavigationActionsProvider,
-  NavigationGuardProvider,
-  useNavigationGuards,
-  type LeaveGuard,
-} from '../navigationGuard'
 import { PokemonSlotIcon } from '../PokemonSlotIcon'
 import { SaveSelectionPanel } from '../TradeSelectionPanels'
 import { tradeSources } from '../tradeSources'
 import {
   storageErrorMessage,
-  useSavedTheme,
   useSpriteResolver,
   useStorageProvider,
 } from '../useStorage'
@@ -40,46 +32,12 @@ type Step = 'offer' | 'partner' | 'trade'
  * Arcade Trade: Camp's trade, staged one step at a time on the cabinet's
  * screen, laid out like a PC box: the box (or partner list) fills the glass and
  * a side panel shows the Pokémon on each side and the next action. The player
- * offers a Pokémon from the active adventure, chooses a partner, then trades. It runs on the unisolated Arcade page, never beside a
- * running game, because a trade writes the stored save directly.
+ * offers a Pokémon from the active adventure, chooses a partner, then trades.
+ * The player unmounts first because trading writes the stored save directly.
  */
 export function ArcadeTrade({ route }: { route: ArcadeRoute }) {
-  const guards = useNavigationGuards()
-  // Arcade pages leave by full navigation; once the player confirmed, the
-  // browser's own prompt would ask a second time.
-  const leaving = useRef(false)
-  useEffect(() => {
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (leaving.current || !guards.hasGuards()) return
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', beforeUnload)
-    return () => window.removeEventListener('beforeunload', beforeUnload)
-  }, [guards])
-  const confirmLeave: LeaveGuard = () => {
-    if (!guards.confirmLeave()) return false
-    leaving.current = true
-    return true
-  }
-  return (
-    <NavigationGuardProvider value={guards.register}>
-      <NavigationActionsProvider value={guards.confirmLeave}>
-        <PkHexProvider>
-          <TradeScreen gameId={route.gameId} confirmLeave={confirmLeave} />
-        </PkHexProvider>
-      </NavigationActionsProvider>
-    </NavigationGuardProvider>
-  )
-}
-
-function TradeScreen({
-  gameId,
-  confirmLeave,
-}: {
-  gameId: Gen3GameId
-  confirmLeave: LeaveGuard
-}) {
+  const { gameId } = route
+  const { navigate } = useAppNavigation()
   const { t } = useTranslation([
     'arcade',
     'trade',
@@ -88,7 +46,6 @@ function TradeScreen({
   ] as const)
   const { provider, ready } = useStorageProvider()
   const resolver = useSpriteResolver()
-  useSavedTheme()
   const selection = ready ? provider.adventures?.selection(gameId) : undefined
   const { listing, active, refreshing, error } =
     useAdventureSelection(selection)
@@ -107,9 +64,7 @@ function TradeScreen({
   const [offer, setOffer] = useState<PokemonNode | null>(null)
 
   const go = (href: string, replace = false) => {
-    if (!confirmLeave()) return
-    if (replace) window.location.replace(href)
-    else window.location.assign(href)
+    navigate(href, { replace })
   }
   /** `locked`: a trade is running or finished, so its steps stay put. */
   const back = (locked: boolean) => {

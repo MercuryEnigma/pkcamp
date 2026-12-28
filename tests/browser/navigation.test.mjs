@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { installEmulator, loadCartridge } from './fixtures/emulator.mjs'
 import {
   browserSuite,
   button,
+  startSite,
   startWithoutGame,
   confirmAction,
   demoRom,
@@ -19,7 +21,7 @@ async function importEmerald(page) {
              export const defaultWasmBaseUrl = () => ''`,
     })
   )
-  await page.goto('./')
+  await startSite(page)
   await page.locator('[data-version="emerald"] .game-cartridge-main').click()
   await button(page, 'Continue').click()
   const upload = button(page, 'Upload save')
@@ -88,14 +90,16 @@ journey(
     await page.evaluate(async () => {
       const { AdventureSelection } =
         await import('/pkcamp/src/services/storage/adventureSelection.ts')
+      const selection = Promise.withResolvers()
+      window.failSelection = selection.resolve
       AdventureSelection.prototype.select = async () => {
+        await selection.promise
         throw Error('Selection failed')
       }
     })
     await page.getByRole('button', { name: /^Play a ROM hack/ }).click()
     const chooser = page.waitForEvent('filechooser')
     await button(page, 'Load ROM hack').click()
-    await page.clock.install()
     await (
       await chooser
     ).setFiles({
@@ -103,10 +107,11 @@ journey(
       mimeType: 'application/octet-stream',
       buffer: demoRom(),
     })
+    await checkTurning(page, '.adventure-dialog button')
+    await page.evaluate(() => window.failSelection())
     const error = page.getByRole('alert')
     await error.waitFor()
-    await page.clock.fastForward(1500)
-    assert.equal(await page.locator('.cab').getAttribute('data-load'), null)
+    assert.equal(await page.locator('.pending-page').count(), 0)
     assert.equal(await error.innerText(), 'Selection failed')
     await button(page.locator('.cab-deck'), 'Skins').click()
     await page.getByRole('group', { name: 'Cover' }).waitFor()
@@ -255,7 +260,7 @@ journey(
   'Language menu restores focus on narrow screens and translates hardware instructions',
   async (app) => {
     await startWithoutGame(app)
-    await app.goto('./')
+    await startSite(app)
     for (const width of [1280, 320]) {
       await app.setViewportSize({ width, height: 800 })
       const trigger = button(app, 'Language')
@@ -444,5 +449,314 @@ journey(
     await right.locator('.camp-slot--pokemon').click()
     assert.ok(await right.locator('.trade-actions button').isEnabled())
     await campBack.click()
+  }
+)
+
+async function checkTurning(page, selector) {
+  const choice = page.locator(`.pending-choice ${selector}[data-turning]`)
+  await choice.waitFor()
+  assert.deepEqual(
+    await choice.evaluate((element) => [
+      getComputedStyle(element, '::before').animationName,
+      getComputedStyle(element).animationName,
+      !!element.closest('[inert]'),
+    ]),
+    ['bubble-turn', 'none', true]
+  )
+}
+
+// Keep the title interactive while the lazy Site module is in flight.
+// This lets a test install service gates before the first React effects.
+async function holdSite(page) {
+  const download = Promise.withResolvers()
+  await page.route('**/src/Site.tsx*', async (route) => {
+    await download.promise
+    await route.continue()
+  })
+  await page.goto('./', { waitUntil: 'domcontentloaded' })
+  await button(page, 'Start').waitFor()
+  return download.resolve
+}
+
+journey(
+  'Start waits for storage, then the cartridge waits for PKHeX and Camp',
+  async (page) => {
+    const releaseSite = await holdSite(page)
+    assert.equal(await page.getByRole('button').count(), 1)
+    await page.evaluate(async () => {
+      const { dropboxAccount } =
+        await import('/pkcamp/src/services/storage/dropbox/index.ts')
+      const { pkhexRuntime } =
+        await import('/pkcamp/src/services/pkhex/index.ts')
+      const { activeGame } =
+        await import('/pkcamp/src/services/activeGame/index.ts')
+      const waitFor = (object, method, name) => {
+        const original = object[method].bind(object)
+        const gate = Promise.withResolvers()
+        object[method] = async (...args) => {
+          window[name] = gate.resolve
+          await gate.promise
+          return original(...args)
+        }
+      }
+      waitFor(dropboxAccount, 'initialize', 'finishStorage')
+      waitFor(pkhexRuntime, 'ensure', 'finishParser')
+      waitFor(activeGame, 'select', 'finishCamp')
+    })
+    releaseSite()
+    await page.waitForFunction(
+      () => !!window.finishStorage && !!window.finishParser
+    )
+    await page.waitForFunction(() =>
+      performance
+        .getEntriesByType('resource')
+        .some(({ name }) => name.includes('/mgba/mgba.js'))
+    )
+    assert.equal(await page.evaluate(() => !!window.finishCamp), false)
+    await button(page, 'Start').click()
+    await checkTurning(page, '.start-bubble')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(
+      await page
+        .locator('[data-turning]')
+        .evaluate((node) => getComputedStyle(node, '::before').animationName),
+      'none'
+    )
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.evaluate(() => window.finishStorage())
+    await page.locator('[data-version="emerald"] .game-cartridge-main').click()
+    await button(page, 'Continue').click()
+    await checkTurning(page, '.game-cartridge[data-version="emerald"]')
+    await page.evaluate(() => window.finishParser())
+    await page.waitForFunction(() => !!window.finishCamp)
+    await checkTurning(page, '.game-cartridge[data-version="emerald"]')
+    await page.evaluate(() => window.finishCamp())
+    await button(page, 'Upload save').waitFor()
+    await button(page, '← Choose another game').click()
+    await button(page, 'Continue without a game').waitFor()
+    assert.equal(await button(page, 'Start').count(), 0)
+  }
+)
+
+journey(
+  'An idle title prepares all five cartridges and the zones before Start',
+  async (page) => {
+    const releaseSite = await holdSite(page)
+    await page.evaluate(async () => {
+      const { FileStoreProvider } =
+        await import('/pkcamp/src/services/storage/index.ts')
+      const { collections } =
+        await import('/pkcamp/src/services/collections/index.ts')
+      const { pkhexRuntime } =
+        await import('/pkcamp/src/services/pkhex/index.ts')
+      window.checked = []
+      const check = FileStoreProvider.prototype.hasRom
+      FileStoreProvider.prototype.hasRom = async function (id) {
+        const result = await check.call(this, id)
+        window.checked.push(id)
+        return result
+      }
+      window.prepared = () =>
+        !!pkhexRuntime.getSnapshot().adapter &&
+        collections.getSnapshot().status === 'ready' &&
+        window.checked.length >= 5
+    })
+    releaseSite()
+    await page.waitForFunction(() => window.prepared())
+    await page.waitForFunction(() =>
+      ['CampPage.tsx', 'LabMain.tsx', 'ArcadePage.tsx'].every((file) =>
+        performance
+          .getEntriesByType('resource')
+          .some(({ name }) => name.includes(file))
+      )
+    )
+    await button(page, 'Start').waitFor()
+    assert.equal(await page.locator('.game-cartridge').count(), 0)
+    await page.evaluate(() => {
+      window.showedLoader = false
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (node.matches?.('.pending-page')) window.showedLoader = true
+          }
+      }).observe(document.getElementById('root'), {
+        childList: true,
+        subtree: true,
+      })
+    })
+    await button(page, 'Start').click()
+    await button(page, 'Continue without a game').waitFor()
+    assert.equal(await page.evaluate(() => window.showedLoader), false)
+    assert.deepEqual(await page.evaluate(() => window.checked.sort()), [
+      'emerald',
+      'firered',
+      'leafgreen',
+      'ruby',
+      'sapphire',
+    ])
+  }
+)
+
+journey(
+  'Lab waits for collections while its tile stays in place, and Back cancels entry',
+  async (page) => {
+    await startWithoutGame(page)
+    await page.evaluate(async () => {
+      const { collections } =
+        await import('/pkcamp/src/services/collections/index.ts')
+      const original = collections.whenReady.bind(collections)
+      collections.whenReady = async () => {
+        await new Promise((resolve) => {
+          window.finishLab = resolve
+        })
+        return original()
+      }
+    })
+    const tile = page.locator('.hub-map-lab')
+    const before = await tile.boundingBox()
+    await tile.click()
+    await page.waitForFunction(() => !!window.finishLab)
+    await checkTurning(page, '.hub-map-lab')
+    assert.equal(await page.locator('.lab-body').count(), 0)
+    assert.equal((await tile.boundingBox()).width, before.width)
+    await page.goBack()
+    await button(page, 'Lab').waitFor()
+    await page.evaluate(() => window.finishLab())
+    await page.waitForURL('hub/')
+    await button(page, 'Camp').click()
+    await page.locator('.camp-page').waitFor()
+  }
+)
+
+journey(
+  'Arcade opens during a slow emulator download and retries without losing the cartridge',
+  async (page) => {
+    const hub = 'hub/?game=ruby'
+    await installEmulator(page, hub)
+    await startWithoutGame(page)
+    let requests = 0
+    let offline = true
+    const release = Promise.withResolvers()
+    await page.route('**/mgba/mgba.js*', async (route) => {
+      requests++
+      if (!offline) return route.fallback()
+      await release.promise
+      return route.abort()
+    })
+    try {
+      await page.goto(hub)
+      await button(page, 'Arcade').click()
+      await page.locator('.arcade-stage').waitFor()
+      assert.equal(requests, 1)
+      assert.equal(await page.locator('.pending-page').count(), 0)
+      const modes = page.locator('.arcade-modes')
+      await button(modes, 'Adventure').click()
+      await page.getByRole('heading', { name: 'Choose an adventure' }).waitFor()
+      await button(modes, 'Play').click()
+      await loadCartridge(page, 'ruby')
+      await button(page, 'Choose game ROM').waitFor({ state: 'hidden' })
+      const power = page.locator('.arcade-power')
+      assert.equal(await power.textContent(), 'Loading…')
+      assert.ok(await power.isDisabled())
+      assert.equal(requests, 1)
+    } finally {
+      release.resolve()
+    }
+    await button(page, 'Retry').waitFor()
+    assert.ok(await page.locator('.arcade-power').isDisabled())
+    offline = false
+    await button(page, 'Retry').click()
+    await page.locator('.arcade-power').click()
+    await page.waitForFunction(() => window.testArcadeCore?.starts === 1)
+    assert.equal(requests, 2)
+  }
+)
+
+journey(
+  'Hub spins for a cold Camp, but both Arcade entrances open the cabinet before files arrive',
+  async (page) => {
+    await startWithoutGame(page)
+    const camp = Promise.withResolvers()
+    const arcade = Promise.withResolvers()
+    await page.route('**/camp/CampPage.tsx*', async (route) => {
+      await camp.promise
+      await route.continue()
+    })
+    await page.route('**/arcade/ArcadePage.tsx*', async (route) => {
+      await arcade.promise
+      await route.continue()
+    })
+    try {
+      await page.goto('hub/?game=ruby')
+      await button(page, 'Camp').click()
+      await checkTurning(page, '.hub-rail button[data-zone="camp"]')
+      camp.resolve()
+      await page.locator('.camp-page').waitFor()
+      await page.goBack()
+      await button(page, 'Arcade').click()
+      await page.waitForURL('arcade/?game=ruby')
+      assert.equal(await page.locator('.hub-map').count(), 0)
+      await page.locator('.cab-screen').waitFor()
+      await button(page, 'Back').click()
+      await button(page, 'Camp').waitFor()
+
+      await page.locator('.hub-map-arcade').click()
+      await page.locator('.cab-screen').waitFor()
+      await page.evaluate(async () => {
+        const { storage } =
+          await import('/pkcamp/src/services/storage/index.ts')
+        const store = storage.current.adventures
+        window.releaseRead = {}
+        // Hold the picker's selection refresh and the player's save read separately.
+        for (const method of ['list', 'getSave']) {
+          const read = store[method].bind(store)
+          const gate = Promise.withResolvers()
+          store[method] = async (...args) => {
+            window.releaseRead[method] = gate.resolve
+            await gate.promise
+            return read(...args)
+          }
+        }
+      })
+      arcade.resolve()
+      await page.waitForFunction(() => !!window.releaseRead.list)
+      await page.locator('.cab-screen').waitFor()
+      assert.equal(await page.locator('.pending-page').count(), 0)
+      await page.evaluate(() => window.releaseRead.list())
+      await page.waitForFunction(() => !!window.releaseRead.getSave)
+      assert.equal(await page.locator('.pending-page').count(), 0)
+      const power = page.locator('.arcade-power')
+      assert.equal(await power.textContent(), 'Loading…')
+      assert.ok(await power.isDisabled())
+      await button(page.locator('.cab-deck'), 'Skins').click()
+      await page.getByRole('group', { name: 'Cover' }).waitFor()
+      await page.evaluate(() => window.releaseRead.getSave())
+      await button(page.locator('.cab-deck'), 'Skins').click()
+      await button(page, 'Choose game ROM').waitFor()
+    } finally {
+      camp.resolve()
+      arcade.resolve()
+    }
+  }
+)
+
+journey(
+  'Returning to Lab after a failed scan checks readiness again',
+  async (page) => {
+    await startWithoutGame(page)
+    await page.evaluate(async () => {
+      const { collections } =
+        await import('/pkcamp/src/services/collections/index.ts')
+      const whenReady = collections.whenReady.bind(collections)
+      collections.whenReady = async () => {
+        collections.whenReady = whenReady
+        throw new Error('Collection scan interrupted')
+      }
+    })
+    await button(page, 'Lab').click()
+    await page.getByText('Collection scan interrupted').waitFor()
+    await page.goBack()
+    await button(page, 'Lab').click()
+    await page.locator('.lab-body').waitFor()
   }
 )

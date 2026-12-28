@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SPRITE_SOURCE_ID } from './catalog'
 import {
   SpritePreloader,
   SpriteService,
@@ -70,43 +69,25 @@ describe('sprite service preloading', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
-  it('preloads every asset of the selected source, base forms first, once per source', () => {
+  it('warms one box of base sprites once, after choosing a source', () => {
     const preload = vi.fn()
     const service = new SpriteService(preload)
+    service.select(null)
+    expect(preload).not.toHaveBeenCalled()
     service.select('shuffle')
     service.select('shuffle')
+    const base = spriteSource('shuffle')!.manifest.filter(
+      (entry) => !entry.shiny && !entry.form && !entry.gender && !entry.egg
+    )
     expect(preload).toHaveBeenCalledTimes(1)
-    const source = spriteSource('shuffle')!
-    const paths: string[] = preload.mock.calls[0][0]
-    expect(paths).toHaveLength(source.manifest.length)
-    const bases = source.manifest.filter(
-      (entry) => !entry.shiny && !entry.form && !entry.gender
-    ).length
-    const firstVariant = source.manifest.find(
-      (entry) => entry.shiny || entry.form || entry.gender
-    )!
-    expect(paths.indexOf(firstVariant.assetPath)).toBeGreaterThanOrEqual(bases)
-  })
-  it('preloads the default source before a preference is saved', () => {
-    const preload = vi.fn()
-    new SpriteService(preload).select(null)
-    expect(preload.mock.calls[0][0]).toHaveLength(
-      spriteSource(DEFAULT_SPRITE_SOURCE_ID)!.manifest.length
+    expect(preload).toHaveBeenCalledWith(
+      base.slice(0, 30).map((entry) => entry.assetPath)
     )
   })
-  it('falls back to the default source where isolation blocks the host', () => {
+  it('keeps the chosen external source under credentialless isolation', () => {
     vi.stubGlobal('crossOriginIsolated', true)
-    const preload = vi.fn()
-    const service = new SpriteService(preload)
+    const service = new SpriteService(() => {})
     service.select('pokemondb')
-    expect(service.getSnapshot()).toMatchObject({
-      selectedId: 'pokemondb',
-      sourceId: DEFAULT_SPRITE_SOURCE_ID,
-    })
-    expect(preload.mock.calls[0][0][0]).toMatch(
-      /^https:\/\/raw\.githubusercontent\.com\//
-    )
-    service.select('pmdcollab')
-    expect(service.getSnapshot().sourceId).toBe('pmdcollab')
+    expect(service.getSnapshot().sourceId).toBe('pokemondb')
   })
 })

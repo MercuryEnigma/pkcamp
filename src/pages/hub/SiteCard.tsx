@@ -1,3 +1,5 @@
+import type { MouseEventHandler } from 'react'
+
 /** A large pressable tile, used by the Hub, Lab and Research Tools menus. */
 export function SiteCard({
   title,
@@ -8,7 +10,7 @@ export function SiteCard({
 }: {
   title: string
   description: string
-  onClick?: () => void
+  onClick?: MouseEventHandler<HTMLButtonElement>
   disabled?: boolean
   /** Names the card's grid area or flex share in its page. */
   className?: string

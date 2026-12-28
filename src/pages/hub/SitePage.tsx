@@ -1,11 +1,9 @@
+import { useBubbleTransition } from './useBubbleTransition'
 import type { Mode } from './ModeIcon'
 import type { Zone } from './ZoneButton'
-import { useContext, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import type { Gen3GameId } from '../../services/saveLibrary'
-import {
-  AppNavigationContext,
-  type NavigateOptions,
-} from '../context/appNavigation'
+import { useAppNavigation } from '../context/appNavigation'
 import { routeHref } from '../routing'
 import { PageHeader } from './PageHeader'
 import '../pokestorage/camp.css'
@@ -47,13 +45,13 @@ export function SitePage({
   bodyClassName?: string
   children: ReactNode
 }) {
-  const navigation = useContext(AppNavigationContext)
-  const navigate = (href: string, options?: NavigateOptions) => {
-    if (navigation) navigation.navigate(href, options)
-    else window.location.assign(href)
-  }
+  const transition = useBubbleTransition()
+  const { navigate } = useAppNavigation()
   return (
-    <main className={`camp-root hub-root site-page ${className ?? ''}`}>
+    <main
+      ref={transition?.finish}
+      className={`camp-root hub-root site-page ${className ?? ''}`}
+    >
       <section className="site-board">
         <PageHeader
           page={page}

@@ -18,7 +18,7 @@ export function GameCartridge({
   /** Empty while the ROM is still being checked; the row keeps its height. */
   romStatus: string
   romReady: boolean
-  onSelect: () => void
+  onSelect: (button: HTMLButtonElement) => void
   /** Only passed when the ROM is missing; the ROM row then adds one. */
   onRom?: () => void
 }) {
@@ -60,7 +60,7 @@ export function GameCartridge({
       <button
         type="button"
         className="game-cartridge-main"
-        onClick={onSelect}
+        onClick={(event) => onSelect(event.currentTarget)}
         aria-label={t('GameCartridge.saveStatusLabel', {
           value1: getGameLabel(gameId),
           saveStatus: saveStatus,

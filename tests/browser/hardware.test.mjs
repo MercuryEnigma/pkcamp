@@ -4,6 +4,7 @@ import {
   browserSuite,
   button,
   confirmAction,
+  startSite,
   startWithoutGame,
 } from './browser.mjs'
 
@@ -19,7 +20,7 @@ journey(
         path: resolve(import.meta.dirname, 'fixtures/device.mjs'),
       })
     )
-    await page.goto('./')
+    await startSite(page)
     await page.locator('[data-version="emerald"] .game-cartridge-main').click()
     await button(page, 'Continue').click()
     await button(page, 'Read from GBA').click()

@@ -1,23 +1,37 @@
 # Hub architecture
 
-`Campsite` resolves the validated URL and renders Start, Hub, Camp, or Lab. The
-History API navigation provider owns internal route changes and shared leave
-guards. Arcade is a separate document that uses the same page frame and controls.
+`App` shows the title while `Site` loads. Once mounted, `Campsite` runs its
+startup hooks even while it returns null. It prepares the Camp, Lab and
+Arcade modules and resolves the current URL. The same navigation provider
+handles browser history and leave guards throughout.
 
-`useHubStartup` waits for the active storage provider and settings, then
-preloads only the selected sprite source. Route glue hydrates `activeGame` with
-the URL's game and current provider. It clears the selection and returns to
-Start when the provider/account changes.
+`useHubStartup` restores the storage session. Settings, cartridge checks,
+provider prefetch and collection hydration can then overlap. `useCartridges`
+keeps one subscription per game across the title and game selection. It
+warms the active snapshot for each cartridge. Pressing Start reveals the
+menu once settings and cartridge checks finish. Selecting a game checks
+the current save and Camp Sites before the Hub opens.
+
+An account change returns to game selection. A running player pauses and
+retains its original save destination until exit.
+
+`BubbleTransition` captures the chosen option and its surrounding menu.
+`LoadingScreen` shows that inert copy while a service or page module loads.
+The destination releases the copy when it mounts. The animated reflection
+is a CSS pseudo-element so the label and icon stay in place. The Hub uses this
+for Camp and Lab. Both Arcade entrances skip the copy and show the cabinet
+immediately, even while the player module downloads.
 
 The shared `collections` service listens to committed `activeGame` changes. It
 scans the selected committed save and Camp Sites, then merges those source
-matches with preserved results from other games. Start does not scan every
-save or prefetch the save library.
+matches with preserved results from other games. The scan waits for a
+selection, so browsing the title never opens five editable saves.
 
 ```mermaid
 flowchart TB
   Route["validated URL"] --> Shell["Campsite"]
-  Shell --> Startup["useHubStartup<br/>settings · sprites"]
+  Shell --> Startup["useHubStartup<br/>settings · sprites · prefetch"]
+  Startup --> Carts["useCartridges"] --> Start
   Shell --> ActiveGame["activeGame<br/>selected save · Camp"]
   ActiveGame --> Collections["collections<br/>incremental scan"]
   Shell --> Start["StartMenu"]
@@ -31,14 +45,14 @@ flowchart TB
 
 ## Page frame and shared components
 
-Every page except Start is `SitePage`: one board that fills the viewport, the
+Each zone and the Hub use `SitePage`: one board that fills the viewport, the
 shared `PageHeader` (game, trainer, a diagonal divider, Back, the page name,
 then the active zone, selected cartridge, Dropbox, language and GitHub), and a body that takes the remaining height. The
 page never scrolls as a whole; long content scrolls inside a `Panel`.
 
 | Component     | Role                                                                                                 |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `SitePage`    | Frame and header. Uses app navigation or document links, with optional guarded callbacks for Arcade. |
+| `SitePage`    | Frame and header. Uses app navigation, with optional guarded callbacks for Arcade. |
 | `PageHeader`  | Shared navigation and badges inside the frame.                                                       |
 | `SiteCard`    | A large pressable tile (the Arcade's adventure picker).                                              |
 | `Panel`       | A bordered surface that scrolls its own content.                                                     |

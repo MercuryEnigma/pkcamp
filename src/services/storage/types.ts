@@ -236,8 +236,8 @@ export interface StorageProvider {
   discardLabCollection(collectionId: string): Promise<void>
 
   /**
-   * Loads what the Camp Zone shows first (newest saves, Camps, settings)
-   * ahead of use. Does nothing where reads are already fast.
+   * Warms provider-specific data in the background. Menu readiness
+   * depends only on settings and cartridge checks.
    */
   prefetch(): Promise<void>
 }

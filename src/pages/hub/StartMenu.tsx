@@ -1,12 +1,12 @@
+import { useBubbleTransition } from './useBubbleTransition'
 import { useHeaderBubbles } from './useHeaderBubbles'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { activeGame } from '../../services/activeGame'
 import { device } from '../../services/device'
 import { assertArcadeRomMatchesGame } from '../../services/emulator/gbaRom'
-import { ROSTER, type Gen3GameId } from '../../services/saveLibrary'
-import { latestAdventureSave } from '../../services/storage/adventureStore'
-import type { StorageProvider } from '../../services/storage'
+import type { Gen3GameId } from '../../services/saveLibrary'
+import { GAMES, type GameFiles } from './useCartridges'
 import { dropboxAccount } from '../../services/storage/dropbox'
 import { SPRITE_SOURCES } from '../../services/sprites/catalog'
 import { spriteResolver } from '../../services/sprites/resources'
@@ -15,18 +15,13 @@ import { useActiveGame } from '../context/useActiveGame'
 import { GbLinkTaskPanel } from '../pokestorage/GbLinkTaskPanel'
 import { SpriteSourcePreview } from '../pokestorage/SpriteSourcePreview'
 import { getGameLabel } from '../pokestorage/gameDisplay'
-import {
-  storageErrorMessage,
-  useDropboxStatus,
-} from '../pokestorage/useStorage'
+import { useDropboxStatus } from '../pokestorage/useStorage'
 import { routeHref } from '../routing'
 import { CartridgeButton } from './CartridgeButton'
 import { DropboxMenu } from './DropboxMenu'
 import { GameCartridge } from './GameCartridge'
+import { LoadingScreen } from './LoadingScreen'
 import { useHubStartup } from './useHubStartup'
-
-const GAMES = ROSTER[3] as readonly Gen3GameId[]
-type GameFiles = { rom: boolean; save: boolean; trainer?: string | null }
 
 export function StartMenu({
   startup,
@@ -43,6 +38,7 @@ export function StartMenu({
   onContinueWithoutSave: () => void
   onCancelGame: () => void
 }) {
+  const transition = useBubbleTransition()
   const bubbles = useHeaderBubbles()
   const { t } = useTranslation(['start', 'common'] as const)
 
@@ -72,67 +68,8 @@ export function StartMenu({
   const [deviceTask, setDeviceTask] = useState<'save' | 'rom' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [refresh, setRefresh] = useState(0)
   const status = useDropboxStatus()
-  const [checked, setChecked] = useState<{
-    provider: StorageProvider
-    files: Partial<Record<Gen3GameId, GameFiles>>
-    error: string | null
-  } | null>(null)
-  const current = checked?.provider === startup.provider ? checked : null
-
-  useEffect(() => {
-    if (!startup.ready) return
-    let cancelled = false
-    const provider = startup.provider
-    const update = (id: Gen3GameId, files: GameFiles) => {
-      if (cancelled) return
-      setChecked((previous) => ({
-        provider,
-        files: {
-          ...(previous?.provider === provider ? previous.files : {}),
-          [id]: files,
-        },
-        error: previous?.provider === provider ? previous.error : null,
-      }))
-    }
-    const failed = (cause: unknown) => {
-      if (!cancelled)
-        setChecked((previous) => ({
-          provider,
-          files: previous?.provider === provider ? previous.files : {},
-          error: storageErrorMessage(cause),
-        }))
-    }
-    const unsubscribe = GAMES.map((id) => {
-      const selection = provider.adventures?.selection(id)
-      const rom = provider.hasRom(id)
-      if (!selection) {
-        void Promise.all([rom, provider.hasSave(id)]).then(
-          ([rom, save]) => update(id, { rom, save }),
-          failed
-        )
-        return
-      }
-      let hasRom: boolean | undefined
-      const read = () => {
-        const { listing, error } = selection.getSnapshot()
-        if (error) return failed(error)
-        if (!listing || hasRom === undefined) return
-        const latest = latestAdventureSave(listing.adventures)
-        update(id, { rom: hasRom, save: !!latest, trainer: latest?.trainer })
-      }
-      void rom.then((value) => {
-        hasRom = value
-        read()
-      }, failed)
-      return selection.subscribe(read)
-    })
-    return () => {
-      cancelled = true
-      for (const release of unsubscribe) release?.()
-    }
-  }, [refresh, startup.provider, startup.ready])
+  const { cartridges } = startup
 
   const afterSetup = (action: () => void) => {
     if (startup.sourceId) action()
@@ -170,9 +107,10 @@ export function StartMenu({
       setBusy(false)
     }
   }
-  const choose = (id: Gen3GameId) => {
-    const hasSave = current?.files[id]?.save
+  const choose = (id: Gen3GameId, bubble: HTMLElement) => {
+    const hasSave = cartridges.files?.[id]?.save
     afterSetup(() => {
+      transition?.begin(bubble)
       if (hasSave) onOpenGame(id)
       else onChooseGame(id)
     })
@@ -189,7 +127,7 @@ export function StartMenu({
     setError(null)
     try {
       await activeGame.replaceSave(new Uint8Array(await file.arrayBuffer()))
-      setRefresh((value) => value + 1)
+      cartridges.refresh()
       onOpenGame(gameId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -202,13 +140,15 @@ export function StartMenu({
     assertArcadeRomMatchesGame(id, bytes)
     const extension = name.split('.').pop()?.toLowerCase() || 'gba'
     await startup.provider.putRom(id, { bytes, extension })
-    setRefresh((value) => value + 1)
+    cartridges.refresh()
   }
 
+  // Until the cartridge checks finish an existing save looks like a new game.
+  if (cartridges.checking) return <LoadingScreen />
   if (gameId) {
-    const files = current?.files[gameId]
+    const files = cartridges.files?.[gameId]
     return (
-      <main className="camp-root hub-root hub-start">
+      <main ref={transition?.finish} className="camp-root hub-root hub-start">
         <section className="site-board hub-start-board hub-acquire">
           <header className="site-start-header">
             <div ref={bubbles} className="site-start-actions">
@@ -305,7 +245,7 @@ export function StartMenu({
                   const bytes = await device.readSave({ ...task, gameId })
                   task.signal.throwIfAborted()
                   await activeGame.replaceSave(bytes)
-                  setRefresh((value) => value + 1)
+                  cartridges.refresh()
                   onOpenGame(gameId)
                   return t('StartMenu.saveAdded')
                 }}
@@ -318,7 +258,7 @@ export function StartMenu({
   }
 
   return (
-    <main className="camp-root hub-root hub-start">
+    <main ref={transition?.finish} className="camp-root hub-root hub-start">
       <section className="site-board hub-start-board">
         <header className="site-start-header">
           <div ref={bubbles} className="site-start-actions">
@@ -329,10 +269,10 @@ export function StartMenu({
           <h1 className="hub-start-sign">
             <span>{t('StartMenu.selectAGameToVisitTheCampsite')}</span>
           </h1>
-          {(startup.error || current?.error) && (
+          {cartridges.error && (
             <p role="alert" className="camp-error">
-              {startup.error ?? current?.error}{' '}
-              <button onClick={startup.retry}>
+              {cartridges.error}{' '}
+              <button onClick={cartridges.retry}>
                 {t('common:actions.retry')}
               </button>
             </p>
@@ -340,12 +280,12 @@ export function StartMenu({
           <div className="hub-start-carts">
             <div className="game-cartridge-grid">
               {GAMES.map((id) => {
-                const files = current?.files[id]
+                const files = cartridges.files?.[id]
                 return (
                   <GameCartridge
                     key={id}
                     gameId={id}
-                    onSelect={() => choose(id)}
+                    onSelect={(button) => choose(id, button.parentElement!)}
                     onRom={files && !files.rom ? () => openRom(id) : undefined}
                     saveStatus={
                       !files
@@ -370,7 +310,13 @@ export function StartMenu({
           <button
             className="hub-continue-without"
             disabled={!startup.ready}
-            onClick={() => afterSetup(onContinueWithoutSave)}
+            onClick={(event) => {
+              const bubble = event.currentTarget
+              afterSetup(() => {
+                transition?.begin(bubble)
+                onContinueWithoutSave()
+              })
+            }}
           >
             {t('StartMenu.continueToTheCampsite')}
           </button>

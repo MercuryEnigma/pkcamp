@@ -33,6 +33,13 @@
   color: var(--cab-on-casing);
 }
 
+.site-body.arcade-loading {
+  display: flex;
+}
+.arcade-loading .cab-screen > p {
+  margin: auto;
+}
+
 /* Marquee with paired neon tubes on either side of the title. */
 .cab-marquee {
   position: relative;
@@ -246,10 +253,6 @@
   .cab-deck {
     min-height: 0;
   }
-  .cab-slot {
-    width: 2.4rem;
-    height: 1.9rem;
-  }
 }
 /* A phone on its side keeps every pixel for the game. */
 @media (max-height: 30rem) {
@@ -266,81 +269,6 @@
 @media (max-width: 42rem), (max-height: 30rem) {
   .cab-deck:not(:has(button)) {
     display: none;
-  }
-}
-
-/*
- * Loading an adventure: its cartridge drops into a slot on top of the
- * marquee, the marquee comes up bright with the adventure's title, and the
- * screen goes dark for the game. Reduced motion skips all of it in script.
- */
-.cab-slot {
-  /* The slot is cut just into the marquee's face, so a cartridge fits in
-     the little room a phone leaves above the cabinet. */
-  --cab-slot-depth: 0.3rem;
-  position: absolute;
-  bottom: calc(100% - var(--cab-slot-depth));
-  left: 50%;
-  z-index: 5;
-  width: 3.75rem;
-  height: 3rem;
-  overflow: hidden;
-  translate: -50% 0;
-  color: var(--cab-casing-edge);
-  pointer-events: none;
-}
-.cab-slot::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--cab-casing-edge);
-}
-.cab-slot > svg {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: auto;
-  animation: cab-insert 0.6s cubic-bezier(0.55, 0, 0.75, 0.2) both;
-}
-@keyframes cab-insert {
-  0% {
-    opacity: 0;
-    translate: 0 -45%;
-  }
-  30%,
-  45% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  100% {
-    opacity: 1;
-    translate: 0 100%;
-  }
-}
-.cab[data-load='lit'] .cab-marquee {
-  animation: cab-light 0.5s ease-out both;
-}
-@keyframes cab-light {
-  from {
-    filter: none;
-  }
-  to {
-    filter: brightness(1.12);
-    box-shadow:
-      0 0 0 2px var(--cab-casing-edge),
-      inset 0 0 0.6rem color-mix(in srgb, var(--cab-spark) 60%, transparent),
-      0 0 1.6rem color-mix(in srgb, var(--cab-spark) 55%, transparent);
-  }
-}
-.cab[data-load='lit'] .cab-screen > * {
-  animation: cab-screen-off 0.45s ease-in both;
-}
-@keyframes cab-screen-off {
-  to {
-    opacity: 0;
   }
 }
 

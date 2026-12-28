@@ -51,8 +51,8 @@ guide.clear(): void
   automatically when the selected ROM is replaced or removed.
 - Expose idle, loading, ready, unavailable, unsupported, and error states.
   Extraction failure must not prevent playing or browsing collections.
-- Arcade is a separate document for emulator isolation. Initialize its service
-  alongside startup ROM loading and hydrate its sidecar before opening Guide.
+- Share the Guide instance across Arcade and Lab. Select the ROM when its
+  adventure loads and hydrate the saved sidecar before opening Guide.
 - Include schema version, extractor version, ROM SHA-256, metadata fingerprint,
   detected game details, capability availability, and structured warnings.
 

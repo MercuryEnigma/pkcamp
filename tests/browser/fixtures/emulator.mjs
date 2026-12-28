@@ -123,7 +123,7 @@ export async function installEmulator(page, playerUrl) {
       value: false,
     })
   })
-  await page.route('**/arcade/mgba/mgba.js*', (route) =>
+  await page.route('**/mgba/mgba.js*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
       body: `export default ${createTestCore.toString()}`,

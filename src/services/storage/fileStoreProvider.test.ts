@@ -327,6 +327,31 @@ describe('Camp', () => {
     expect((await provider.adventures.getSave(ref))?.bytes).toEqual(bytes(2))
   })
 
+  it('warms Camp files but honors edits and moves made in another tab', async () => {
+    await provider.saveCamp(
+      3,
+      campOf([
+        [0, 0, mon('a', 1)],
+        [0, 1, mon('b', 2)],
+      ])
+    )
+    await provider.prefetch()
+    const other = new FileStoreProvider(store, { id: 'local', label: 'Other' })
+    await other.saveCamp(
+      3,
+      campOf([
+        [0, 0, mon('b', 3)],
+        [0, 1, mon('a', 1)],
+      ])
+    )
+    const read = vi.spyOn(store, 'read')
+    const camp = await provider.getCamp(3)
+    expect(read).not.toHaveBeenCalledWith('camp/gen-3/a.pk3')
+    expect(read).toHaveBeenCalledWith('camp/gen-3/b.pk3')
+    expect(camp.sites[0][0]?.bytes).toEqual(bytes(3))
+    expect(camp.sites[0][1]?.id).toBe('a')
+  })
+
   it('defaults to empty default-size Camp', async () => {
     const camp = await provider.getCamp(3)
     expect(camp.sites).toHaveLength(DEFAULT_CAMP_SITE_COUNT)

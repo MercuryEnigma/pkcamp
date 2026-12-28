@@ -1,3 +1,4 @@
+import { useBubbleTransition } from '../hub/useBubbleTransition'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   NavigationActionsProvider,
@@ -32,6 +33,7 @@ function indexedState(index: number): Record<string, unknown> {
 /** Single navigation boundary shared by the hub, Camp, Lab and account actions. */
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const { register, confirmLeave, hasGuards } = useNavigationGuards()
+  const transition = useBubbleTransition()
   const [location, setLocation] = useState(currentLocation)
   const currentIndex = useRef(historyIndex(window.history.state) ?? 0)
   const restoring = useRef(false)
@@ -39,6 +41,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback(
     (href: string, options: NavigateOptions = {}) => {
       if (options.guard !== false && !confirmLeave()) return false
+      transition?.onNavigate()
       if (options.replace) {
         window.history.replaceState(
           indexedState(currentIndex.current),
@@ -52,7 +55,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       setLocation(currentLocation())
       return true
     },
-    [confirmLeave]
+    [confirmLeave, transition]
   )
 
   useEffect(() => {

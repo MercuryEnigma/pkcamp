@@ -10,13 +10,14 @@
 :is(.site-page-actions, .site-start-actions)
   :is(.camp-dropbox-badge, .bubble-merge),
 .tool-selector > button,
+.start-bubble,
 .game-cartridge {
   --glint: var(--camp-on-leaf);
   --rim: color-mix(in srgb, var(--glint) 65%, transparent);
   border: 1px solid var(--rim);
   border-radius: 50%;
   color: var(--glint);
-  background:
+  --bubble-lights:
     radial-gradient(
       ellipse 10% 5% at 34% 13%,
       var(--glint) 20%,
@@ -37,8 +38,8 @@
       155deg,
       color-mix(in srgb, var(--glint) 23%, transparent),
       transparent 42%
-    ),
-    var(--bubble-tint);
+    );
+  background: var(--bubble-lights), var(--bubble-tint);
   box-shadow:
     inset 0 -2px 3px color-mix(in srgb, var(--glint) 35%, transparent),
     0 2px 4px color-mix(in srgb, var(--camp-shadow-color) 19%, transparent);
@@ -93,7 +94,7 @@
 :is(.hub-continue-without, .hub-map-change) {
   --zone-tint: var(--camp-leaf);
 }
-.game-cartridge:is(:hover, :has(:focus-visible)),
+.game-cartridge:is(:hover, :has(:focus-visible), [data-turning]),
 :is(.hub-continue-without, .hub-map-change):not(:disabled):is(
     :hover,
     :focus-visible

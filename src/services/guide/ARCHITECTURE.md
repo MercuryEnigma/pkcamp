@@ -35,13 +35,10 @@ storage change events; GuideService automatically reloads or clears its data.
 Errors and unsupported layouts are distinct states. `refresh` explicitly
 retries initialization. `clear` releases the selected dataset.
 
-Arcade uses a separate document because the threaded emulator requires cross
-origin isolation. It initializes GuideService when storage is ready, alongside
-ROM loading, and restores the saved sidecar. JavaScript instances do not survive
-a full document navigation or browser reload. The Arcade Guide subscribes to
-that initialized instance and does not load data when opened. The worker entry
-is under `arcade/` in development and `arcade/workers/` in production so the
-isolation service worker supplies the required response headers.
+Arcade and Lab share the same GuideService instance. The player selects
+the stock ROM when its adventure loads and clears the selection for hacks.
+Opening the Guide subscribes to that instance. A full browser reload restores
+the saved sidecar. The site-wide isolation worker covers guide workers too.
 
 `extractor.ts`, `rom.ts`, `vanilla.ts`, and `worker.ts` have no React, storage,
 or i18n dependencies. The worker receives ROM bytes and returns structured data.

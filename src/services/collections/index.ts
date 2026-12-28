@@ -428,6 +428,17 @@ export class CollectionsService {
     void this.hydrate(session, EMPTY_COLLECTIONS)
   }
 
+  /** Hydration publishes the saved results before the first scan runs.
+   * Wait for both operations without triggering an extra scan on each visit. */
+  async whenReady(): Promise<void> {
+    const session = this.session
+    if (!session) return
+    await session.hydration
+    await this.drain(session)
+    if (this.session === session && this.snapshot.error)
+      throw this.snapshot.error
+  }
+
   async refresh(): Promise<void> {
     const session = this.session
     if (!session || this.games.getSnapshot().provider !== session.provider)

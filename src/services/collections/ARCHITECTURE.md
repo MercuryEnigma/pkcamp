@@ -42,9 +42,10 @@ and previously owned entries each count once toward registration. Individual
 entries retain a last-known display snapshot without a location, so an absent
 Pokémon cannot be opened as a current match.
 
-The app shell starts provider hydration when a game is selected or the player
-continues without a save. Definitions and cached progress can load while PKHeX
-prepares the committed game and Camp. The service keeps one snapshot for the
+The app shell starts provider hydration as soon as the storage session is
+ready. Definitions and cached progress can load on the title screen.
+Selecting a game or continuing without one supplies the data for the first
+scan. The service keeps one snapshot for the
 active provider across Hub, Camp, and Lab navigation.
 
 PC and Lab Settings read the same snapshot through `useCollections` and

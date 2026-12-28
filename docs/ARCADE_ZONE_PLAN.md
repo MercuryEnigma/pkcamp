@@ -59,10 +59,10 @@ and reachable file tools on narrow or short screens.
 
 ## Runtime and delivery
 
-The player uses pinned `@thenick775/mgba-wasm@2.5.1` in a separate
-`/pkcamp/arcade/` entry. Its scoped service worker supplies isolation for the
-threaded runtime on static hosting. The main app remains outside that scope;
-shared storage initializes independently in each document.
+The site prepares pinned `@thenick775/mgba-wasm@2.5.1` in the background,
+including while the title is visible.
+All routes share one document and storage provider. The service worker
+covers the site base, including the threaded runtime under `mgba/`.
 
 Production-preview bootstrap, raw save round trips, and browser layout evidence
 are recorded in the runtime reference, along with the owner's desktop and

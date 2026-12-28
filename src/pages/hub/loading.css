@@ -1,0 +1,123 @@
+.title-screen .site-board {
+  justify-content: center;
+  align-items: center;
+  gap: clamp(1.5rem, 6vh, 4rem);
+  padding: 1rem;
+  text-align: center;
+}
+.title-screen .hub-start-sign {
+  position: relative;
+  margin: 0;
+  font-size: min(12vw, 16svh, 5rem);
+  line-height: 1.1;
+}
+.start-bubble {
+  --bubble-tint: var(--camp-leaf);
+  display: grid;
+  place-items: center;
+  width: clamp(5rem, 14vmin, 7rem);
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: clamp(1.1rem, 3vmin, 1.45rem);
+  font-weight: 750;
+}
+button.start-bubble {
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+button.start-bubble:is(:hover, :focus-visible) {
+  transform: scale(1.06);
+}
+button.start-bubble:active {
+  transform: scale(0.95);
+}
+.pending-page {
+  min-height: 100dvh;
+  color: var(--camp-text);
+}
+.pending-page > p {
+  text-align: center;
+  line-height: 100dvh;
+}
+.pending-choice:not(:empty) + p {
+  display: none;
+}
+.pending-choice * {
+  animation: none !important;
+  transition: none !important;
+}
+.pending-choice [data-turning] {
+  outline: 2px solid var(--zone-tint, var(--mode-tint, var(--camp-on-leaf)));
+  outline-offset: 2px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.pending-choice
+  :is(
+    .game-cartridge,
+    .start-bubble,
+    .tool-selector > button,
+    .camp-dropbox-badge
+  )[data-turning] {
+  background-image: none;
+}
+/* Rotate the bubble's reflections behind the label. A stretched bubble
+   clips the moving sheen at its rounded edge, so the tile never tilts. */
+.pending-choice [data-turning]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bubble-lights, none);
+  border-radius: inherit;
+}
+.pending-choice
+  :is(
+    .hub-tile,
+    .hub-continue-without,
+    .hub-map-change,
+    .adventure-row button,
+    .adventure-dialog button
+  )[data-turning]::before {
+  inset: -100%;
+  background: conic-gradient(
+    transparent 60%,
+    color-mix(in srgb, var(--zone-tint, var(--camp-leaf)) 28%, transparent),
+    transparent
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pending-choice [data-turning]::before {
+    animation: bubble-turn 950ms linear var(--turn-delay, 0ms) infinite;
+  }
+}
+.load-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+@keyframes bubble-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hub-start-body,
+  .site-body:not(.arcade-player-body),
+  .title-screen h1,
+  button.start-bubble {
+    animation: page-in 160ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-bubble {
+    animation: none;
+    transition: none;
+  }
+}

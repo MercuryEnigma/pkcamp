@@ -9,9 +9,12 @@ the ignored local `pkhex-wasm` dependency before `npm ci`. `npm run build` runs
 `tsc -b`, then `vite build` with five HTML entries (Start, `hub/`, `camp/`,
 `lab/`, `arcade/`) under the `/pkcamp/` base, then `package-licenses.mjs`, which
 checks the .NET runtime notices and publishes license files to `dist/licenses/`.
-Vite plugins serve and copy the PKHeX WASM runtime and the unchanged mGBA loader
-into `arcade/mgba/`; guide workers are emitted under `arcade/workers/` so the
-Arcade isolation service worker controls them. The `deploy.yml` workflow (Node
+Vite plugins serve and copy the PKHeX runtime to `pkhex-wasm/wasm/` and
+the mGBA loader and WASM to `mgba/`. Vite dev supplies cross-origin isolation
+headers. On a static host, [isolation-sw.js](../public/isolation-sw.js)
+covers documents and workers under the site base. A fresh browser may reload
+once before React mounts. Preview exercises this static hosting path.
+The `deploy.yml` workflow (Node
 24, .NET 10, `wasm-tools`) runs setup, install, `check:i18n`, lint, tests, and
 build, then deploys `dist/` to Pages.
 
@@ -41,7 +44,7 @@ The browser suites are local checks. The deployment workflow runs Vitest.
 flowchart TB
   Setup["setup:pkhex-wasm<br/>pinned source → vendor package"] --> Install["npm ci"]
   Install --> Checks["check:i18n · lint · vitest"]
-  Checks --> Build["tsc -b · vite build (5 entries)<br/>PKHeX WASM · arcade/mgba · arcade/workers"]
+  Checks --> Build["tsc -b · vite build (5 entries)<br/>PKHeX WASM · mgba · isolation-sw.js"]
   Build --> Licenses["package-licenses → dist/licenses"]
   Licenses -->|Deploy workflow| Pages["dist/ → GitHub Pages"]
   Browser["npm run test:browser"] --> Build

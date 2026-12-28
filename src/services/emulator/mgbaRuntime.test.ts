@@ -92,6 +92,20 @@ describe('mGBA runtime', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  it('shares background preparation with starts and later visits', async () => {
+    const fake = fakeModule()
+    const { runtime, factory, load } = runtimeWith(fake)
+    await Promise.all([runtime.prepare(canvas), runtime.prepare(canvas)])
+    expect(fake.calls).not.toContain('loadGame')
+    const session = await runtime.start(options())
+    session.stop()
+    await runtime.prepare(canvas)
+    const next = await runtime.start(options())
+    next.stop()
+    expect(factory).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it('does not load a game when startup is cancelled during module initialization', async () => {
     const fake = fakeModule()
     let resolveFactory!: (factory: MgbaFactory) => void

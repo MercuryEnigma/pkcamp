@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   AdventureConflict,
   incompatibleHack,
@@ -17,6 +17,34 @@ const stock = { kind: 'stock' } as const
 const bytes = (value: number) => new Uint8Array([value])
 
 describe('adventure saves', () => {
+  it('reuses a warm snapshot only for its exact commit and gives each reader a copy', async () => {
+    const files = new MemoryFileStore()
+    const store = new AdventureStore(files)
+    const first = await store.commit(original, bytes(1), null)
+    const active = await store.active(gameId)
+    const read = vi.spyOn(files, 'readVersioned')
+    store.preloadSave(gameId, active)
+    store.preloadSave(gameId, active)
+    const save = await store.getSave(original)
+    save!.bytes[0] = 9
+    expect((await store.getSave(original))?.bytes).toEqual(bytes(1))
+    expect(
+      read.mock.calls.filter(([path]) => path.endsWith('.sav'))
+    ).toHaveLength(1)
+    await new AdventureStore(files).commit(original, bytes(2), first.commitId)
+    expect((await store.getSave(original))?.bytes).toEqual(bytes(2))
+  })
+
+  it('retries a failed background save read on selection', async () => {
+    const files = new MemoryFileStore()
+    const store = new AdventureStore(files)
+    await store.commit(original, bytes(7), null)
+    const active = await store.active(gameId)
+    vi.spyOn(files, 'readVersioned').mockRejectedValueOnce(new Error('offline'))
+    store.preloadSave(gameId, active)
+    expect((await store.getSave(original))?.bytes).toEqual(bytes(7))
+  })
+
   it('uses the newest saved OT even when another adventure is active or played later', async () => {
     let now = new Date('2026-07-01T12:00:00Z')
     const store = new AdventureStore(new MemoryFileStore(), () => now)

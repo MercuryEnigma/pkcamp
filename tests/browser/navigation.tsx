@@ -13,6 +13,7 @@ import { DropboxBadge } from '../../src/pages/pokestorage/DropboxBadge'
 import {
   useSpriteResolver,
   useSpriteStartup,
+  useStorageSettings,
 } from '../../src/pages/pokestorage/useStorage'
 import { storage } from '../../src/services/storage'
 import { dropboxAccount } from '../../src/services/storage/dropbox'
@@ -43,7 +44,8 @@ export function SpriteConsumer({ id }: { id: string }) {
   return <output data-testid={id}>{resolver.sourceId}</output>
 }
 export function Harness() {
-  useSpriteStartup()
+  const preferences = useStorageSettings()
+  useSpriteStartup(preferences)
   const [mode, setMode] = useState('idle')
   const [opened, setOpened] = useState(0)
   const [saveReady, setSaveReady] = useState(false)

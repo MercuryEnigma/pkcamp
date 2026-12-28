@@ -12,7 +12,9 @@ const { passThrough } = vi.hoisted(() => ({
 }))
 vi.mock('../../hub/SitePage', () => ({ SitePage: passThrough }))
 vi.mock('./ArcadeCabinet', () => ({ ArcadeCabinet: passThrough }))
-vi.mock('../../context/PkHexProvider', () => ({ PkHexProvider: passThrough }))
+vi.mock('../../context/appNavigation', () => ({
+  useAppNavigation: () => ({ navigate: vi.fn() }),
+}))
 vi.mock('../../context/useAdventureSelection', () => ({
   useAdventureSelection: vi.fn(),
 }))

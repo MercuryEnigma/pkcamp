@@ -24,6 +24,14 @@ Optional environment variables
 - `ARCADE_BROWSER_CHANNEL` selects the Playwright browser channel for all
   suites (default `chrome`).
 
+## Current runtime
+
+The [site bootstrap](../src/services/emulator/enableIsolation.ts) installs the
+worker at the site base. It covers the application and `mgba/` workers.
+The Hub → Play → Trade → Adventure → Play → Hub test checks that the
+document and canvas survive these transitions. The dated notes below
+describe the earlier Arcade-only prototype.
+
 ## 2026-10-17 local production build
 
 `npm run build` produced `dist/arcade/index.html`, the scoped isolation worker,

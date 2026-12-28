@@ -12,13 +12,11 @@ export const HeaderBubbles = createContext<
 >(null)
 
 export function useHeaderBubbles() {
-  // Arcade runs in its own document outside the app's navigation provider.
-  const local = useBubbleHistory()
-  const update = useContext(HeaderBubbles) ?? local
+  const update = useContext(HeaderBubbles)
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const row = ref.current
-    if (row && !row.closest('[hidden]')) update(row)
+    if (row && !row.closest('[hidden]')) update?.(row)
   })
   return ref
 }

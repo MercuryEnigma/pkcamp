@@ -156,7 +156,7 @@ button {
 /* The title is a wooden sign screwed to the board, edged like Camp's
    clipboard. Its letters are cut into the wood: the fill is the groove,
    its upper edge falls in shadow and its lower lip catches the light. */
-.hub-start-body > .hub-start-sign {
+.hub-start-sign {
   position: relative;
   align-self: center;
   max-width: 100%;

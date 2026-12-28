@@ -63,6 +63,8 @@ function pkhexWasmAssets(): Plugin {
           'Content-Type',
           MIME[extname(file)] ?? 'application/octet-stream'
         )
+        // This middleware handles worker scripts before Vite's headers run.
+        res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless')
         createReadStream(file).pipe(res)
       })
     },
@@ -84,7 +86,7 @@ function pkhexWasmAssets(): Plugin {
 function mgbaWasmAssets(): Plugin {
   let sourceDir = ''
   // Pthread workers must remain inside the isolation service worker's scope.
-  const publicDir = 'arcade/mgba'
+  const publicDir = 'mgba'
   return {
     name: 'mgba-wasm-assets',
     configResolved(config) {
@@ -106,6 +108,8 @@ function mgbaWasmAssets(): Plugin {
           'Content-Type',
           MIME[extname(file)] ?? 'application/octet-stream'
         )
+        // This middleware handles worker scripts before Vite's headers run.
+        res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless')
         createReadStream(file).pipe(res)
       })
     },
@@ -154,14 +158,13 @@ function redirectBaseSlash(): Plugin {
 export default defineConfig({
   plugins: [react(), redirectBaseSlash(), pkhexWasmAssets(), mgbaWasmAssets()],
   base: '/pkcamp/',
-  // An isolated Arcade document can only start workers served with its
-  // isolation headers. Keep built worker entries and imports in that scope.
-  worker: {
-    rolldownOptions: {
-      output: {
-        entryFileNames: 'arcade/workers/[name]-[hash].js',
-        chunkFileNames: 'arcade/workers/[name]-[hash].js',
-      },
+  // Preview exercises the same service worker bootstrap as GitHub Pages.
+  preview: { headers: {} },
+  // Production on Pages gets the same headers through isolation-sw.js.
+  server: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
     },
   },
   build: {

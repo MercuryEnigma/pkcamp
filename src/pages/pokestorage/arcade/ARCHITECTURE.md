@@ -1,27 +1,28 @@
 # Arcade architecture
 
-Arcade is its own static entry (`arcade/index.html` → `playerMain.tsx`) because
-the threaded mGBA runtime needs cross-origin isolation, which would block the
-main app's external sprite hosts. `playerMain` validates `?game=` and opens
-`ArcadePicker`. By default it resolves the current active adventure and opens Play.
-`mode=adventure` keeps the picker open and `mode=trade` opens `ArcadeTrade`. Trainer and hack links retain their own selection rules. A launch URL with `run` enables the scoped
-`arcade/isolation-sw.js` worker, reloading once if needed, before mounting
-`ArcadePlayer`. Both views use `SitePage` from Hub. The picker also uses
-`Panel`, `OptionGroup`, and `Dialog` from Hub. The player reads the selected
-adventure's ROM and save, checks the ROM with `assertArcadeRomMatchesGame`, and
-boots it with `startMgbaSession` from the emulator service.
+`arcade/index.html` loads the same React app as every other entry.
+`Site` starts `prepareMgba` in the background. The Hub includes `ArcadeLoading`
+so the cabinet and Back button appear even while the player module downloads
+or the app looks up the active adventure. Once the run is known, `ArcadePlayer`
+shows loading progress on its power button while reading the ROM and save.
+Only playback waits for mGBA. If the download fails, the player offers Retry
+without discarding the cartridge. Moving between modes keeps the storage
+provider, navigation guards and emulator in the same document.
+
+`ArcadePicker` resolves the active adventure and opens Play by default.
+`mode=adventure` keeps the picker open and `mode=trade` opens `ArcadeTrade`.
+Trainer and hack links retain their own selection rules. A URL with `run`
+opens `ArcadePlayer`, which reads the ROM and save, checks the cartridge,
+attaches the shared canvas and calls `startMgbaSession`. Leaving stops the
+game and detaches the canvas. A later visit reuses the module and canvas.
 
 Both views sit in one `ArcadeCabinet`, an electric arcade machine: dark
 laminate with a lit T-molding, a backlit marquee titled with the adventure's
 original trainer and game (`marqueeTitle`; decorative, `aria-hidden`), a dark
 CRT whose rim glows blue, and two lit coin slots. The screen maps the Camp
 tokens onto `--cab-*` so panels and buttons render flat and light-on-dark.
-Nothing animates when a page opens. When the player chooses an adventure, the
-picker loads it into the cabinet while the selection saves: its cartridge drops
-into a slot in the marquee, the marquee lights with the chosen adventure's
-title, and the screen dims before the player opens with that same title.
-Automatic launches (trainer and hack links) and reduced motion skip it. The
-cabinet is a flex column with no containment or transforms, so the TV and
+The selected adventure stays visible while the storage write completes.
+The cabinet is a flex column with no containment or transforms, so the TV and
 full-screen views can still fix the display to the viewport. Narrow screens
 drop the coin door and short ones the marquee.
 
@@ -62,14 +63,13 @@ partner from an `arcade-menu-item` list (`tradeSources`), then trades with that
 partner's `TradeSidePanel`, whose source select is replaced by the partner's
 name.
 End trade starts a fresh session on the offer step. A trade writes the stored
-save directly, so it never runs beside a game: it opens on the unisolated page
-(no `run`), and the player's Trade button leaves through the same exit guard as
-Adventure. That page mounts its own `PkHexProvider` and navigation guards. ROM
-hacks cannot trade; Trade needs no ROM.
+save directly. Leaving Play for Trade runs the exit guard and unmounts
+the player before editing begins. Trade uses the shared PKHeX provider.
+ROM hacks cannot trade. Trade needs no ROM.
 
 Arcade and Lab Settings share one active adventure per game and provider.
 The picker waits for selection to persist before navigation. A failed selection
-clears both animation timers so the player can retry. Direct run links
+keeps the picker open so the player can retry. Direct run links
 also select the adventure before loading files. Starting mGBA records play
 time and pins the ROM without changing selection. Save writes always target
 the running adventure, even if another tab selects a different one.
@@ -97,9 +97,9 @@ holds verification evidence.
 
 ```mermaid
 flowchart TB
-  Entry["arcade/?game= → playerMain"] --> Picker["ArcadePicker · SitePage"]
-  Picker -- "launch with run" --> Iso["enableIsolation<br/>isolation-sw.js"]
-  Iso --> Player["ArcadePlayer · SitePage"]
+  Entry["Campsite → ArcadePage"] --> Picker["ArcadePicker · SitePage"]
+  Picker -- "launch with run" --> Player["ArcadePlayer · SitePage"]
+  Entry -- "run" --> Player
   Entry -- "mode=trade" --> Trade["ArcadeTrade<br/>TradePanel → useTradeSession"]
   Trade --> Storage
   Player --> Storage["storage<br/>getRom · getSave"]

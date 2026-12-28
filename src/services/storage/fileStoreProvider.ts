@@ -253,8 +253,22 @@ export class FileStoreProvider implements StorageProvider {
     this.now = options.now ?? (() => new Date())
   }
 
+  // Dropbox already has a bounded download queue and its own file cache.
+  // For local storage, warm just the individual files for the Gen 3 Camp.
+  private warmCamp = new Map<string, Promise<StoredFile | null>>()
+
   async prefetch(): Promise<void> {
-    await this.store.prefetch?.(prefetchPaths)
+    if (this.store.prefetch) return this.store.prefetch(prefetchPaths)
+    const manifest = await this.readCampManifest(3)
+    if (!manifest) return
+    const reads = new Map<string, Promise<StoredFile | null>>()
+    for (const entry of manifest.sites.flat()) {
+      if (!entry) continue
+      const file = this.store.read(campFilePath(3, entry.id)).catch(() => null)
+      reads.set(entry.id + '/' + entry.sha256, file)
+    }
+    this.warmCamp = reads
+    await Promise.all(reads.values())
   }
 
   async listSaveDays(gameId: GameId): Promise<string[]> {
@@ -451,7 +465,11 @@ export class FileStoreProvider implements StorageProvider {
   }
 
   async getCamp(generation: Generation): Promise<Camp> {
+    // Re-read positions and hashes in case another tab edited Camp while
+    // the menu was open. Only the first load consumes the prefetched files.
     const manifest = await this.readCampManifest(generation)
+    const warm = generation === 3 ? this.warmCamp : undefined
+    if (warm) this.warmCamp = new Map()
     if (!manifest) return emptyCamp()
 
     const sites = await Promise.all(
@@ -459,9 +477,10 @@ export class FileStoreProvider implements StorageProvider {
         Promise.all(
           site.map(async (entry): Promise<CampPokemon | null> => {
             if (!entry) return null
-            const file = await this.store.read(
-              campFilePath(generation, entry.id)
-            )
+            const cached = warm?.get(entry.id + '/' + entry.sha256)
+            const file =
+              (cached && (await cached)) ??
+              (await this.store.read(campFilePath(generation, entry.id)))
             if (!file) {
               console.error(
                 i18n.t('services:fileStoreProvider.missingPokemonFile', {

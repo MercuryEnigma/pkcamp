@@ -30,7 +30,7 @@ export type MgbaFactory = (options: {
   canvas: HTMLCanvasElement
 }) => Promise<MgbaModule>
 
-const RUNTIME_URL = `${import.meta.env.BASE_URL}arcade/mgba/mgba.js`
+const RUNTIME_URL = `${import.meta.env.BASE_URL}mgba/mgba.js`
 
 const DIRECTORIES = [
   '/data',
@@ -75,6 +75,7 @@ export interface MgbaSession {
 }
 
 export interface MgbaRuntime {
+  prepare(canvas: HTMLCanvasElement): Promise<void>
   /** Starts a game, replacing any running one, on the document's one module. */
   start(options: MgbaSessionOptions): Promise<MgbaSession>
 }
@@ -95,7 +96,7 @@ export function mgbaSpeed(multiplier: number): number {
 }
 
 /**
- * Owns the single mGBA module of a player document. The module allocates a
+ * Owns the single mGBA module of the site. The module allocates a
  * fixed 256 MiB shared heap and a pthread pool and cannot be released short of
  * leaving the page, so every session reuses it, bound to the first canvas.
  */
@@ -214,6 +215,9 @@ export function createMgbaRuntime(
   }
 
   return {
+    async prepare(canvas) {
+      await getModule(canvas)
+    },
     start(options) {
       // Serialize starts so overlapping clicks cannot race the module.
       const run = queue.then(() => startNow(options))
@@ -223,16 +227,47 @@ export function createMgbaRuntime(
   }
 }
 
+let attempts = 0
 const runtime = createMgbaRuntime(async () => {
-  const loaded = (await import(/* @vite-ignore */ RUNTIME_URL)) as {
+  // Browsers cache failed module imports. A retry needs a fresh URL.
+  const url =
+    attempts++ === 0 ? RUNTIME_URL : RUNTIME_URL + '?retry=' + attempts
+  const loaded = (await import(/* @vite-ignore */ url)) as {
     default: MgbaFactory
   }
-  return loaded.default
+  return async (options) => {
+    const module = await loaded.default(options)
+    // mGBA installs keyboard handlers at initialization, before any game.
+    // Hand native input back to the site as soon as the module is ready.
+    module.toggleInput(false)
+    return module
+  }
 })
 
-/** Boots isolated, in-memory mGBA on the document's single runtime. */
-export function startMgbaSession(
-  options: MgbaSessionOptions
-): Promise<MgbaSession> {
-  return runtime.start(options)
+// mGBA permanently binds to its first canvas. React mounts this same node
+// on every visit, while the runtime and workers remain alive between visits.
+let screen: HTMLCanvasElement | undefined
+export function emulatorScreen() {
+  if (!screen) {
+    screen = document.createElement('canvas')
+    screen.width = 240
+    screen.height = 160
+  }
+  return screen
+}
+
+export function prepareMgba(): Promise<void> {
+  if (!crossOriginIsolated)
+    return Promise.reject(
+      new Error(
+        i18n.t(
+          'arcade:ArcadePlayer.thisBrowserCouldNotEnableTheIsolationTheEmulatorNeeds'
+        )
+      )
+    )
+  return runtime.prepare(emulatorScreen())
+}
+
+export function startMgbaSession(options: Omit<MgbaSessionOptions, 'canvas'>) {
+  return runtime.start({ ...options, canvas: emulatorScreen() })
 }

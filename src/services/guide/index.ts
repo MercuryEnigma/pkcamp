@@ -104,7 +104,7 @@ function cachedDataset(
 /**
  * Owns reference data for the selected ROM for the lifetime of the app.
  * Selection starts loading; views only subscribe and query retained data.
- * A new document (including Arcade) initializes from the saved sidecar.
+ * A fresh visit restores the saved sidecar. Arcade and Lab share it.
  */
 type GuideOptions = ExtractOptions & { romHash?: string }
 

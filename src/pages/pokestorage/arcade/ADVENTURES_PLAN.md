@@ -1,5 +1,8 @@
 # PkCamp Arcade Adventures implementation plan
 
+The current [Arcade architecture](ARCHITECTURE.md) supersedes the historical
+picker and isolation plan below. All modes now share the site runtime.
+
 **Scope update:** The Hackdex catalog and patching proposals below have been superseded by the [uploaded ROM flow](../../../services/hackdex/ARCHITECTURE.md).
 
 Arcade opens on the adventure picker with the active run highlighted. Playing a

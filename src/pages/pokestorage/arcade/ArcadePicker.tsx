@@ -1,4 +1,8 @@
-import { ArcadeCabinet, type CartridgeLoad } from './ArcadeCabinet'
+import { useAppNavigation } from '../../context/appNavigation'
+import { useBubbleTransition } from '../../hub/useBubbleTransition'
+import { LoadingScreen } from '../../hub/LoadingScreen'
+import { ArcadeLoading } from './ArcadeLoading'
+import { ArcadeCabinet } from './ArcadeCabinet'
 import { marqueeTitle, romTitle } from './arcadeTitle'
 import { ArcadeModes } from './ArcadeModes'
 import { CabinetPage } from './CabinetPage'
@@ -17,11 +21,7 @@ import { SiteCard } from '../../hub/SiteCard'
 import { SitePage } from '../../hub/SitePage'
 import { routeHref, type ArcadeRoute } from '../../routing'
 import { getGameLabel } from '../gameDisplay'
-import {
-  storageErrorMessage,
-  useSavedTheme,
-  useStorageProvider,
-} from '../useStorage'
+import { storageErrorMessage, useStorageProvider } from '../useStorage'
 import { mostRecentlyPlayed, resolveTrainer } from './adventureRouting'
 import { AdventureList } from '../AdventureList'
 import './adventures.css'
@@ -32,7 +32,8 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
   const { gameId } = route
   const { provider, ready } = useStorageProvider()
   const store = provider.adventures
-  useSavedTheme()
+  const transition = useBubbleTransition()
+  const { navigate } = useAppNavigation()
   const selection = ready ? store?.selection(gameId) : undefined
   const {
     listing,
@@ -56,6 +57,11 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
   const [retry, setRetry] = useState(0)
   const task = useRef<AbortController | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const fileChoice = useRef<HTMLButtonElement | null>(null)
+  const chooseFile = (button: HTMLButtonElement) => {
+    fileChoice.current = button
+    fileInput.current?.click()
+  }
   const processed = useRef(false)
   const pickerUrl = routeHref('arcade', { gameId, mode: 'adventure' })
   const autoPlay = !route.mode && !route.hack && !route.trainer && !loadError
@@ -64,68 +70,28 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       ? routeHref('arcade', { gameId, run: listing.activeId })
       : null
 
-  // Resolve the provider's current selection before entering the isolated player.
+  // Resolve the provider's current selection before entering the player.
   useEffect(() => {
     if (!autoPlay || !activeUrl || processed.current) return
     processed.current = true
-    window.location.replace(activeUrl)
-  }, [autoPlay, activeUrl])
-  const [load, setLoad] = useState<CartridgeLoad | null>(null)
-  const [loadTitle, setLoadTitle] = useState<string | null>(null)
+    navigate(activeUrl, { replace: true })
+  }, [autoPlay, activeUrl, navigate])
   /** The page the cabinet's base has open on the screen, if any. */
   const [cabinetPage, setCabinetPage] = useState<'controls' | 'skins' | null>(
     null
   )
-  // A page restored from the back/forward cache drops the finished load.
-  useEffect(() => {
-    const restored = (event: PageTransitionEvent) => {
-      if (!event.persisted) return
-      setLoad(null)
-      setLoadTitle(null)
-    }
-    window.addEventListener('pageshow', restored)
-    return () => window.removeEventListener('pageshow', restored)
-  }, [])
-  /**
-   * Opens an adventure in the player. One the player chose is first loaded
-   * into the cabinet: its cartridge goes in and the marquee takes its title
-   * while the selection saves.
-   */
+  // Keep the transition tied to the storage write. A fast selection should
+  // never wait on a timer, and a slow one should always show progress.
   const launch = useCallback(
-    async (id: string, signal: AbortSignal, chosen?: { title: string }) => {
+    async (id: string, signal: AbortSignal) => {
       if (!selection) return
       signal.throwIfAborted()
-      const animate =
-        chosen && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      let lightTimer: number | undefined
-      let finishTimer: number | undefined
-      const loaded = animate
-        ? new Promise<void>((resolve) => {
-            setStep('list')
-            setLoad({ gameId, phase: 'insert' })
-            lightTimer = window.setTimeout(() => {
-              if (signal.aborted) return
-              setLoadTitle(chosen.title)
-              setLoad({ gameId, phase: 'lit' })
-            }, 550)
-            finishTimer = window.setTimeout(resolve, 1100)
-          })
-        : null
-      try {
-        await selection.select(id)
-        await loaded
-        signal.throwIfAborted()
-      } catch (cause) {
-        setLoad(null)
-        setLoadTitle(null)
-        throw cause
-      } finally {
-        window.clearTimeout(lightTimer)
-        window.clearTimeout(finishTimer)
-      }
-      window.location.replace(routeHref('arcade', { gameId, run: id }))
+      setStep('list')
+      await selection.select(id)
+      signal.throwIfAborted()
+      navigate(routeHref('arcade', { gameId, run: id }), { replace: true })
     },
-    [gameId, selection]
+    [gameId, selection, navigate]
   )
   const game = getGameLabel(gameId)
   const gameTitle = t('ArcadePlayer.pokeMon', { value1: game })
@@ -146,6 +112,30 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
     }
   }, [provider, gameId, ready, store, retry, autoPlay])
 
+  const perform = useCallback(
+    (action: (signal: AbortSignal) => Promise<void>) => {
+      if (task.current) return
+      const controller = new AbortController()
+      task.current = controller
+      setBusy(true)
+      setError(null)
+      void action(controller.signal)
+        .catch((cause) => {
+          if (!controller.signal.aborted) {
+            transition?.finish()
+            setError(storageErrorMessage(cause))
+          }
+        })
+        .finally(() => {
+          if (task.current === controller) {
+            setBusy(false)
+            task.current = null
+          }
+        })
+    },
+    [transition]
+  )
+
   useEffect(() => {
     if (!listing) return
     if (processed.current || (!route.trainer && !route.hack)) return
@@ -162,35 +152,16 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       return
     }
     if (route.trainer) {
-      window.history.replaceState(
-        null,
-        '',
-        routeHref('arcade', { gameId, hack: route.hack })
+      navigate(
+        routeHref('arcade', { gameId, mode: 'adventure', hack: route.hack }),
+        { replace: true }
       )
     }
     const existing = route.hack && mostRecentlyPlayed(scope)[0]
     if (existing) perform((signal) => launch(existing.id, signal))
-  }, [listing, gameId, launch, route.hack, route.trainer, t])
+  }, [listing, gameId, launch, route.hack, route.trainer, perform, navigate])
 
   useEffect(() => () => task.current?.abort(), [provider])
-
-  function perform(action: (signal: AbortSignal) => Promise<void>) {
-    if (task.current) return
-    const controller = new AbortController()
-    task.current = controller
-    setBusy(true)
-    setError(null)
-    void action(controller.signal)
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(storageErrorMessage(cause))
-      })
-      .finally(() => {
-        if (task.current === controller) {
-          setBusy(false)
-          task.current = null
-        }
-      })
-  }
 
   function createStock(file?: File) {
     if (!store) return
@@ -200,6 +171,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
         ? { bytes: new Uint8Array(await file.arrayBuffer()), extension: 'gba' }
         : await provider.getRom(gameId)
       if (!rom) {
+        transition?.finish()
         setHasRom(false)
         return
       }
@@ -207,11 +179,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       const romHash = await store.putRom(rom)
       if (file && !hasRom) await provider.putRom(gameId, rom)
       signal.throwIfAborted()
-      await launch(
-        store.begin(gameId, '', { kind: 'stock', romHash }),
-        signal,
-        { title: gameTitle }
-      )
+      await launch(store.begin(gameId, '', { kind: 'stock', romHash }), signal)
     })
   }
 
@@ -221,6 +189,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       setError(t('adventures.invalidRom'))
       return
     }
+    if (fileChoice.current) transition?.begin(fileChoice.current)
     if (step === 'stock') {
       createStock(file)
       return
@@ -235,30 +204,23 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       )
       await launch(
         existing?.id ?? store.begin(gameId, source.title, source),
-        signal,
-        {
-          title: marqueeTitle(
-            romTitle(
-              existing ?? { source, name: source.title ?? '' },
-              gameTitle
-            ),
-            existing?.save?.trainer
-          ),
-        }
+        signal
       )
     })
   }
 
   function backToList() {
+    transition?.finish()
     task.current?.abort()
     processed.current = true
     setStep('list')
     setError(null)
-    if (route.hack || route.trainer)
-      window.history.replaceState(null, '', pickerUrl)
+    if (route.hack || route.trainer) navigate(pickerUrl, { replace: true })
   }
 
-  if (autoPlay) return <p role="status">{t('adventures.loading')}</p>
+  if (autoPlay) return <ArcadeLoading route={route} />
+  if ((!listing && !error) || (busy && step === 'list'))
+    return <LoadingScreen />
 
   const rows = (listing?.adventures ?? []).filter((row) => row.save)
   const hacks = mostRecentlyPlayed(
@@ -275,7 +237,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
     <SitePage
       zone="arcade"
       mode="adventure"
-      onOpenMap={() => window.location.assign(routeHref('hub', { gameId }))}
+      onOpenMap={() => navigate(routeHref('hub', { gameId }))}
       page={t('common:storage.arcade')}
       gameId={gameId}
       trainerName={active?.save?.trainer}
@@ -283,21 +245,20 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
       onBack={() =>
         step !== 'list'
           ? backToList()
-          : window.location.assign(activeUrl ?? routeHref('hub', { gameId }))
+          : navigate(activeUrl ?? routeHref('hub', { gameId }))
       }
     >
       <ArcadeCabinet
-        marquee={
-          loadTitle ??
-          marqueeTitle(romTitle(active, gameTitle), active?.save?.trainer)
-        }
-        load={load}
+        marquee={marqueeTitle(
+          romTitle(active, gameTitle),
+          active?.save?.trainer
+        )}
         start={(['controls', 'skins'] as const).map((id) => (
           <button
             key={id}
             type="button"
             aria-pressed={cabinetPage === id}
-            disabled={busy || load !== null}
+            disabled={busy}
             onClick={() => setCabinetPage(cabinetPage === id ? null : id)}
           >
             {t(id === 'controls' ? 'ArcadeMenu.controls' : 'ArcadeMenu.skins')}
@@ -338,7 +299,6 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
               )}
             </>
           )}
-          {!listing && !error && <p role="status">{t('adventures.loading')}</p>}
           {listing && !rows.length && <p>{t('adventures.empty')}</p>}
           {listing && (
             <AdventureList
@@ -354,16 +314,10 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                       : 'camp-upload-btn'
                   }
                   disabled={busy}
-                  onClick={() =>
-                    perform((signal) =>
-                      launch(row.id, signal, {
-                        title: marqueeTitle(
-                          romTitle(row, gameTitle),
-                          row.save?.trainer
-                        ),
-                      })
-                    )
-                  }
+                  onClick={(event) => {
+                    transition?.begin(event.currentTarget)
+                    perform((signal) => launch(row.id, signal))
+                  }}
                 >
                   {t(row.save ? 'adventures.resume' : 'adventures.play')}
                 </button>
@@ -409,7 +363,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
               <button
                 type="button"
                 className="camp-upload-btn"
-                onClick={busy ? () => task.current?.abort() : backToList}
+                onClick={backToList}
               >
                 {t('common:actions.cancel')}
               </button>
@@ -431,9 +385,10 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
               <SiteCard
                 title={t('adventures.stock', { game })}
                 description={t('adventures.stockDetail')}
-                onClick={() => {
-                  if (hasRom) createStock()
-                  else setStep('stock')
+                onClick={(event) => {
+                  if (!hasRom) return setStep('stock')
+                  transition?.begin(event.currentTarget)
+                  createStock()
                 }}
               />
               <SiteCard
@@ -450,9 +405,11 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                 <button
                   type="button"
                   className="camp-upload-btn camp-upload-btn--primary"
-                  onClick={() =>
-                    hasRom ? createStock() : fileInput.current?.click()
-                  }
+                  onClick={(event) => {
+                    if (!hasRom) return chooseFile(event.currentTarget)
+                    transition?.begin(event.currentTarget)
+                    createStock()
+                  }}
                 >
                   {t(
                     hasRom ? 'adventures.start' : 'common:actions.chooseGameRom'
@@ -477,7 +434,7 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                   type="button"
                   className="camp-upload-btn camp-upload-btn--primary"
                   disabled={!listing || busy}
-                  onClick={() => fileInput.current?.click()}
+                  onClick={(event) => chooseFile(event.currentTarget)}
                 >
                   {t('adventures.loadHack')}
                 </button>
@@ -500,9 +457,10 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
                         type="button"
                         className="camp-upload-btn"
                         disabled={busy}
-                        onClick={() =>
+                        onClick={(event) => {
+                          transition?.begin(event.currentTarget)
                           perform((signal) => launch(row.id, signal))
-                        }
+                        }}
                       >
                         {t(row.save ? 'adventures.resume' : 'adventures.play')}
                       </button>
@@ -537,20 +495,23 @@ export function ArcadePicker({ route }: { route: ArcadeRoute }) {
         busy={!activeUrl || busy}
         onAdventure={backToList}
         onPlay={() => {
-          if (activeUrl) window.location.replace(activeUrl)
+          if (activeUrl) navigate(activeUrl, { replace: true })
         }}
         onTv={() => {
           if (listing && activeUrl)
-            window.location.replace(
-              routeHref('arcade', { gameId, mode: 'tv', run: listing.activeId })
+            navigate(
+              routeHref('arcade', {
+                gameId,
+                mode: 'tv',
+                run: listing.activeId,
+              }),
+              { replace: true }
             )
         }}
         tradeBlocked={
           active?.source.kind === 'hack' ? t('trade.hackBlocked') : null
         }
-        onTrade={() =>
-          window.location.assign(routeHref('arcade', { gameId, mode: 'trade' }))
-        }
+        onTrade={() => navigate(routeHref('arcade', { gameId, mode: 'trade' }))}
       />
     </SitePage>
   )

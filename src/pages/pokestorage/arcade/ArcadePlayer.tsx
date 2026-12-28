@@ -3,12 +3,20 @@ import { ArcadeCabinet } from './ArcadeCabinet'
 import { marqueeTitle, romTitle } from './arcadeTitle'
 import { i18n } from '../../../services/i18n'
 import { useTranslation } from 'react-i18next'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   GbaInputTracker,
   type GbaButton,
 } from '../../../services/emulator/input'
 import {
+  emulatorScreen,
+  prepareMgba,
   startMgbaSession,
   type MgbaSession,
 } from '../../../services/emulator/mgbaRuntime'
@@ -29,12 +37,7 @@ import {
 import type { StorageProvider } from '../../../services/storage'
 import { SitePage } from '../../hub/SitePage'
 import { GAME_LABEL, getGameLabel } from '../gameDisplay'
-import {
-  storageErrorMessage,
-  useSavedTheme,
-  useSpriteStartup,
-  useStorageProvider,
-} from '../useStorage'
+import { storageErrorMessage, useStorageProvider } from '../useStorage'
 import {
   bootSaveFor,
   completeSnapshot,
@@ -69,7 +72,11 @@ import { useSkinLibrary } from './skins/delta/useSkinLibrary'
 import { routeHref } from '../../routing'
 import './arcadePlayer.css'
 import { PokedexGuide } from './PokedexGuide'
-import { useAdventureServices } from '../../context/useAdventureServices'
+import { guide } from '../../../services/guide'
+import { useAdventureSelection } from '../../context/useAdventureSelection'
+import { usePreload } from '../../context/usePreload'
+import { useAppNavigation } from '../../context/appNavigation'
+import { useNavigationGuard } from '../navigationGuard'
 
 /** How long a shortcut's confirmation shows under the screen. */
 const FLASH_MS = 1500
@@ -105,18 +112,27 @@ export function ArcadePlayer({
 
   const gameName = t('ArcadePlayer.pokeMon', { value1: getGameLabel(gameId) })
   const { provider, ready } = useStorageProvider()
+  // Only playback needs the shared core. The cabinet can load files and
+  // accept input while the background download started by Site finishes.
+  const emulator = usePreload(prepareMgba)
   const [adventure, setAdventure] = useState<Adventure | null>(null)
+  useEffect(() => {
+    if (!adventure) return
+    const { source } = adventure
+    void guide.select(source.kind === 'stock' ? gameId : null, provider, {
+      romHash: source.kind === 'stock' ? source.romHash : undefined,
+    })
+  }, [adventure, gameId, provider])
   const fileBase = adventure?.name || `Pokemon ${GAME_LABEL[gameId]}`
-  const hack = adventure?.source.kind === 'hack'
   const commitRef = useRef<string | null>(null)
   const saveOperations = useRef(new WeakMap<SessionSave, string>())
   const autoStarted = useRef(false)
-  const currentRun = useAdventureServices(
-    provider,
-    gameId,
-    ready && !!adventure,
-    run
+  const { navigate } = useAppNavigation()
+  const { listing } = useAdventureSelection(
+    provider.adventures?.selection(gameId)
   )
+  const currentRun = listing?.adventures.find((row) => row.id === run)
+  const hack = (adventure ?? currentRun)?.source.kind === 'hack'
   const trainer = (currentRun ?? adventure)?.save?.trainer?.trim()
   const adventureName = trainer || adventure?.name || t('adventures.original')
   const opened = useRef<{
@@ -124,8 +140,6 @@ export function ArcadePlayer({
     run: string
     gameId: Gen3GameId
   } | null>(null)
-  useSpriteStartup()
-  useSavedTheme()
   const screenRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDialogElement>(null)
   const menuViewRef = useRef<HTMLDivElement>(null)
@@ -135,7 +149,6 @@ export function ArcadePlayer({
   const pausedByRef = useRef<
     'menu' | 'exit' | 'restart' | 'guide' | 'tv' | null
   >(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const startingRef = useRef<AbortController | null>(null)
   const fileTaskRef = useRef(false)
   const romInputRef = useRef<HTMLInputElement>(null)
@@ -153,7 +166,6 @@ export function ArcadePlayer({
   const sessionRef = useRef<MgbaSession | null>(null)
   const inputRef = useRef<GbaInputTracker | null>(null)
   const saveCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const leavingRef = useRef(false)
   const [rom, setRom] = useState<Uint8Array | null>(null)
   /** Camp's save (or a loaded SAV file) for the next Start. */
   const [save, setSave] = useState<Uint8Array | null>(null)
@@ -221,15 +233,6 @@ export function ArcadePlayer({
     dismissPrompt,
     onEscape,
   } = useArcadeDisplay()
-  // A confirmation can close onto another page, such as Advanced options.
-  useEffect(() => {
-    const display = displayRef.current
-    if (!display) return
-    const syncPages = () =>
-      setPageOpen(Boolean(display.querySelector('.arcade-menu[open]')))
-    display.addEventListener('close', syncPages, true)
-    return () => display.removeEventListener('close', syncPages, true)
-  }, [displayRef])
   /** TV Mode is waiting for a controller before it goes full screen. */
   const [tvPending, setTvPending] = useState(tv)
   /** The menu page is open (on any of its views). */
@@ -250,12 +253,11 @@ export function ArcadePlayer({
   // The TV Mode link is used once; a reload plays normally.
   useEffect(() => {
     if (tv)
-      window.history.replaceState(
-        null,
-        '',
-        routeHref('arcade', { gameId, run })
-      )
-  }, [tv, gameId, run])
+      navigate(routeHref('arcade', { gameId, run }), {
+        replace: true,
+        guard: false,
+      })
+  }, [tv, gameId, run, navigate])
   const showSkin =
     !mode || (!gamepad.controller && (mode === 'tv' || coarsePointer))
 
@@ -264,12 +266,28 @@ export function ArcadePlayer({
   const holdFiles = busy || fileBusy || !canReloadFiles(sync, running)
   // Held files are intentionally kept, so they are not "loading".
   const loadingFiles = gameId !== null && !holdFiles && loaded !== provider
-  const decision = exitDecision(sync, running)
-  // `beforeunload` reads the latest decision through a ref.
-  const leaveRef = useRef(decision.kind === 'leave')
+  // A confirmation can close onto another page, such as Advanced options.
   useEffect(() => {
-    leaveRef.current = decision.kind === 'leave'
-  }, [decision.kind])
+    const display = displayRef.current
+    if (!display) return
+    const syncPages = () =>
+      setPageOpen(Boolean(display.querySelector('.arcade-menu[open]')))
+    display.addEventListener('close', syncPages, true)
+    return () => display.removeEventListener('close', syncPages, true)
+  }, [displayRef])
+  const decision = exitDecision(sync, running)
+  // Browser history uses the shared leave guard. Cabinet actions have their
+  // own exit dialog and bypass the guard only once that decision is final.
+  useNavigationGuard(
+    decision.kind === 'ask',
+    decision.kind === 'ask' ? decision.message : ''
+  )
+  useLayoutEffect(() => {
+    const screen = emulatorScreen()
+    screen.className = 'arcade-screen'
+    screenRef.current?.prepend(screen)
+    return () => screen.remove()
+  }, [])
   const notice =
     destination && provider !== destination && (running || unsynced)
       ? t('ArcadePlayer.youSwitchedToThisGameKeepsSavingTo', {
@@ -365,9 +383,9 @@ export function ArcadePlayer({
       const row = await store?.get(ref)
       if (!store || !row) {
         if (!cancelled)
-          window.location.replace(
-            routeHref('arcade', { gameId, mode: 'adventure' })
-          )
+          navigate(routeHref('arcade', { gameId, mode: 'adventure' }), {
+            replace: true,
+          })
         return
       }
       if (cancelled) return
@@ -421,7 +439,7 @@ export function ArcadePlayer({
     return () => {
       cancelled = true
     }
-  }, [gameId, run, provider, ready, holdFiles, t])
+  }, [gameId, run, provider, ready, holdFiles, t, navigate])
 
   const pause = useCallback(
     (reason: string) => {
@@ -455,16 +473,8 @@ export function ArcadePlayer({
     const visibility = () => {
       if (document.hidden) pause('hidden')
     }
-    // Saving needs async storage, which unload cannot wait for: only warn.
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (leavingRef.current || leaveRef.current) return
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', beforeUnload)
     document.addEventListener('visibilitychange', visibility)
     return () => {
-      window.removeEventListener('beforeunload', beforeUnload)
       document.removeEventListener('visibilitychange', visibility)
       if (saveCheckTimerRef.current) clearTimeout(saveCheckTimerRef.current)
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
@@ -655,13 +665,7 @@ export function ArcadePlayer({
     unsynced?.bytes ?? (sync.lastSyncedAt !== null ? sync.baseline : save)
 
   const start = async () => {
-    if (
-      !rom ||
-      !canvasRef.current ||
-      !crossOriginIsolated ||
-      startingRef.current ||
-      fileTaskRef.current
-    )
+    if (!emulator.ready || !rom || startingRef.current || fileTaskRef.current)
       return
     const controller = new AbortController()
     startingRef.current = controller
@@ -669,7 +673,6 @@ export function ArcadePlayer({
     setError(null)
     try {
       const session = await startMgbaSession({
-        canvas: canvasRef.current,
         rom,
         save: bootBytes ?? undefined,
         signal: controller.signal,
@@ -766,10 +769,9 @@ export function ArcadePlayer({
   const exitTargetRef = useRef<string | null>(null)
   const navigateAway = () => {
     provider.adventures?.dropPending({ gameId, adventureId: run })
-    leavingRef.current = true
-    window.location.assign(
-      exitTargetRef.current ?? routeHref('hub', { gameId })
-    )
+    navigate(exitTargetRef.current ?? routeHref('hub', { gameId }), {
+      guard: false,
+    })
   }
 
   /** Back and Exit Arcade: leave directly only when nothing is at stake. */
@@ -914,7 +916,7 @@ export function ArcadePlayer({
         return
       }
       case 'guide':
-        if (hack) break
+        if (loadingFiles || hack) break
         if (running && !paused) {
           pause('guide')
           pausedByRef.current = 'guide'
@@ -957,26 +959,29 @@ export function ArcadePlayer({
   }
   const canDownload = running || bootBytes !== null
 
-  const status = !crossOriginIsolated
-    ? t('arcade:ArcadePlayer.unavailableInThisBrowser')
-    : loadingFiles
+  const pending =
+    loadingFiles || (!emulator.ready && !emulator.error)
       ? t('common:actions.loading')
       : busy
         ? t('common:status.starting')
-        : gameId && !rom
-          ? t('common:storage.romNeeded')
-          : running
-            ? paused
-              ? t('arcade:actions.paused')
-              : t('arcade:ArcadePlayer.playing')
-            : t('arcade:ArcadePlayer.readyToPlay')
+        : null
+  const status =
+    emulator.error ??
+    pending ??
+    (gameId && !rom
+      ? t('common:storage.romNeeded')
+      : running
+        ? paused
+          ? t('arcade:actions.paused')
+          : t('arcade:ArcadePlayer.playing')
+        : t('arcade:ArcadePlayer.readyToPlay'))
 
   const canPlay =
+    emulator.ready &&
     !!rom &&
     !running &&
     !busy &&
     !loadingFiles &&
-    crossOriginIsolated &&
     (bootError === null || bootBytes !== save)
   const filesLocked = loadingFiles || fileBusy || busy
   useEffect(() => {
@@ -1030,10 +1035,11 @@ export function ArcadePlayer({
   }
   // The controller connecting is the go-ahead.
   useEffect(() => {
-    if (tvPending && gamepad.controller) enterTvMode()
+    if (emulator.ready && !loadingFiles && tvPending && gamepad.controller)
+      enterTvMode()
     // Entering reads this render's files and session; it runs once per wait.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tvPending, gamepad.controller])
+  }, [tvPending, gamepad.controller, loadingFiles, emulator.ready])
 
   const saveChip =
     sync.status === 'saving' ? (
@@ -1062,20 +1068,27 @@ export function ArcadePlayer({
       headerInert={mode !== null || inMenu}
       onBack={() => leave()}
       onChangeGame={() => leave(routeHref('start'))}
-      onOpenSettings={() =>
-        leave(routeHref('lab', { gameId, mode: 'settings', tab: 'storage' }))
-      }
+      onOpenSettings={() => {
+        // The Dropbox badge already ran the shared leave guard.
+        exitTargetRef.current = routeHref('lab', {
+          gameId,
+          mode: 'settings',
+          tab: 'storage',
+        })
+        navigateAway()
+      }}
     >
       <p className="arcade-status" role="status">
         {status}
       </p>
 
       <div className="arcade-messages" inert={mode !== null || inMenu}>
-        {!crossOriginIsolated && (
-          <p className="arcade-message">
-            {t(
-              'ArcadePlayer.thisBrowserCouldNotEnableTheIsolationTheEmulatorNeeds'
-            )}
+        {emulator.error && (
+          <p className="arcade-message" role="alert">
+            {emulator.error}{' '}
+            <button type="button" onClick={emulator.retry}>
+              {t('common:actions.retry')}
+            </button>
           </p>
         )}
         {notice && <p className="arcade-message">{notice}</p>}
@@ -1168,9 +1181,11 @@ export function ArcadePlayer({
                 <p>{t('tvMode.needsController')}</p>
                 {gamepad.available && <p>{t('controller.pairing')}</p>}
                 <p className="arcade-tv-pairing-status" role="status">
-                  {gamepad.available
-                    ? t('controller.waiting')
-                    : t('controller.unavailable')}
+                  {gamepad.controller && (loadingFiles || !emulator.ready)
+                    ? (emulator.error ?? t('common:actions.loading'))
+                    : gamepad.available
+                      ? t('controller.waiting')
+                      : t('controller.unavailable')}
                 </p>
                 <button type="button" onClick={cancelTvMode}>
                   {t('common:actions.cancel')}
@@ -1187,12 +1202,6 @@ export function ArcadePlayer({
                 <div className="arcade-screen-column">
                   <div className="arcade-bezel">
                     <div className="arcade-border-screen" ref={screenRef}>
-                      <canvas
-                        ref={canvasRef}
-                        className="arcade-screen"
-                        width="240"
-                        height="160"
-                      />
                       {!tvPending && (!running || paused) && (
                         <div className="arcade-power-actions">
                           <button
@@ -1203,11 +1212,10 @@ export function ArcadePlayer({
                           >
                             {running
                               ? t('ArcadePlayer.resume')
-                              : busy
-                                ? t('common:status.starting')
-                                : bootBytes !== save
+                              : (pending ??
+                                (bootBytes !== save
                                   ? t('ArcadePlayer.continue')
-                                  : t('ArcadePlayer.play')}
+                                  : t('ArcadePlayer.play')))}
                           </button>
                         </div>
                       )}
@@ -1282,7 +1290,7 @@ export function ArcadePlayer({
                   changeDisplayMode={changeMode}
                   gamepad={gamepad}
                   exitFromMenu={exitFromMenu}
-                  openGuide={hack ? undefined : guideFromMenu}
+                  openGuide={loadingFiles || hack ? undefined : guideFromMenu}
                   adventureName={adventureName}
                   canImportSave={!hack}
                   bindings={bindings}

@@ -1,6 +1,6 @@
 import { i18n } from '../i18n'
 import { SPRITE_SOURCES, DEFAULT_SPRITE_SOURCE_ID } from './catalog'
-import type { SpriteManifestEntry, SpriteSourceDefinition } from './manifest'
+import type { SpriteSourceDefinition } from './manifest'
 import { initializeSpriteResolver, type SpriteResolver } from './resolver'
 
 /** Bounded image loading; a new source replaces work that has not started. */
@@ -64,6 +64,7 @@ const preloader = new SpritePreloader(
             i18n.t('services:resources.couldNotLoadSprite', { path: path })
           )
         )
+      image.fetchPriority = 'low'
       image.src = spriteAssetUrl(path)
     })
 )
@@ -73,16 +74,9 @@ export function spriteSource(id: string | null | undefined) {
   return SPRITE_SOURCES.find((source) => source.id === id) ?? null
 }
 
-/**
- * The source a page can actually show. A cross-origin-isolated page (the
- * Arcade) blocks hosts without CORP headers, so it falls back to the default.
- */
+// The site uses COEP credentialless so public images load without cookies.
 function displayableSource(id: string | null | undefined) {
-  const fallback = spriteSource(DEFAULT_SPRITE_SOURCE_ID)!
-  const source = spriteSource(id) ?? fallback
-  return globalThis.crossOriginIsolated && !source.isolationSafe
-    ? fallback
-    : source
+  return spriteSource(id) ?? spriteSource(DEFAULT_SPRITE_SOURCE_ID)!
 }
 
 export function spriteResolver(id: string | null | undefined): SpriteResolver {
@@ -99,20 +93,22 @@ export function spriteResolver(id: string | null | undefined): SpriteResolver {
   return resolver
 }
 
-/** Every asset of a source, base forms first so common art is ready soonest. */
-function preloadOrder(source: SpriteSourceDefinition): string[] {
-  const isBase = (entry: SpriteManifestEntry) =>
-    !entry.shiny && !entry.form && !entry.gender
-  return [
-    ...source.manifest.filter(isBase),
-    ...source.manifest.filter((entry) => !isBase(entry)),
-  ].map((entry) => entry.assetPath)
+/** Warm the first box only. Remaining images load when a view requests
+ * them, instead of competing with saves and WASM for thousands of requests. */
+function firstBox(source: SpriteSourceDefinition): string[] {
+  const paths: string[] = []
+  for (const entry of source.manifest) {
+    if (entry.shiny || entry.form || entry.gender || entry.egg) continue
+    paths.push(entry.assetPath)
+    if (paths.length === 30) break
+  }
+  return paths
 }
 
 export interface SpriteSnapshot {
   /** The saved preference; null until settings load. */
   selectedId: string | null
-  /** The source actually shown, after any isolation fallback. */
+  /** The source actually shown, including the default. */
   sourceId: string
   resolver: SpriteResolver
 }
@@ -146,9 +142,9 @@ export class SpriteService {
   select(id: string | null | undefined) {
     const selectedId = spriteSource(id)?.id ?? null
     const source = displayableSource(selectedId)
-    if (this.preloadedId !== source.id) {
+    if (selectedId && this.preloadedId !== source.id) {
       this.preloadedId = source.id
-      this.preload(preloadOrder(source))
+      this.preload(firstBox(source))
     }
     if (
       selectedId === this.snapshot.selectedId &&

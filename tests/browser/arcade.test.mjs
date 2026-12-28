@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { browserSuite, button, startWithoutGame, demoRom } from './browser.mjs'
+import {
+  browserSuite,
+  button,
+  confirmAction,
+  startSite,
+  startWithoutGame,
+  demoRom,
+} from './browser.mjs'
 import {
   installEmulator,
   loadCartridge,
@@ -18,29 +25,28 @@ async function openPlayer(page) {
   // Wait for the page's own reload, never mask first-visit bugs with reload().
   await page.waitForFunction(() => crossOriginIsolated)
   await page.locator('.arcade-stage').waitFor()
-  await page.getByText('Loading…', { exact: true }).waitFor({ state: 'hidden' })
 }
 
 journey(
-  'Arcade isolates the player across reloads without taking control of Start',
+  'The root worker isolates the whole site including reloads and deep links',
   async (page) => {
     await openPlayer(page)
     assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller))
     assert.equal(
       await page.evaluate(() =>
-        sessionStorage.getItem('pkcamp:arcade:isolation-reload')
+        sessionStorage.getItem('pkcamp:isolation-reload')
       ),
       null
     )
     await page.reload()
     await page.waitForFunction(() => crossOriginIsolated)
-    await page.goto('./')
+    await startSite(page)
     assert.deepEqual(
       await page.evaluate(() => [
         crossOriginIsolated,
         !!navigator.serviceWorker.controller,
       ]),
-      [false, false]
+      [true, true]
     )
   }
 )
@@ -48,7 +54,7 @@ journey(
 journey(
   'Start cartridges, shared frame and adventure chooser fit desktop and mobile',
   async (page) => {
-    await page.goto('./')
+    await startSite(page)
     await page.locator('.game-cartridge').first().waitFor()
     assert.equal(await page.locator('.game-cartridge').count(), 5)
     await page
@@ -171,9 +177,13 @@ journey(
   async (page) => {
     await startWithoutGame(page)
     await page.goto('hub/?game=ruby')
+    await page.evaluate(() => {
+      window.originalDocument = document
+    })
     await button(page, 'Arcade').click()
     await page.locator('.arcade-stage').waitFor()
     assert.equal(new URL(page.url()).searchParams.get('run'), 'original')
+    const canvas = await page.locator('.arcade-screen').elementHandle()
     const modes = page.locator('.arcade-modes')
     await button(modes, 'Trade').click()
     await page.waitForURL('arcade/?game=ruby&mode=trade')
@@ -181,13 +191,53 @@ journey(
     assert.equal(await page.locator('.arcade-stage').count(), 0)
     await button(modes, 'Adventure').click()
     await page.getByRole('heading', { name: 'Choose an adventure' }).waitFor()
-    assert.equal(await page.evaluate(() => crossOriginIsolated), false)
+    assert.equal(await page.evaluate(() => crossOriginIsolated), true)
     await button(modes, 'Play').click()
     await page.locator('.arcade-stage').waitFor()
+    assert.ok(
+      await page
+        .locator('.arcade-screen')
+        .evaluate((node, first) => node === first, canvas)
+    )
     assert.equal(new URL(page.url()).searchParams.get('run'), 'original')
     await button(page, 'Back').click()
     await button(page, 'Camp').waitFor()
+    assert.ok(await page.evaluate(() => window.originalDocument === document))
   }
+)
+
+journey(
+  'Back can be cancelled in a running game and re-entry shares the core',
+  async (page) => {
+    const hub = 'hub/?game=ruby'
+    // Start has no worker or isolation headers. The Hub gets isolation
+    // headers and a simulated core whose start and stop calls we can count.
+    await installEmulator(page, hub)
+    await startWithoutGame(page)
+    await page.goto(hub)
+    await button(page, 'Arcade').click()
+    await loadCartridge(page, 'ruby')
+    await page.locator('.arcade-power').click()
+    await page.waitForFunction(() => window.testArcadeCore?.starts === 1)
+    const player = page.url()
+    await confirmAction(page, () => page.goBack())
+    await page.waitForURL(player)
+    assert.equal(await page.evaluate(() => window.testArcadeCore.stops), 0)
+    await confirmAction(page, () => page.goBack(), true)
+    await button(page, 'Camp').waitFor()
+    assert.equal(await page.evaluate(() => window.testArcadeCore.stops), 1)
+    await button(page, 'Arcade').click()
+    await page.waitForFunction(() => window.testArcadeCore?.starts === 2)
+    assert.equal(
+      await page.evaluate(
+        () =>
+          window.testArcadeCore.canvas ===
+          document.querySelector('.arcade-screen')
+      ),
+      true
+    )
+  },
+  { serviceWorkers: 'block' }
 )
 
 journey('Invalid Arcade links return to Start', async (page) => {
@@ -397,7 +447,7 @@ journey(
     await button(pairing, 'Cancel').click()
     await page.locator('.arcade-power').waitFor()
     await tvMode.click()
-    assert.equal(await page.evaluate(() => window.testArcadeCore), undefined)
+    assert.equal(await page.evaluate(() => window.testArcadeCore.starts), 0)
     await page.evaluate(() => {
       window.testGamepad.connected = true
     })

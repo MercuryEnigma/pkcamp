@@ -6,8 +6,9 @@ and menus subscribe to that same listing. Commits invalidate pending reads,
 then notify other documents over BroadcastChannel using only the game ID.
 Each document reloads its own provider on notification or resume.
 
-The Hub shell and isolated Arcade player bind the selection to PKHeX, Guide
-and Collections through useAdventureServices. Guide follows the stock ROM
+`useAdventureServices` binds the selection to PKHeX, Guide and Collections
+for routes that use the editable save. Arcade Play reads the stored bytes
+directly. Returning to the Hub checks the latest commit before reusing a save. Guide follows the stock ROM
 hash and clears for hacks. The activeGame service owns the editable save
 and Camp Sites. It skips PKHeX parsing for incompatible hacks. Collections
 subscribes to activeGame and scans after the committed data is available.

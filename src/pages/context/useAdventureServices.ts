@@ -1,15 +1,15 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { activeGame } from '../../services/activeGame'
-import { collections } from '../../services/collections'
 import { guide } from '../../services/guide'
 import { pkhexRuntime } from '../../services/pkhex'
 import type { Gen3GameId } from '../../services/saveLibrary'
 import type { StorageProvider } from '../../services/storage'
+import { usePkHex } from './PkHexContext'
 import { useActiveGame } from './useActiveGame'
 import { useAdventureSelection } from './useAdventureSelection'
 
-/** Bind the document's services to the selected adventure. Collections already
- * subscribes to activeGame and scans only after the committed save is ready. */
+/** The Hub and Camp need the exact selected save, even after an Arcade
+ * session changed its commit. Never replace a draft during a refresh. */
 export function useAdventureServices(
   provider: StorageProvider,
   gameId: Gen3GameId | null,
@@ -18,63 +18,57 @@ export function useAdventureServices(
 ) {
   const selection =
     enabled && gameId ? provider.adventures?.selection(gameId) : undefined
-  const { active, listing, error } = useAdventureSelection(selection)
-  // An emulator session or a specific PC match stays attached to its own save.
+  const { active, listing, error, refreshing } =
+    useAdventureSelection(selection)
   const row = pinnedRun
-    ? (listing?.adventures.find((item) => item.id === pinnedRun) ??
-      (gameId &&
-        provider.adventures?.pending({ gameId, adventureId: pinnedRun })))
+    ? listing?.adventures.find((item) => item.id === pinnedRun)
     : active
-  const { adapter } = useSyncExternalStore(
-    pkhexRuntime.subscribe,
-    pkhexRuntime.getSnapshot,
-    pkhexRuntime.getSnapshot
-  )
-  const { dirty } = useActiveGame()
-  const id = row?.id
+  const { adapter, error: parserError } = usePkHex()
+  const game = useActiveGame()
+  const id = pinnedRun ?? row?.id
   const commit = row?.save?.id
   const hack = row?.source.kind === 'hack'
   const romHash = row?.source.kind === 'stock' ? row.source.romHash : undefined
-  const waiting = !!selection && !row && !error
-  useEffect(() => {
-    if (!enabled) return
-    collections.selectProvider(provider)
-    void pkhexRuntime.ensure().catch(() => {})
-  }, [enabled, provider])
+  const waiting = !!selection && (!listing || refreshing)
+  const [attempt, setAttempt] = useState(0)
+  const matches = game.provider === provider && game.gameId === gameId
+  const loaded =
+    matches &&
+    game.status === 'ready' &&
+    game.adventure?.id === id &&
+    (game.adventure?.save?.id === commit ||
+      game.saveCommitId === (commit ?? null))
 
   useEffect(() => {
-    if (!enabled || waiting || (selection && !id)) {
-      guide.clear()
-      return
-    }
-    if (dirty) return
-    void guide.select(hack ? null : gameId, provider, { romHash })
-  }, [enabled, waiting, selection, id, gameId, provider, hack, romHash, dirty])
-
-  useEffect(() => {
-    if (!enabled || waiting || !adapter || dirty) return
-    const current = activeGame.getSnapshot()
-    const changed =
-      current.provider !== provider ||
-      current.gameId !== gameId ||
-      current.adventure?.id !== id ||
-      (current.adventure?.save?.id !== commit &&
-        current.saveCommitId !== (commit ?? null))
-    if (!changed && current.status === 'ready') return
-    void activeGame
-      .select(gameId, provider, adapter, id ?? pinnedRun, true)
-      .catch(() => {})
+    if (!enabled || waiting || game.dirty || !adapter || error) return
+    if (loaded) return
+    void activeGame.select(gameId, provider, adapter, id, true).catch(() => {})
   }, [
     enabled,
     waiting,
     adapter,
-    dirty,
+    game.dirty,
     gameId,
     provider,
     id,
     commit,
-    pinnedRun,
+    error,
+    attempt,
+    loaded,
   ])
 
-  return row
+  useEffect(() => {
+    if (!enabled || waiting || game.dirty || error) return
+    void guide.select(hack ? null : gameId, provider, { romHash })
+  }, [enabled, waiting, gameId, provider, hack, romHash, game.dirty, error])
+
+  return {
+    ready: !enabled || (!waiting && !!adapter && loaded && !error),
+    error: error ?? parserError ?? (matches ? game.error : null),
+    retry: () => {
+      if (parserError) void pkhexRuntime.retry().catch(() => {})
+      if (error) void selection?.refresh().catch(() => {})
+      setAttempt((value) => value + 1)
+    },
+  }
 }

@@ -318,6 +318,35 @@ export class AdventureStore {
     return view(record, legacy)
   }
 
+  // One immutable snapshot per cartridge. The current index is always
+  // checked again on entry, so a different run or newer commit wins.
+  private readonly warmSaves = new Map<
+    Gen3GameId,
+    {
+      path: string
+      file: Promise<StoredFile | null>
+    }
+  >()
+
+  preloadSave(gameId: Gen3GameId, adventure: Adventure): void {
+    const commit = adventure.save
+    // Legacy files live at mutable daily paths and were read by list().
+    if (
+      !commit ||
+      !ADVENTURE_ID.test(commit.id) ||
+      commit.id.startsWith('legacy-')
+    )
+      return
+    const path = snapshotPath({ gameId, adventureId: adventure.id }, commit.id)
+    if (this.warmSaves.get(gameId)?.path === path) return
+    const file = this.store.readVersioned(path).catch(() => null)
+    this.warmSaves.set(gameId, { path, file })
+    void file.then((result) => {
+      if (!result && this.warmSaves.get(gameId)?.file === file)
+        this.warmSaves.delete(gameId)
+    })
+  }
+
   async getSave(ref: AdventureRef): Promise<AdventureSave | null> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const { index } = await this.readIndex(ref.gameId)
@@ -336,7 +365,14 @@ export class AdventureStore {
       if (!commit) return null
       // Snapshot IDs are immutable. A just-superseded snapshot can disappear
       // between reading the index and reading the file.
-      const file = await this.store.readVersioned(snapshotPath(ref, commit.id))
+      const path = snapshotPath(ref, commit.id)
+      const warm = this.warmSaves.get(ref.gameId)
+      if (warm?.path === path) {
+        const file = await warm.file
+        if (file)
+          return storedSave({ ...file, bytes: file.bytes.slice() }, commit)
+      }
+      const file = await this.store.readVersioned(path)
       if (file) return storedSave(file, commit)
     }
     throw new Error(i18n.t('arcade:adventures.missingSnapshot'))

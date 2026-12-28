@@ -6,7 +6,7 @@ a static site about Pokémon game internals.
 ## Explore the app
 
 [Rebuild a trip from the Hub to Camp](docs/LEARNING.md) to follow a click
-through React, browser history and storage. The [architecture map](ARCHITECTURE.md)
+through React, browser history and storage. The lesson includes a [slow-loading exercise](docs/LEARNING.md#watch-a-slow-transition) with the actual navigation tests. The [architecture map](ARCHITECTURE.md)
 links to each feature and its services. After setup, run `npm run dev` for the
 site, `npm test` for Vitest and `npm run test:browser` for the
 [Chrome journeys](docs/BUILD.md#running-tests).

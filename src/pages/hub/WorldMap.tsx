@@ -1,3 +1,4 @@
+import { useBubbleTransition } from './useBubbleTransition'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Gen3GameId } from '../../services/saveLibrary'
@@ -34,6 +35,7 @@ export function WorldMap({
   onArcade?: () => void
   onBack: () => void
 }) {
+  const transition = useBubbleTransition()
   const { t } = useTranslation(['hub', 'common', 'arcade'] as const)
   const { adventure, loading } = useSelectedAdventure(gameId)
   const blocked = incompatibleHack(adventure)
@@ -68,6 +70,11 @@ export function WorldMap({
       disabled: !onArcade,
     },
   ]
+  const enter = (entrance: Entrance, button: HTMLButtonElement) => {
+    // Arcade shows progress on the cabinet itself.
+    if (entrance.zone !== 'arcade') transition?.begin(button)
+    entrance.onClick?.()
+  }
   const lit = (entrance: Entrance) =>
     open === entrance.zone && !entrance.disabled ? '' : undefined
   const opens = (zone: Zone) => {
@@ -98,7 +105,7 @@ export function WorldMap({
             tabIndex={-1}
             aria-hidden="true"
             data-open={lit(entrance)}
-            onClick={entrance.onClick}
+            onClick={(event) => enter(entrance, event.currentTarget)}
             disabled={entrance.disabled}
             {...opens(entrance.zone)}
           >
@@ -109,7 +116,14 @@ export function WorldMap({
             </span>
           </button>
         ))}
-        <button type="button" className="hub-map-change" onClick={onBack}>
+        <button
+          type="button"
+          className="hub-map-change"
+          onClick={(event) => {
+            transition?.begin(event.currentTarget)
+            onBack()
+          }}
+        >
           {gameId && <CartridgeIcon gameId={gameId} />}
           {gameId ? t('WorldMap.changeGame') : t('WorldMap.chooseAGame')}
         </button>
@@ -126,7 +140,7 @@ export function WorldMap({
             data-open={lit(entrance)}
             aria-label={entrance.title}
             aria-describedby={`${id}-${entrance.zone}`}
-            onClick={entrance.onClick}
+            onClick={(event) => enter(entrance, event.currentTarget)}
             disabled={entrance.disabled}
             {...opens(entrance.zone)}
           >

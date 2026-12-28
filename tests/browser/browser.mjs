@@ -47,8 +47,13 @@ export function button(scope, name) {
   return scope.getByRole('button', { name, exact: true })
 }
 
-export async function startWithoutGame(page) {
+export async function startSite(page) {
   await page.goto('./')
+  await button(page, 'Start').click()
+}
+
+export async function startWithoutGame(page) {
+  await startSite(page)
   await button(page, 'Continue without a game').click()
   await button(page, 'Continue').click()
   await button(page, 'Camp').waitFor()

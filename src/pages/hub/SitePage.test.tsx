@@ -3,6 +3,9 @@ import { expect, it, vi } from 'vitest'
 import '../../services/i18n'
 import { SitePage } from './SitePage'
 
+vi.mock('../context/appNavigation', () => ({
+  useAppNavigation: () => ({ navigate: vi.fn() }),
+}))
 vi.mock('./DropboxMenu', () => ({ DropboxMenu: () => null }))
 
 it('shows the trainer as plain text beside the game title', () => {

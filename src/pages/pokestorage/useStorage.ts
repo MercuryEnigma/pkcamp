@@ -93,15 +93,22 @@ export function useStorageSettings() {
   useEffect(() => {
     if (ready) void provider.getSettings().catch(() => {})
   }, [provider, ready])
-  return { ...snapshot, provider, ready: ready && snapshot.settings !== null }
+  return {
+    ...snapshot,
+    provider,
+    sessionReady: ready,
+    ready: ready && snapshot.settings !== null,
+  }
 }
 
 /**
  * Selects the saved sprite source once settings load and whenever it
- * changes, which starts preloading its art. Each app root calls this.
+ * changes, which starts preloading its art.
  */
-export function useSpriteStartup() {
-  const { ready, settings } = useStorageSettings()
+export function useSpriteStartup({
+  ready,
+  settings,
+}: ReturnType<typeof useStorageSettings>) {
   const sourceId = settings?.spriteSourceId ?? null
   useEffect(() => {
     if (ready) sprites.select(sourceId)
@@ -114,8 +121,10 @@ export function useSpriteResolver() {
 }
 
 /** Applies the shared theme preference; until it loads, the boot hint stays. */
-export function useSavedTheme() {
-  const { settings, ready } = useStorageSettings()
+export function useSavedTheme({
+  settings,
+  ready,
+}: ReturnType<typeof useStorageSettings>) {
   const themeId = settings?.themeId
   useLayoutEffect(() => {
     if (ready) applyTheme(themeId)

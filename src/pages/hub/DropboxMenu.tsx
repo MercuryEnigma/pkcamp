@@ -8,8 +8,8 @@ import { useDropboxStatus } from '../pokestorage/useStorage'
 
 /**
  * Shared corner indicator and account controls for the hub menus. Pages inside
- * the app pass `onOpenSettings` to open Lab Settings → storage; isolated pages
- * (and Start before setup) fall back to the account dialog.
+ * the app pass `onOpenSettings` to open Lab Settings → storage; Start before
+ * setup falls back to the account dialog.
  */
 export function DropboxMenu({
   onOpenSettings,
